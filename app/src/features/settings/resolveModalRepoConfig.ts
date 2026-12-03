@@ -3,8 +3,8 @@ import {
   resolveSourceDisplay,
   type StoredSourceEntry,
 } from '@pixuli/core/sources';
-import type { GitHubConfig } from '@pixuli/provider-github';
-import type { GiteeConfig } from '@pixuli/provider-gitee';
+import type { GitHubConfig } from '@pixuli/storage-github';
+import type { GiteeConfig } from '@pixuli/storage-gitee';
 
 type RepoConfigFields = Pick<
   GitHubConfig,

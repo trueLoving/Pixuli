@@ -26,7 +26,7 @@ domain。
 ## 边界
 
 - 可依赖 `@pixuli/core`（类型、工具）
-- **禁止**依赖 `@pixuli/provider-*` 与 `src/storage/providers`（ESLint）
+- **禁止**依赖 `@pixuli/storage-*` 与 `src/storage/providers`（ESLint）
 - **core / provider 禁止**依赖本目录
 
 应用级快捷键绑定（依赖 i18n）在 `hooks/keyboardShortcuts.ts`，不在本目录。

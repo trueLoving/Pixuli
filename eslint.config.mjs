@@ -43,7 +43,7 @@ export default tseslint.config(
     rules: noUiFromCoreOrProvider,
   },
   {
-    files: ['packages/plugin-provider-*/**/*.{ts,tsx}'],
+    files: ['packages/plugin-storage-*/**/*.{ts,tsx}'],
     languageOptions: tsLanguageOptions,
     plugins: { import: importPlugin },
     rules: noUiFromCoreOrProvider,
@@ -59,8 +59,8 @@ export default tseslint.config(
           patterns: [
             {
               group: [
-                '@pixuli/provider-*',
-                '@pixuli/provider-*/*',
+                '@pixuli/storage-*',
+                '@pixuli/storage-*/*',
                 '@/storage/providers',
                 '@/storage/providers/*',
               ],

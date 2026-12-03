@@ -1,4 +1,4 @@
-import type { GitHubConfig } from '@pixuli/provider-github';
+import type { GitHubConfig } from '@pixuli/storage-github';
 
 const GITHUB_CONFIG_KEY = 'pixuli-github-config';
 

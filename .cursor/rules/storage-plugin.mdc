@@ -1,6 +1,6 @@
 ---
 description: StorageProvider 插件开发：Registry、register、manifest、createProvider
-globs: packages/plugin-provider-*/**,packages/core/src/plugins/**,app/src/storage/**
+globs: packages/plugin-storage-*/**,packages/core/src/plugins/**,app/src/storage/**
 alwaysApply: false
 ---
 
@@ -15,7 +15,7 @@ alwaysApply: false
 ## 官方插件结构
 
 ```text
-packages/plugin-provider-{id}/src/
+packages/plugin-storage-{id}/src/
   manifest.ts          # id、capabilities、configSchema
   register.ts          # registerXxxProvider(registry)
   *StorageProvider.ts  # 实现 list/upload/delete/buildImageUrl
@@ -29,8 +29,8 @@ packages/plugin-provider-{id}/src/
 
 ## 禁止
 
-- Provider 包内引入 React / `app/src/ui`（`@/ui`）
-- core 内写 GitHub/Gitee API 具体实现（应在 provider 包）
+- Storage 包内引入 React / `app/src/ui`（`@/ui`）
+- core 内写 GitHub/Gitee API 具体实现（应在 `@pixuli/storage-*` 包）
 
 ## 参考
 

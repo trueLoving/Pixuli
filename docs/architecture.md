@@ -7,14 +7,14 @@
 
 ## 1. 原则
 
-| 项       | 约定                                                                   |
-| -------- | ---------------------------------------------------------------------- |
-| 三端     | Web + Desktop + Capacitor Android，共用 `app`                          |
-| 存储     | `StorageProvider` + `@pixuli/provider-*`；**无官方 Server**            |
-| 文件类型 | `KindHandler` + `@pixuli/kind-*`（与存储正交）                         |
-| 本地优先 | LocalVault 为 SSOT；同步显式触发                                       |
-| 包边界   | `core` / `provider-*` **禁止**依赖 `app/src/ui`；kind 预览可经包 `/ui` |
-| 语言     | 业务默认 TypeScript                                                    |
+| 项       | 约定                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| 三端     | Web + Desktop + Capacitor Android，共用 `app`                                                  |
+| 存储     | `StorageProvider` + `@pixuli/storage-*`；**无官方 Server**                                     |
+| 文件类型 | `KindHandler` + `@pixuli/kind-*`（与存储正交）                                                 |
+| 本地优先 | LocalVault 为 SSOT；同步显式触发                                                               |
+| 包边界   | `core` / `storage-*` / `kind-*` / `feature-*` **禁止**依赖 `app/src/ui`；kind 预览可经包 `/ui` |
+| 语言     | 业务默认 TypeScript                                                                            |
 
 ---
 
@@ -29,17 +29,18 @@
 │ platforms/* · storage/ · kinds/  │
 └────┬──────────┬──────────┬──────┘
      ▼          ▼          ▼
- @pixuli/core  provider-*  kind-*
+ @pixuli/core  storage-*  kind-*  feature-*
  Vault·Sync    github/gitee  pdf…
  plugins/kinds （core）     引擎+/ui
 ```
 
-| 层          | 职责                                                    |
-| ----------- | ------------------------------------------------------- |
-| app         | 路由、状态、壳、工作区适配、注册 provider/kind、UI      |
-| core        | 类型、Registry、LocalVault / Sync / Kind 契约、平台抽象 |
-| provider-\* | 云 API、sync、`buildPublicUrl`；无 React                |
-| kind-\*     | 文件类型（识别、预览；可选 editor/process `/ui`）       |
+| 层         | 职责                                                      |
+| ---------- | --------------------------------------------------------- |
+| app        | 路由、状态、壳、工作区适配、注册 storage/kind/feature、UI |
+| core       | 类型、Registry、LocalVault / Sync / Kind 契约、平台抽象   |
+| storage-\* | 云 API、sync、`buildPublicUrl`；无 React                  |
+| kind-\*    | 文件类型（识别、预览；可选 editor/process `/ui`）         |
+| feature-\* | 可选增强（如局域网）；经 settings/command/overlay 贡献    |
 
 UI 分层：L1 `features/`+`stores/` · L2 薄 `src/ui` · L3
 `layouts/`+`platforms/`+`boot/`。
@@ -79,7 +80,7 @@ Token 与连接配置仅存客户端。
 - **Storage**：`storageRegistry`（经 Runtime onload 注册）→
   `storageRegistry.create(pluginId, ctx)` /
   `createConfiguredStorageProvider`。契约 `@pixuli/core/plugins`（配置为不透明
-  `StorageProviderConfig`）；GitHub/Gitee 配置与 API 类型在 `@pixuli/provider-*`
+  `StorageProviderConfig`）；GitHub/Gitee 配置与 API 类型在 `@pixuli/storage-*`
   的 `types.ts`。authoring 见
   [`.cursor/skills/storage-provider`](../.cursor/skills/storage-provider/SKILL.md)。
 - **Kind**：`kindRegistry`（经 Runtime）；契约

@@ -1,9 +1,9 @@
-# @pixuli/provider-gitee
+# @pixuli/storage-gitee
 
 Pixuli 官方 **Gitee 仓库图床**存储插件（M3 REF-303）。
 
-- **npm 包名**：`@pixuli/provider-gitee`
-- **Monorepo 目录**：`packages/plugin-provider-gitee`
+- **npm 包名**：`@pixuli/storage-gitee`
+- **Monorepo 目录**：`packages/plugin-storage-gitee`
 - **插件 ID**：`gitee`
 - **设计文档**：[docs/architecture.md](../../docs/architecture.md)
 
@@ -14,19 +14,19 @@ P7 后**不再**提供图片 Host 代理；预览走本地工作区，公网分�
 
 ## 导出
 
-| 路径                              | 内容                                                                                                 |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `@pixuli/provider-gitee`          | `GiteeStorageProvider`、`GiteeStorageService`（兼容层）、`giteeManifest`、`createGiteeRuntimePlugin` |
-| `@pixuli/provider-gitee/register` | `registerGiteeProvider(registry)`                                                                    |
-| `@pixuli/provider-gitee/manifest` | `giteeManifest`                                                                                      |
-| `@pixuli/provider-gitee/runtime`  | `createGiteeRuntimePlugin()`                                                                         |
-| `@pixuli/provider-gitee/ui`       | 连接表单 / 源图标贡献                                                                                |
+| 路径                             | 内容                                                                                                 |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@pixuli/storage-gitee`          | `GiteeStorageProvider`、`GiteeStorageService`（兼容层）、`giteeManifest`、`createGiteeRuntimePlugin` |
+| `@pixuli/storage-gitee/register` | `registerGiteeProvider(registry)`                                                                    |
+| `@pixuli/storage-gitee/manifest` | `giteeManifest`                                                                                      |
+| `@pixuli/storage-gitee/runtime`  | `createGiteeRuntimePlugin()`                                                                         |
+| `@pixuli/storage-gitee/ui`       | 连接表单 / 源图标贡献                                                                                |
 
 ## 注册到 Registry
 
 ```typescript
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
-import { registerGiteeProvider } from '@pixuli/provider-gitee/register';
+import { registerGiteeProvider } from '@pixuli/storage-gitee/register';
 
 const registry = createStoragePluginRegistry();
 registerGiteeProvider(registry);
@@ -70,7 +70,7 @@ await provider.listAssets();
 ## 测试
 
 ```bash
-pnpm --filter @pixuli/provider-gitee test
+pnpm --filter @pixuli/storage-gitee test
 ```
 
 ## License

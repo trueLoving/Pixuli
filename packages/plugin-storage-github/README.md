@@ -1,9 +1,9 @@
-# @pixuli/provider-github
+# @pixuli/storage-github
 
 Pixuli 官方 **GitHub 仓库图床**存储插件（M3 REF-302）。
 
-- **npm 包名**：`@pixuli/provider-github`
-- **Monorepo 目录**：`packages/plugin-provider-github`
+- **npm 包名**：`@pixuli/storage-github`
+- **Monorepo 目录**：`packages/plugin-storage-github`
 - **插件 ID**：`github`
 - **设计文档**：[docs/architecture.md](../../docs/architecture.md)（存储插件节）
 
@@ -12,16 +12,16 @@ Pixuli 官方 **GitHub 仓库图床**存储插件（M3 REF-302）。
 
 ## 导出
 
-| 路径                               | 内容                                                                        |
-| ---------------------------------- | --------------------------------------------------------------------------- |
-| `@pixuli/provider-github`          | `GitHubStorageProvider`、`GitHubStorageService`（兼容层）、`githubManifest` |
-| `@pixuli/provider-github/register` | `registerGitHubProvider(registry)`                                          |
+| 路径                              | 内容                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| `@pixuli/storage-github`          | `GitHubStorageProvider`、`GitHubStorageService`（兼容层）、`githubManifest` |
+| `@pixuli/storage-github/register` | `registerGitHubProvider(registry)`                                          |
 
 ## 注册到 Registry
 
 ```typescript
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
-import { registerGitHubProvider } from '@pixuli/provider-github/register';
+import { registerGitHubProvider } from '@pixuli/storage-github/register';
 
 const registry = createStoragePluginRegistry();
 registerGitHubProvider(registry);
@@ -74,7 +74,7 @@ await provider.listAssets();
 | `src/__tests__/helpers.ts`                          | 共用 mock `fetch` 响应             |
 
 ```bash
-pnpm --filter @pixuli/provider-github test
+pnpm --filter @pixuli/storage-github test
 ```
 
 ## License
