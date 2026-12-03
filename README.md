@@ -46,8 +46,8 @@ Pixuli/
 ├── website/             # 官网
 ├── packages/
 │   ├── core/            # @pixuli/core
-│   ├── plugin-provider-github/
-│   ├── plugin-provider-gitee/
+│   ├── plugin-storage-github/
+│   ├── plugin-storage-gitee/
 │   ├── plugin-kind-* /
 │   └── plugin-feature-lan-share/  # @pixuli/feature-lan-share
 ├── docs/                # guide · product · architecture

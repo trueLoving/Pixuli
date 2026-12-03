@@ -95,12 +95,12 @@ importers:
       '@pixuli/kind-video':
         specifier: workspace:*
         version: link:../packages/plugin-kind-video
-      '@pixuli/provider-gitee':
+      '@pixuli/storage-gitee':
         specifier: workspace:*
-        version: link:../packages/plugin-provider-gitee
-      '@pixuli/provider-github':
+        version: link:../packages/plugin-storage-gitee
+      '@pixuli/storage-github':
         specifier: workspace:*
-        version: link:../packages/plugin-provider-github
+        version: link:../packages/plugin-storage-github
       exifr:
         specifier: ^7.1.3
         version: 7.1.3
@@ -436,7 +436,7 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@24.10.1)(@vitest/ui@2.1.9)(jsdom@25.0.1)(lightningcss@1.30.2)(terser@5.44.1)
 
-  packages/plugin-provider-gitee:
+  packages/plugin-storage-gitee:
     dependencies:
       '@pixuli/core':
         specifier: workspace:*
@@ -467,7 +467,7 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.18.12)(@vitest/ui@2.1.9)(jsdom@25.0.1)(lightningcss@1.30.2)(terser@5.44.1)
 
-  packages/plugin-provider-github:
+  packages/plugin-storage-github:
     dependencies:
       '@pixuli/core':
         specifier: workspace:*

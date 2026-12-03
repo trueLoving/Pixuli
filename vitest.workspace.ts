@@ -2,8 +2,8 @@ import { defineWorkspace } from 'vitest/config';
 
 export default defineWorkspace([
   './packages/core/vitest.config.ts',
-  './packages/plugin-provider-github/vitest.config.ts',
-  './packages/plugin-provider-gitee/vitest.config.ts',
+  './packages/plugin-storage-github/vitest.config.ts',
+  './packages/plugin-storage-gitee/vitest.config.ts',
   './packages/plugin-kind-pdf/vitest.config.ts',
   './packages/plugin-kind-markdown/vitest.config.ts',
   './packages/plugin-kind-text/vitest.config.ts',

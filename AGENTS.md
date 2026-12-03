@@ -24,8 +24,8 @@ app/          Web + Desktop + Mobile
 website/      官网（pnpm dev:website → :5510）
 examples/     示例与演示（如 plugin-example-kind）
 packages/core/
-packages/plugin-provider-github/
-packages/plugin-provider-gitee/
+packages/plugin-storage-github/
+packages/plugin-storage-gitee/
 packages/plugin-kind-pdf/      → @pixuli/kind-pdf
 packages/plugin-kind-markdown/ → @pixuli/kind-markdown
 packages/plugin-kind-text/     → @pixuli/kind-text
@@ -34,13 +34,13 @@ packages/plugin-kind-image/    → @pixuli/kind-image
 packages/plugin-feature-lan-share/ → @pixuli/feature-lan-share
 ```
 
-连接 UI：`@pixuli/provider-github/ui`、`@pixuli/provider-gitee/ui`（各自维护，无共享 git-ui 包）。
+连接 UI：`@pixuli/storage-github/ui`、`@pixuli/storage-gitee/ui`（各自维护，无共享 git-ui 包）。
 
 常用：`pnpm test` · `pnpm ci` · `pnpm dev:web` · `pnpm dev:desktop` ·
 `pnpm dev:android` · `pnpm build:web`
 
-`@pixuli/core` 与 `provider-*` 的 `exports` 直指 `src`，不必先
-`build:packages`。
+`@pixuli/core` 与 `storage-*` / `kind-*` / `feature-*` 的 `exports` 直指
+`src`，不必先 `build:packages`。
 
 ## 插件运行时
 

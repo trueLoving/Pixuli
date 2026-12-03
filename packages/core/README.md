@@ -22,5 +22,5 @@
 
 根目录 `pnpm lint` 通过 ESLint 强制执行（REF-209）。
 
-存储实现见 `@pixuli/provider-github`、`@pixuli/provider-gitee`（REF-311 已删除
+存储实现见 `@pixuli/storage-github`、`@pixuli/storage-gitee`（REF-311 已删除
 `pixuli-common`）。

@@ -1,7 +1,7 @@
 {
-  "name": "@pixuli/provider-gitee",
+  "name": "@pixuli/storage-gitee",
   "version": "1.0.0",
-  "description": "Pixuli Gitee storage provider plugin",
+  "description": "Pixuli Gitee storage plugin",
   "type": "module",
   "license": "MIT",
   "exports": {

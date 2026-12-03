@@ -34,8 +34,8 @@ export function createPixuliViteConfig(
         noExternal: [
           '@pixuli/core',
           '@pixuli/feature-lan-share',
-          '@pixuli/provider-gitee',
-          '@pixuli/provider-github',
+          '@pixuli/storage-gitee',
+          '@pixuli/storage-github',
           '@pixuli/kind-image',
           '@pixuli/kind-markdown',
           '@pixuli/kind-pdf',
@@ -48,8 +48,8 @@ export function createPixuliViteConfig(
         exclude: [
           '@pixuli/core',
           '@pixuli/feature-lan-share',
-          '@pixuli/provider-gitee',
-          '@pixuli/provider-github',
+          '@pixuli/storage-gitee',
+          '@pixuli/storage-github',
           '@pixuli/kind-image',
           '@pixuli/kind-markdown',
           '@pixuli/kind-pdf',
