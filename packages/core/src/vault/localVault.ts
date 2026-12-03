@@ -235,6 +235,21 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
       return { ...entry };
     },
 
+    async writeContent(relativePath, data) {
+      const entry = index.find(item => item.relativePath === relativePath);
+      if (!entry || entry.deletedAt) {
+        throw new Error(`Image not found: ${relativePath}`);
+      }
+      await adapter.writeFile(relativePath, data);
+      entry.size = data.byteLength;
+      entry.updatedAt = nowIso();
+      if (entry.syncState === 'synced' || entry.syncState === 'conflict') {
+        entry.syncState = 'pending-push';
+      }
+      await persistIndex();
+      return { ...entry };
+    },
+
     async softDelete(relativePath) {
       const entry = index.find(item => item.relativePath === relativePath);
       if (!entry || entry.deletedAt) {

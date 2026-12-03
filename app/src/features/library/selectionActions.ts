@@ -1,11 +1,12 @@
 import type { CompactAction } from '@/features/inspector/inspectorTypes';
 import { getCopyablePublicUrl } from '@/features/library/copyLink';
 import { getAssetKind } from '@/features/library/utils/assetKind';
-import { hasKindProcess } from '@/plugins/kindActionResolve';
+import { hasKindEditor, hasKindProcess } from '@/plugins/kindActionResolve';
 import type { AssetItem } from '@pixuli/core/types';
 import {
   Download,
   Edit,
+  FilePenLine,
   Link,
   RefreshCw,
   Share2,
@@ -30,6 +31,7 @@ export interface BatchSelectionActionHandlers {
 
 export interface SingleSelectionActionHandlers {
   onEdit?: () => void;
+  onEditContent?: () => void;
   onCopy: () => void;
   onShare?: () => void;
   onSendConvert?: () => void;
@@ -155,12 +157,16 @@ export function buildSingleSelectionActions(
     copyDisabledTitle?: string;
     /** 本地工作区里按文件类型打开处理弹窗 */
     convertInLibrary?: boolean;
+    /** 本地工作区里打开 kind.editor（如 Markdown 内容） */
+    editContentInLibrary?: boolean;
   },
 ): { grid: CompactAction[]; danger: CompactAction | null } {
   const grid: CompactAction[] = [];
   const kind = getAssetKind(asset);
   const convertInLibrary = options.convertInLibrary === true;
+  const editContentInLibrary = options.editContentInLibrary === true;
   const canProcess = hasKindProcess(asset);
+  const canEditContent = hasKindEditor(asset);
 
   if (options.canEdit && handlers.onEdit) {
     grid.push({
@@ -169,6 +175,16 @@ export function buildSingleSelectionActions(
       title: t('image.actions.edit'),
       icon: Edit,
       onClick: handlers.onEdit,
+    });
+  }
+
+  if (editContentInLibrary && canEditContent && handlers.onEditContent) {
+    grid.push({
+      id: 'edit-content',
+      label: t('image.markdown.actionEditContent'),
+      title: t('image.markdown.actionEditContentHint'),
+      icon: FilePenLine,
+      onClick: handlers.onEditContent,
     });
   }
 

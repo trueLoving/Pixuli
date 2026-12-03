@@ -2,6 +2,7 @@ import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
 import { matchMarkdownKind } from '../match';
 import type { DocumentReadFile } from '../documentText';
 import { MarkdownDocumentView } from './MarkdownDocumentView';
+import { MarkdownEditorPanel } from './MarkdownEditorPanel';
 
 export type ContributeMarkdownUiOptions = {
   readFile?: DocumentReadFile;
@@ -52,8 +53,18 @@ export function contributeMarkdownUi(
       );
     },
   });
+
+  ui.registerEditor({
+    id: 'kind.markdown',
+    priority: 10,
+    match: matchMarkdownUiInput,
+    placement: 'modal',
+    labelKey: 'image.markdown.actionEditContent',
+    component: MarkdownEditorPanel,
+  });
 }
 
 export function unregisterMarkdownUi(ui: PluginUiHost): void {
   ui.unregisterPreview('kind.markdown');
+  ui.unregisterEditor('kind.markdown');
 }

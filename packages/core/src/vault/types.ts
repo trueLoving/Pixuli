@@ -110,6 +110,14 @@ export interface LocalVault {
     patch: Partial<Pick<LocalAssetIndexEntry, 'name' | 'tags' | 'description'>>,
     options?: { skipPendingPush?: boolean },
   ): Promise<LocalAssetIndexEntry>;
+  /**
+   * 原地改写文件内容（如 Markdown editor）；更新 size / updatedAt；
+   * 已同步则标 pending-push；不自动 push。
+   */
+  writeContent(
+    relativePath: string,
+    data: Uint8Array,
+  ): Promise<LocalAssetIndexEntry>;
   softDelete(relativePath: string): Promise<void>;
   /** 从索引移除并删除磁盘文件（同步路径归并等内部用途） */
   removeEntry(relativePath: string): Promise<void>;

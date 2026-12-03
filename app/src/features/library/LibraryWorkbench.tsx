@@ -23,8 +23,9 @@ import { copyAssetPublicLinks } from '@/features/library/copyAssetLink';
 import { requestWorkspaceSync } from '@/features/workspace/syncFeedback';
 import { buildBatchSelectionActions } from '@/features/library/selectionActions';
 import { shouldResetOnFolderChange } from '@/features/library/utils/folderScopeReset';
+import { KindEditorHost } from '@/features/inspector/KindEditorHost';
 import { KindProcessHost } from '@/features/inspector/KindProcessHost';
-import { hasKindProcess } from '@/plugins/kindActionResolve';
+import { hasKindEditor, hasKindProcess } from '@/plugins/kindActionResolve';
 import {
   showError,
   showErrorWithAction,
@@ -153,6 +154,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
   const [convertTargets, setConvertTargets] = useState<AssetItem[] | null>(
     null,
   );
+  const [editorTarget, setEditorTarget] = useState<AssetItem | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const selectedAssets = useMemo(
@@ -188,6 +190,15 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       setEditRequest(null);
     }
   }, [editRequest, selectedIds]);
+
+  useEffect(() => {
+    if (
+      editorTarget &&
+      (selectedIds.length !== 1 || selectedIds[0] !== editorTarget.id)
+    ) {
+      setEditorTarget(null);
+    }
+  }, [editorTarget, selectedIds]);
   const showDockedInspector =
     !isMobile && !inspectorCollapsed && (isWide || hasSelection);
   const showSheetInspector =
@@ -406,6 +417,19 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     setConvertTargets(assets);
   }, [localActive, selectedAssets]);
 
+  const handleEditContent = useCallback(() => {
+    if (!localActive || !selectedAsset || !hasKindEditor(selectedAsset)) return;
+    setEditorTarget(selectedAsset);
+  }, [localActive, selectedAsset]);
+
+  const handleEditorSaved = useCallback(
+    async (_result: { path: string }) => {
+      await loadAssets();
+      showSuccess(t('image.markdown.saveSuccess'));
+    },
+    [loadAssets, t],
+  );
+
   const handleProcessApplied = useCallback(
     async (result: { paths: string[]; failed?: string[] }) => {
       await loadAssets();
@@ -607,6 +631,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       onSendConvert={() => {
         handleSendConvert();
       }}
+      onEditContent={handleEditContent}
       onBatchEdit={
         selectedAssets.length > 0 ? () => setBatchEditOpen(true) : undefined
       }
@@ -628,6 +653,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       openEditRequest={editRequest}
       onEditRequestClear={() => setEditRequest(null)}
       convertInLibrary={localActive}
+      editContentInLibrary={localActive}
     />
   );
 
@@ -716,6 +742,16 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
         onClose={() => setConvertTargets(null)}
         onApplied={result => {
           void handleProcessApplied(result);
+        }}
+      />
+      <KindEditorHost
+        asset={editorTarget}
+        src={editorTarget?.url || null}
+        open={editorTarget !== null}
+        t={t}
+        onClose={() => setEditorTarget(null)}
+        onSaved={result => {
+          void handleEditorSaved(result);
         }}
       />
     </div>

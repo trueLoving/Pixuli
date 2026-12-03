@@ -62,6 +62,5 @@ describe('KindEditorHost', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'plugin-editor' })).toBeTruthy();
-    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });

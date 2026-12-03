@@ -316,7 +316,20 @@
     },
     "markdown": {
       "loading": "Loading Markdown…",
-      "loadFailed": "Failed to load Markdown"
+      "loadFailed": "Failed to load Markdown",
+      "actionEditContent": "Edit content",
+      "actionEditContentHint": "Edit Markdown in place (local only; no auto sync)",
+      "editorTitle": "Edit Markdown",
+      "modeSource": "Source",
+      "modePreview": "Preview",
+      "modeSplit": "Split",
+      "unsaved": "Unsaved",
+      "saving": "Saving…",
+      "saveSuccess": "Saved locally",
+      "saveFailed": "Failed to save",
+      "discardConfirm": "Discard unsaved changes?",
+      "previewEmpty": "(Empty document)",
+      "localOnly": "A local workspace path is required to save"
     },
     "text": {
       "loading": "Loading text…",

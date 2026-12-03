@@ -56,6 +56,26 @@ describe('createLocalVault', () => {
     expect(persisted.entries).toHaveLength(1);
   });
 
+  it('writeContent updates bytes, size and pending-push', async () => {
+    const adapter = new MemoryWorkspaceAdapter();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+
+    const file = new File([new TextEncoder().encode('# hi')], 'note.md', {
+      type: 'text/markdown',
+    });
+    await vault.importFile(file, 'images/note.md', {
+      mimeType: 'text/markdown',
+    });
+    await vault.updateSyncMeta('images/note.md', { syncState: 'synced' });
+
+    const next = new TextEncoder().encode('# edited');
+    const entry = await vault.writeContent('images/note.md', next);
+    expect(entry.size).toBe(next.byteLength);
+    expect(entry.syncState).toBe('pending-push');
+    expect(await adapter.readFile('images/note.md')).toEqual(next);
+  });
+
   it('updateMetadata and softDelete update index', async () => {
     const adapter = new MemoryWorkspaceAdapter();
     const vault = createLocalVault(adapter);

@@ -60,6 +60,7 @@ interface AssetInspectorProps {
   onShareAsset?: (asset: AssetItem) => Promise<void>;
   onSync?: () => void;
   onSendConvert?: () => void;
+  onEditContent?: () => void;
   onBatchEdit?: () => void;
   onBatchDownload?: () => void;
   onCopyLinks?: () => void;
@@ -83,6 +84,8 @@ interface AssetInspectorProps {
   onEditRequestClear?: () => void;
   /** 本地工作区里按文件类型打开处理弹窗 */
   convertInLibrary?: boolean;
+  /** 本地工作区里打开 kind.editor（如 Markdown） */
+  editContentInLibrary?: boolean;
 }
 
 export const AssetInspector: React.FC<AssetInspectorProps> = ({
@@ -97,6 +100,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
   onShareAsset,
   onSync,
   onSendConvert,
+  onEditContent,
   onBatchEdit,
   onBatchDownload,
   onCopyLinks,
@@ -113,6 +117,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
   openEditRequest = null,
   onEditRequestClear,
   convertInLibrary = false,
+  editContentInLibrary = false,
 }) => {
   const [showEdit, setShowEdit] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -396,6 +401,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
               }
             : undefined,
           onSendConvert,
+          onEditContent,
           onDelete: () => {
             void handleDelete();
           },
@@ -410,17 +416,20 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
               ? t('image.copyLink.needConnection')
               : t('image.copyLink.needSync'),
           convertInLibrary,
+          editContentInLibrary,
         },
       ),
     [
       activeAsset,
       closePreview,
       convertInLibrary,
+      editContentInLibrary,
       handleCopy,
       handleDelete,
       handleShare,
       hasRemoteConnection,
       onDeleteAsset,
+      onEditContent,
       onSendConvert,
       onShareAsset,
       onUpdateAsset,

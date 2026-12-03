@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Pixuli KindHandler：Markdown 预览",
+  "description": "Pixuli KindHandler：Markdown 预览与原地编辑",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",

@@ -27,6 +27,14 @@ const pdf = {
   type: 'application/pdf',
 } as AssetItem;
 
+const markdown = {
+  ...asset,
+  id: '3',
+  name: 'notes.md',
+  type: 'text/markdown',
+  localPath: 'notes.md',
+} as AssetItem;
+
 describe('buildBatchSelectionActions move', () => {
   const t = (key: string) => key;
 
@@ -221,5 +229,51 @@ describe('buildSingleSelectionActions process', () => {
     expect(copy?.title).toBe('image.copyLink.needSync');
     copy?.onClick();
     expect(onCopy).toHaveBeenCalled();
+  });
+
+  it('shows content editor for markdown in the local library', () => {
+    const onEditContent = vi.fn();
+    const actions = buildSingleSelectionActions(
+      markdown,
+      t,
+      {
+        onCopy: vi.fn(),
+        onEditContent,
+        onDelete: vi.fn(),
+      },
+      {
+        canEdit: false,
+        canShare: false,
+        canDelete: true,
+        editContentInLibrary: true,
+      },
+    );
+    const editContent = actions.grid.find(
+      action => action.id === 'edit-content',
+    );
+    expect(editContent).toBeTruthy();
+    editContent?.onClick();
+    expect(onEditContent).toHaveBeenCalled();
+  });
+
+  it('hides content editor outside the local library', () => {
+    const actions = buildSingleSelectionActions(
+      markdown,
+      t,
+      {
+        onCopy: vi.fn(),
+        onEditContent: vi.fn(),
+        onDelete: vi.fn(),
+      },
+      {
+        canEdit: false,
+        canShare: false,
+        canDelete: true,
+        editContentInLibrary: false,
+      },
+    );
+    expect(actions.grid.some(action => action.id === 'edit-content')).toBe(
+      false,
+    );
   });
 });
