@@ -15,38 +15,28 @@ import {
   parseMetadataManifest,
 } from '@pixuli/core/utils';
 import { WORKSPACE_PATHS } from '@pixuli/core/vault';
-import { buildImportTransferDeepLink } from '../../../src/features/lan-share/importDeepLink';
 import {
+  buildImportTransferDeepLink,
   buildShareUrls,
+  buildTransferManifest,
+  buildTransferZipFilename,
+  collectVaultShareFilePaths,
   createShareToken,
   extractShareToken,
   guessMimeType,
   isShareTokenValid,
   LAN_SHARE_DEFAULT_PORT,
-  sanitizeShareRelativePath,
-} from '../../../src/features/lan-share/lanShareHelpers';
-import {
-  collectVaultShareFilePaths,
   listVaultShareDirectory,
-  vaultDisplayNameForPath,
-  type VaultShareIndexEntry,
-} from '../../../src/features/lan-share/lanShareVaultView';
-import {
-  buildTransferManifest,
-  buildTransferZipFilename,
+  sanitizeShareRelativePath,
   TRANSFER_MANIFEST_NAME,
-} from '../../../src/features/lan-share/transferPackage';
-import { renderLanShareBrowserPage } from './lanShareBrowserPage';
+  vaultDisplayNameForPath,
+  type LanShareStatus,
+  type VaultShareIndexEntry,
+} from '@pixuli/feature-lan-share';
+import { renderLanShareBrowserPage } from '@pixuli/feature-lan-share/host';
 import { getWorkspaceRoot } from './workspaceService';
 
-export interface LanShareStatus {
-  running: boolean;
-  port: number | null;
-  token: string | null;
-  urls: string[];
-  rootPath: string | null;
-  readOnly: true;
-}
+export type { LanShareStatus };
 
 interface DirEntry {
   name: string;

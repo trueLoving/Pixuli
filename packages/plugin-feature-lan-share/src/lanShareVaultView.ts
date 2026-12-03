@@ -4,7 +4,7 @@
  */
 
 import { matchesListPathPrefix } from '@pixuli/core/vault';
-import { buildWorkspaceFolderTree } from '../workspace/folderTree';
+import { buildWorkspaceFolderTree } from './folderTree';
 import {
   isHiddenRelativePath,
   normalizeRelativePath,

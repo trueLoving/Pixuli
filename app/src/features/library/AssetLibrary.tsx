@@ -31,7 +31,9 @@ import { AssetLibraryTable } from './AssetLibraryTable';
 import { AssetLibraryToolbar } from './AssetLibraryToolbar';
 import { LibraryFolderNav } from './LibraryFolderNav';
 import { LibrarySearchOverlay } from './LibrarySearchOverlay';
-import { useTransferImportStore } from '@/features/lan-share/transferImportStore';
+import { getPlatform } from '@/platforms/platform';
+import { startPluginRuntime } from '@/plugins/runtime';
+import { uiRegistry } from '@/plugins/uiRegistry';
 import {
   CLEAR_LIBRARY_SEARCH_EVENT,
   OPEN_LIBRARY_SEARCH_EVENT,
@@ -151,7 +153,17 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
   const [activeFolderPath, setActiveFolderPath] = useState<string | null>(null);
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
   const [searchOverlayNonce, setSearchOverlayNonce] = useState(0);
-  const openTransferImport = useTransferImportStore(state => state.openImport);
+  startPluginRuntime();
+  const platform = getPlatform();
+  const toolbarImportCommand = uiRegistry
+    .listCommands()
+    .find(
+      command =>
+        command.placements?.includes('toolbar') &&
+        (!command.platforms ||
+          command.platforms.length === 0 ||
+          command.platforms.includes(platform)),
+    );
   const [libraryShortcutsActive, setLibraryShortcutsActive] = useState(
     areLibraryShortcutsActive,
   );
@@ -791,8 +803,11 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
         multiSelectMode={multiSelectMode}
         onToggleSelectMode={handleToggleSelectMode}
         onImportTransfer={
-          hasConfig && onUploadAsset ? () => openTransferImport() : undefined
+          toolbarImportCommand && hasConfig && onUploadAsset
+            ? () => void toolbarImportCommand.run()
+            : undefined
         }
+        importTransferLabelKey={toolbarImportCommand?.labelKey}
       />
 
       {search ? (

@@ -1,31 +1,26 @@
 import { Archive, Copy, RefreshCw, Share2, Wifi } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { LanShareQrCode } from '@/features/lan-share/LanShareQrCode';
-import { useTransferImportStore } from '@/features/lan-share/transferImportStore';
-import { isDesktop } from '@/platforms/platform';
-import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
-import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
-import { showError, showSuccess } from '@/ui/feedback/toast';
-import { useUIStore } from '@/stores/uiStore';
+import { requireLanSharePluginApp } from '../pluginApp';
+import { useTransferImportStore } from '../transferImportStore';
+import type { LanShareStatus } from '../types';
+import { LanShareQrCode } from './LanShareQrCode';
+import { useLanShareWorkspace } from './useLanShareWorkspace';
 
 interface SettingsLanSharePanelProps {
   t: (key: string, params?: Record<string, string | number>) => string;
 }
 
 function isLanShareAvailable(): boolean {
-  return (
-    isDesktop() && typeof window !== 'undefined' && Boolean(window.lanShareAPI)
-  );
+  // 设置分区已由插件 platforms 过滤；此处只看 Host IPC 是否存在
+  return typeof window !== 'undefined' && Boolean(window.lanShareAPI);
 }
 
 export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   t,
 }) => {
-  const mode = useWorkspaceStore(state => state.mode);
-  const workspaceLocalActive = isWorkspaceAvailable() && mode === 'local';
+  const { workspaceLocalActive } = useLanShareWorkspace();
   const available = isLanShareAvailable();
   const openTransferImport = useTransferImportStore(state => state.openImport);
-  const closeSettingsModal = useUIStore(state => state.closeSettingsModal);
   const [status, setStatus] = useState<LanShareStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [selectedUrl, setSelectedUrl] = useState<string>('');
@@ -83,10 +78,12 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       const result = await window.lanShareAPI.start();
       setStatus(result.status);
       if (!result.ok) {
-        showError(result.error || t('settings.lanShare.startFailed'));
+        requireLanSharePluginApp().showError(
+          result.error || t('settings.lanShare.startFailed'),
+        );
         return;
       }
-      showSuccess(t('settings.lanShare.started'));
+      requireLanSharePluginApp().showSuccess(t('settings.lanShare.started'));
     } finally {
       setBusy(false);
     }
@@ -100,14 +97,14 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       setStatus(result.status);
       setSyncDeepLinks([]);
       setSyncItemCount(null);
-      showSuccess(t('settings.lanShare.stopped'));
+      requireLanSharePluginApp().showSuccess(t('settings.lanShare.stopped'));
     } catch {
       try {
         setStatus(await window.lanShareAPI.getStatus());
       } catch {
         setStatus(null);
       }
-      showError(t('settings.lanShare.stopFailed'));
+      requireLanSharePluginApp().showError(t('settings.lanShare.stopFailed'));
     } finally {
       setBusy(false);
     }
@@ -122,7 +119,9 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       if (result.ok) {
         setSyncDeepLinks([]);
         setSyncItemCount(null);
-        showSuccess(t('settings.lanShare.tokenRotated'));
+        requireLanSharePluginApp().showSuccess(
+          t('settings.lanShare.tokenRotated'),
+        );
       }
     } finally {
       setBusy(false);
@@ -136,12 +135,14 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       const result = await window.lanShareAPI.prepareLibrarySync();
       setStatus(result.status);
       if (!result.ok || !result.deepLinks?.length) {
-        showError(result.error || t('settings.lanShare.librarySyncFailed'));
+        requireLanSharePluginApp().showError(
+          result.error || t('settings.lanShare.librarySyncFailed'),
+        );
         return;
       }
       setSyncDeepLinks(result.deepLinks);
       setSyncItemCount(result.itemCount ?? null);
-      showSuccess(
+      requireLanSharePluginApp().showSuccess(
         t('settings.lanShare.librarySyncReady', {
           count: result.itemCount ?? 0,
         }),
@@ -154,9 +155,9 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   const copyText = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      showSuccess(t('settings.lanShare.copied'));
+      requireLanSharePluginApp().showSuccess(t('settings.lanShare.copied'));
     } catch {
-      showError(t('settings.lanShare.copyFailed'));
+      requireLanSharePluginApp().showError(t('settings.lanShare.copyFailed'));
     }
   };
 
@@ -212,7 +213,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
           type="button"
           className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm text-gray-800 hover:bg-gray-50"
           onClick={() => {
-            closeSettingsModal();
+            requireLanSharePluginApp().closeSettingsModal();
             openTransferImport();
           }}
         >

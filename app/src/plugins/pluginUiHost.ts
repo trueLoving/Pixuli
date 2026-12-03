@@ -5,6 +5,9 @@ import {
 } from './kindHost';
 import {
   uiRegistry,
+  type FeatureCommandContribution,
+  type FeatureOverlayContribution,
+  type FeatureSettingsSectionContribution,
   type KindEditorContribution,
   type KindPreviewContribution,
   type KindProcessContribution,
@@ -40,6 +43,17 @@ export function createAppPluginUiHost(
         contribution as StorageSourceIconContribution,
       );
     },
+    registerSettingsSection(contribution) {
+      uiRegistry.registerSettingsSection(
+        contribution as FeatureSettingsSectionContribution,
+      );
+    },
+    registerCommand(contribution) {
+      uiRegistry.registerCommand(contribution as FeatureCommandContribution);
+    },
+    registerOverlay(contribution) {
+      uiRegistry.registerOverlay(contribution as FeatureOverlayContribution);
+    },
     unregisterPreview(id) {
       return uiRegistry.unregisterPreview(id);
     },
@@ -57,6 +71,15 @@ export function createAppPluginUiHost(
     },
     unregisterSourceIcon(pluginId) {
       return uiRegistry.unregisterSourceIcon(pluginId);
+    },
+    unregisterSettingsSection(id) {
+      return uiRegistry.unregisterSettingsSection(id);
+    },
+    unregisterCommand(id) {
+      return uiRegistry.unregisterCommand(id);
+    },
+    unregisterOverlay(id) {
+      return uiRegistry.unregisterOverlay(id);
     },
     getKindCapabilities() {
       return getCaps();

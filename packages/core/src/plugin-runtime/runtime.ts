@@ -1,6 +1,14 @@
+import {
+  createEmptyPluginAppApi,
+  isManifestAvailableOnPlatform,
+  type PluginPlatform,
+} from './app';
+import { createPluginEventBus } from './events';
+import { createPluginHostApi } from './host';
 import { MemoryPluginStateStore } from './memoryStateStore';
 import type {
   PluginApi,
+  PluginApiInput,
   PluginLoadResult,
   PluginOrigin,
   PluginRuntime,
@@ -38,12 +46,28 @@ export class DefaultPluginRuntime implements PluginRuntime {
   private readonly order: string[] = [];
   private readonly loaded = new Map<string, RuntimePlugin>();
   private readonly store: PluginStateStore;
-  private readonly api: PluginApi;
+  private readonly platform: PluginPlatform | undefined;
+  readonly api: PluginApi;
   private started = false;
 
-  constructor(api: PluginApi, store?: PluginStateStore) {
-    this.api = api;
+  constructor(api: PluginApiInput, store?: PluginStateStore) {
+    const platform = api.platform ?? api.app?.getPlatform();
+    this.platform = platform;
+    this.api = {
+      storage: api.storage,
+      kinds: api.kinds,
+      ui: api.ui,
+      events: api.events ?? createPluginEventBus(),
+      host: api.host ?? createPluginHostApi(),
+      app: api.app ?? createEmptyPluginAppApi(platform ?? 'web'),
+    };
     this.store = store ?? new MemoryPluginStateStore();
+  }
+
+  private isAvailable(id: string): boolean {
+    const manifest = this.manifests.get(id);
+    if (!manifest) return false;
+    return isManifestAvailableOnPlatform(manifest, this.platform);
   }
 
   registerBuiltin(factory: RuntimePluginFactory): void {
@@ -93,7 +117,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
     if (!this.store.get(id)) {
       this.store.set({
         id,
-        enabled: true,
+        enabled: plugin.manifest.defaultEnabled !== false,
         origin,
         version: plugin.manifest.version,
       });
@@ -105,7 +129,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
     const results: PluginLoadResult[] = [];
     for (const id of this.order) {
       const state = this.store.get(id);
-      if (state && !state.enabled) {
+      if ((state && !state.enabled) || !this.isAvailable(id)) {
         results.push({ id, ok: true });
         continue;
       }
@@ -119,7 +143,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
     const results: PluginLoadResult[] = [];
     for (const id of this.order) {
       const state = this.store.get(id);
-      if (state && !state.enabled) {
+      if ((state && !state.enabled) || !this.isAvailable(id)) {
         results.push({ id, ok: true });
         continue;
       }
@@ -135,6 +159,13 @@ export class DefaultPluginRuntime implements PluginRuntime {
     const factory = this.factories.get(id);
     if (!factory) {
       return { id, ok: false, error: `Unknown plugin: ${id}` };
+    }
+    if (!this.isAvailable(id)) {
+      return {
+        id,
+        ok: false,
+        error: `Plugin not available on platform: ${this.platform ?? 'unknown'}`,
+      };
     }
 
     try {
@@ -155,6 +186,13 @@ export class DefaultPluginRuntime implements PluginRuntime {
     const factory = this.factories.get(id);
     if (!factory) {
       return { id, ok: false, error: `Unknown plugin: ${id}` };
+    }
+    if (!this.isAvailable(id)) {
+      return {
+        id,
+        ok: false,
+        error: `Plugin not available on platform: ${this.platform ?? 'unknown'}`,
+      };
     }
 
     try {
@@ -200,6 +238,11 @@ export class DefaultPluginRuntime implements PluginRuntime {
     if (!manifest) {
       throw new Error(`Unknown plugin: ${id}`);
     }
+    if (enabled && !this.isAvailable(id)) {
+      throw new Error(
+        `Plugin not available on platform: ${this.platform ?? 'unknown'}`,
+      );
+    }
     const prev = this.store.get(id);
     this.store.set({
       id,
@@ -213,6 +256,20 @@ export class DefaultPluginRuntime implements PluginRuntime {
     }
     // 允许 start 之后 registerExternal 再启停；load 对已加载 id 幂等
     await this.load(id);
+  }
+
+  seedEnabled(id: string, enabled: boolean): void {
+    const manifest = this.manifests.get(id);
+    if (!manifest) {
+      throw new Error(`Unknown plugin: ${id}`);
+    }
+    const prev = this.store.get(id);
+    this.store.set({
+      id,
+      enabled,
+      origin: manifest.origin,
+      version: prev?.version ?? manifest.version,
+    });
   }
 
   listStates(): PluginStateRecord[] {
@@ -231,7 +288,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
 }
 
 export function createPluginRuntime(
-  api: PluginApi,
+  api: PluginApiInput,
   store?: PluginStateStore,
 ): PluginRuntime {
   return new DefaultPluginRuntime(api, store);

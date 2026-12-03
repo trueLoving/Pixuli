@@ -34,6 +34,37 @@ describe('UiContributionRegistry', () => {
     expect(reg.listConnectionPluginIds()).toEqual(['github']);
   });
 
+  it('registers feature settings sections and commands', () => {
+    const reg = new DefaultUiContributionRegistry();
+    reg.registerSettingsSection({
+      id: 'feat.demo',
+      pluginId: 'feat.demo',
+      labelKey: 'demo',
+      order: 2,
+      component: () => null,
+    });
+    reg.registerSettingsSection({
+      id: 'feat.early',
+      pluginId: 'feat.early',
+      labelKey: 'early',
+      order: 1,
+      component: () => null,
+    });
+    reg.registerCommand({
+      id: 'feat.demo.cmd',
+      pluginId: 'feat.demo',
+      labelKey: 'cmd',
+      run: () => undefined,
+    });
+    expect(reg.listSettingsSections().map(s => s.id)).toEqual([
+      'feat.early',
+      'feat.demo',
+    ]);
+    expect(reg.listCommands().map(c => c.id)).toEqual(['feat.demo.cmd']);
+    expect(reg.unregisterSettingsSection('feat.demo')).toBe(true);
+    expect(reg.resolveSettingsSection('feat.demo')).toBeUndefined();
+  });
+
   it('returns undefined when nothing matches', () => {
     const reg = new DefaultUiContributionRegistry();
     expect(

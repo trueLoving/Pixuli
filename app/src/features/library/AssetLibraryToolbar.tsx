@@ -26,8 +26,9 @@ export interface AssetLibraryToolbarProps {
   uploadButtonRef: RefObject<UploadButtonHandle | null>;
   multiSelectMode?: boolean;
   onToggleSelectMode?: () => void;
-  /** 导入局域网转移包 */
+  /** Feature 插件 toolbar command（如转移包导入） */
   onImportTransfer?: () => void;
+  importTransferLabelKey?: string;
 }
 
 export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
@@ -47,6 +48,7 @@ export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
   multiSelectMode = false,
   onToggleSelectMode,
   onImportTransfer,
+  importTransferLabelKey = 'settings.lanShare.importTitle',
 }) => {
   const activeQuery = search?.searchQuery?.trim() ?? '';
   const searchActive = activeQuery.length > 0;
@@ -125,8 +127,8 @@ export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
             type="button"
             className="asset-library-icon-btn"
             onClick={onImportTransfer}
-            aria-label={t('settings.lanShare.importTitle')}
-            title={t('settings.lanShare.importTitle')}
+            aria-label={t(importTransferLabelKey)}
+            title={t(importTransferLabelKey)}
           >
             <Archive size={18} aria-hidden />
           </button>

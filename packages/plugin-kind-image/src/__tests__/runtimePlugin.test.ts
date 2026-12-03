@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createKindPluginRegistry } from '@pixuli/core/kinds';
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
-import { createEmptyPluginUiHost } from '@pixuli/core/plugin-runtime';
+import {
+  createEmptyPluginUiHost,
+  createPluginEventBus,
+  createPluginHostApi,
+} from '@pixuli/core/plugin-runtime';
 import { createImageRuntimePlugin } from '../runtimePlugin';
 import { imageKindManifest } from '../manifest';
 
@@ -17,7 +21,13 @@ describe('createImageRuntimePlugin', () => {
     const unregisterProcess = vi.spyOn(ui, 'unregisterProcess');
     const plugin = createImageRuntimePlugin();
 
-    await plugin.onload({ storage, kinds, ui });
+    await plugin.onload({
+      storage,
+      kinds,
+      ui,
+      events: createPluginEventBus(),
+      host: createPluginHostApi(),
+    });
     expect(kinds.getManifest(imageKindManifest.id)?.id).toBe('kind.image');
     expect(registerPreview).toHaveBeenCalled();
     expect(registerThumbnail).toHaveBeenCalled();

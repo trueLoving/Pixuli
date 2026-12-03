@@ -1,5 +1,6 @@
 export type {
   PluginApi,
+  PluginApiInput,
   PluginCapabilityKind,
   PluginLoadResult,
   PluginOrigin,
@@ -19,5 +20,15 @@ export type {
   PluginUiPlacement,
 } from './uiHost';
 export { createEmptyPluginUiHost } from './uiHost';
+export type { PluginEventBus, PluginEventHandler } from './events';
+export { PLUGIN_EVENT, createPluginEventBus } from './events';
+export type { PluginHostApi, PluginHostService } from './host';
+export { createPluginHostApi } from './host';
+export type {
+  PluginAppApi,
+  PluginPlatform,
+  PluginWorkspaceSnapshot,
+} from './app';
+export { createEmptyPluginAppApi, isManifestAvailableOnPlatform } from './app';
 export { MemoryPluginStateStore } from './memoryStateStore';
 export { createPluginRuntime, DefaultPluginRuntime } from './runtime';

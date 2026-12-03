@@ -47,7 +47,9 @@ Pixuli/
 ├── packages/
 │   ├── core/            # @pixuli/core
 │   ├── plugin-provider-github/
-│   └── plugin-provider-gitee/
+│   ├── plugin-provider-gitee/
+│   ├── plugin-kind-* /
+│   └── plugin-feature-lan-share/  # @pixuli/feature-lan-share
 ├── docs/                # guide · product · architecture
 ├── PLANS.md · DECISIONS.md · AGENTS.md
 └── .github/workflows/

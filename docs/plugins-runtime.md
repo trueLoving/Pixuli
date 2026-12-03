@@ -10,15 +10,37 @@
 
 ## 0. 与 App 核心的关系（D2.10）
 
-|                    | 含义                                                                              |
-| ------------------ | --------------------------------------------------------------------------------- |
-| App                | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                      |
-| Builtin / external | 按需启停；Desk/Mobile 可离线安装（D2.9）                                          |
-| Feature 插件       | 目标态承接局域网、操作日志等；**契约未齐前可暂留 App**；**Web 不做 PWA**（D2.10） |
-| 场景包             | 后置：清单批量启停/安装；建立在单插件生命周期稳定之后                             |
+|                    | 含义                                                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| App                | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                     |
+| Builtin / external | 按需启停；Desk/Mobile 可离线安装（D2.9）                                                                         |
+| Feature 插件       | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）已迁入；操作日志等可按阶段迁入；**Web 不做 PWA**（D2.10） |
+| 场景包             | 后置：清单批量启停/安装；建立在单插件生命周期稳定之后                                                            |
 
-落地顺序建议：builtin **默认开关**（如可选 Storage 默认关）→ Feature API
-→ 从 App 剥离 → 场景包。
+落地顺序建议：~~builtin 默认开关~~ → ~~Feature API 骨架~~ → ~~LAN Feature 迁入~~
+→ 操作日志等 → 场景包。
+
+### 0.1 Feature 插件 API（骨架）
+
+`PluginApi` 在 `storage` / `kinds` / `ui` 之外提供：
+
+| API                          | 用途                                                             |
+| ---------------------------- | ---------------------------------------------------------------- |
+| `ui.registerSettingsSection` | 设置侧栏分区（`SettingsModal` 合并渲染）                         |
+| `ui.registerCommand`         | 命令 / 工具栏（App 按 placements 挂载）                          |
+| `ui.registerOverlay`         | 根级 Overlay（如导入 Host）；`PluginOverlaysHost` 渲染           |
+| `events`（`PLUGIN_EVENT`）   | 应用事件总线；App `emit`，插件 `on`                              |
+| `host.registerService`       | 本机服务（如 LAN）；插件注册，App 调度                           |
+| `app`（`PluginAppApi`）      | 通用壳能力（平台 / toast / 工作区）；App 注入，非插件专用 bridge |
+
+`defaultEnabled`：首次写入状态仓默认启用态。官方 **Gitee =
+false**；已有源/会话由 `enablePersistedStoragePlugins` 在 `start` 前
+`seedEnabled`。
+
+`manifest.platforms`：插件自声明可用端（`web` / `desktop` /
+`mobile`）；**缺省或空 = 全平台**。Runtime 在非声明平台上不 `load`；设置分区 /
+command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
+`['desktop','mobile']`。
 
 ---
 

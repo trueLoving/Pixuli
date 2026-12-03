@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
 import { createKindPluginRegistry } from '@pixuli/core/kinds';
-import { createEmptyPluginUiHost } from '@pixuli/core/plugin-runtime';
+import {
+  createEmptyPluginUiHost,
+  createPluginEventBus,
+  createPluginHostApi,
+} from '@pixuli/core/plugin-runtime';
 import { createGitHubRuntimePlugin } from '../runtimePlugin';
 import { githubManifest } from '../manifest';
 
@@ -14,7 +18,13 @@ describe('createGitHubRuntimePlugin', () => {
     const unregisterFields = vi.spyOn(ui, 'unregisterConnectionFields');
     const plugin = createGitHubRuntimePlugin();
 
-    await plugin.onload({ storage, kinds, ui });
+    await plugin.onload({
+      storage,
+      kinds,
+      ui,
+      events: createPluginEventBus(),
+      host: createPluginHostApi(),
+    });
     expect(storage.getManifest(githubManifest.id)?.id).toBe('github');
     expect(registerFields).toHaveBeenCalled();
 

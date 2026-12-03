@@ -10,15 +10,15 @@ description: >-
 
 ## Quick map
 
-| What               | Where                                                                     |
-| ------------------ | ------------------------------------------------------------------------- |
-| Registry factory   | `createStoragePluginRegistry()` — `@pixuli/core/plugins`                  |
-| App registry       | `app/src/storage/registry.ts`                                             |
-| Create + configure | `createConfiguredStorageProvider()` — `app/src/storage/createProvider.ts` |
-| GitHub register    | `registerGitHubProvider` — `@pixuli/provider-github/register`             |
-| Gitee register     | `registerGiteeProvider` — `@pixuli/provider-gitee/register`               |
-| GitHub runtime     | `createGitHubRuntimePlugin` — `@pixuli/provider-github/runtime`           |
-| Gitee runtime      | `createGiteeRuntimePlugin` — `@pixuli/provider-gitee/runtime`             |
+| What               | Where                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------- |
+| Registry factory   | `createStoragePluginRegistry()` — `@pixuli/core/plugins`                                 |
+| App registry       | `app/src/storage/registry.ts`                                                            |
+| Create + configure | `createConfiguredStorageProvider()` — `app/src/storage/createProvider.ts`                |
+| GitHub register    | `registerGitHubProvider` — `@pixuli/provider-github/register`                            |
+| Gitee register     | `registerGiteeProvider` — `@pixuli/provider-gitee/register`                              |
+| GitHub runtime     | `createGitHubRuntimePlugin` — `@pixuli/provider-github/runtime`                          |
+| Gitee runtime      | `createGiteeRuntimePlugin` — `@pixuli/provider-gitee/runtime`（`defaultEnabled: false`） |
 
 ## Add or change a provider
 

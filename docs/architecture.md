@@ -132,21 +132,22 @@ Token 与连接配置仅存客户端。
 
 ---
 
-## 7.1 局域网只读共享（Desktop Host）
+## 7.1 局域网只读共享（Feature 插件）
 
-- Main：`electron/main/services/lanShareService.ts`（Node `http`，绑定
-  `0.0.0.0`）
-- 浏览器页：`lanShareBrowserPage.ts`（筛选 / 多选 / 仅下载 / 导入 / 一键整库同步）；列表读 Vault
-  `index.json` + `folders.json`
+- 包：`@pixuli/feature-lan-share`（`feature.lan-share`；`platforms: ['desktop','mobile']`）
+- 逻辑 / UI / 浏览器页在包内；经 `PluginApi.app` 使用通用壳能力（无 App 侧 LAN
+  bridge）
+- Main：`electron/main/services/lanShareService.ts` 薄 IPC + Node `http`（绑定
+  `0.0.0.0`），复用包内 helpers / Vault 视图 / `renderLanShareBrowserPage`
 - 导出：`POST /api/export`、`POST /api/export/library` → zip + ticket；IPC
   `lanShare:prepareLibrarySync` 生成 `pixuli://…&s=replace&sync=1` 深链
-- 导入：`importTransferPackage.ts`（skip / overwrite / replace）+
-  `TransferImportHost`（工具栏 / 设置 / 深链 / 拖放 / 整库同步预填）
-- Preload：`lanShareAPI`（含
-  `prepareLibrarySync`）、`pixuliDeepLink`；设置 · 访问
+- 导入：包内 `importTransferPackage` + overlay
+  `TransferImportHost`（工具栏 command / 设置 / 深链 / 拖放）
+- Preload：`lanShareAPI`、`pixuliDeepLink`；设置分区 / toolbar command /
+  overlay 由插件贡献，App 只按 registry 挂载
 - 安全：口令；拒绝 `..`；不暴露 `.pixuli` / `.git` / `.metadata`
-  目录浏览；票据TTL
-- 退出应用时停止服务
+  目录浏览；票据 TTL
+- 退出应用或插件 `onunload` 时停止服务
 
 ---
 

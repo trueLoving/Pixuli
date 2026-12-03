@@ -1,9 +1,5 @@
 import { unzipSync } from 'fflate';
-import {
-  getWorkspaceSyncEngine,
-  getWorkspaceVault,
-} from '@/features/workspace/workspaceRuntime';
-import { importDirForSelectedFolder } from '@/features/workspace/workspaceLocalFs';
+import { requireLanSharePluginApp } from './pluginApp';
 import {
   shouldSkipExistingEntry,
   type TransferImportStrategy,
@@ -77,9 +73,10 @@ function uint8ToFile(bytes: Uint8Array, name: string, mimeType?: string): File {
  * 根目录（空路径）会清空整个工作区索引中的活跃文件。
  */
 async function clearTargetFolderTree(targetFolder: string): Promise<number> {
-  const vault = getWorkspaceVault();
-  const sync = getWorkspaceSyncEngine();
-  const base = importDirForSelectedFolder(targetFolder);
+  const app = requireLanSharePluginApp();
+  const vault = app.getVault();
+  const sync = app.getSyncEngine();
+  const base = app.importDirForSelectedFolder(targetFolder);
   const entries = base
     ? await vault.list({ pathPrefix: base })
     : await vault.list();
@@ -102,7 +99,6 @@ async function clearTargetFolderTree(targetFolder: string): Promise<number> {
 
   if (base) {
     try {
-      // 清理空文件夹登记（已 softDelete 的条目会被跳过）
       await vault.deleteFolder(base);
     } catch {
       // 根路径或文件夹不存在时忽略
@@ -123,10 +119,11 @@ export async function importTransferPackageToFolder(
   targetFolder: string,
   options: TransferImportOptions = {},
 ): Promise<TransferImportResult> {
+  const app = requireLanSharePluginApp();
   const strategy: TransferImportStrategy = options.strategy ?? 'skip';
-  const vault = getWorkspaceVault();
-  const sync = getWorkspaceSyncEngine();
-  const base = importDirForSelectedFolder(targetFolder);
+  const vault = app.getVault();
+  const sync = app.getSyncEngine();
+  const base = app.importDirForSelectedFolder(targetFolder);
   let imported = 0;
   let skipped = 0;
   let failed = 0;

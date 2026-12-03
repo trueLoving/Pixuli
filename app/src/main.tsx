@@ -7,10 +7,13 @@ import { bootstrapCapacitorNative } from './capacitor-bootstrap';
 import './i18n';
 import './index.css';
 import { loading } from './boot/loading';
+import { createAppPluginAppApi } from '@/plugins/createAppPluginAppApi';
+import { setPluginAppApi } from '@/plugins/pluginAppApiHolder';
 import { startPluginRuntime } from '@/plugins/runtime';
 
 function mountApp() {
   loading();
+  setPluginAppApi(createAppPluginAppApi());
   startPluginRuntime();
 
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(

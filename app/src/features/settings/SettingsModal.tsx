@@ -12,15 +12,16 @@ import {
   Puzzle,
   RefreshCw,
   Settings,
-  Wifi,
   X,
 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
+import { getPlatform } from '@/platforms/platform';
 import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
+import { startPluginRuntime } from '@/plugins/runtime';
+import { uiRegistry } from '@/plugins/uiRegistry';
 import { SettingsCheckpointPanel } from './SettingsCheckpointPanel';
-import { SettingsLanSharePanel } from './SettingsLanSharePanel';
 import { SettingsPluginsPanel } from './SettingsPluginsPanel';
 import { SettingsPreferencesPanel } from './SettingsPreferencesPanel';
 import { SettingsSyncPanel } from './SettingsSyncPanel';
@@ -122,6 +123,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!isOpen) return null;
 
+  startPluginRuntime();
+  const platform = getPlatform();
+  const featureSections = uiRegistry
+    .listSettingsSections()
+    .filter(
+      section =>
+        !section.platforms ||
+        section.platforms.length === 0 ||
+        section.platforms.includes(platform),
+    );
+
   const generalItems = workspaceLocalActive
     ? GENERAL_ITEMS
     : GENERAL_ITEMS.filter(item => item.id !== 'workspace');
@@ -154,21 +166,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           : []),
       ],
     },
-    ...(typeof window !== 'undefined' && window.lanShareAPI
-      ? [
-          {
-            labelKey: 'settings.groupAccess',
-            items: [
-              {
-                id: 'lanShare' as const,
-                labelKey: 'settings.menuLanShare',
-                icon: <Wifi size={18} />,
-              },
-            ],
-          },
-        ]
-      : []),
   ];
+
+  if (featureSections.length > 0) {
+    const byGroup = new Map<string, typeof featureSections>();
+    for (const section of featureSections) {
+      const key = section.groupKey ?? 'settings.groupExtensions';
+      const list = byGroup.get(key) ?? [];
+      list.push(section);
+      byGroup.set(key, list);
+    }
+    for (const [labelKey, sections] of byGroup) {
+      groups.push({
+        labelKey,
+        items: sections.map(section => ({
+          id: section.id,
+          labelKey: section.labelKey,
+          icon: section.icon ?? <Puzzle size={18} />,
+        })),
+      });
+    }
+  }
 
   const navSection =
     activeSection === 'appearance' ? 'language' : activeSection;
@@ -215,7 +233,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       {activeSection === 'plugins' && <SettingsPluginsPanel t={t} />}
       {activeSection === 'sync' && <SettingsSyncPanel t={t} />}
       {activeSection === 'checkpoint' && <SettingsCheckpointPanel t={t} />}
-      {activeSection === 'lanShare' && <SettingsLanSharePanel t={t} />}
+      {featureSections.map(section => {
+        if (activeSection !== section.id) return null;
+        const Panel = section.component;
+        return <Panel key={section.id} t={t} />;
+      })}
     </>
   );
 
