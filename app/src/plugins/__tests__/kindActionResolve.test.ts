@@ -13,16 +13,19 @@ describe('kindActionResolve', () => {
   });
 
   it('reports editor presence from registry', () => {
-    expect(hasKindEditor({ name: 'a.md', type: 'text/markdown' })).toBe(false);
+    expect(hasKindEditor({ name: 'a.md', type: 'text/markdown' })).toBe(true);
+    expect(resolveKindEditor({ name: 'a.md', type: 'text/markdown' })?.id).toBe(
+      'kind.markdown',
+    );
 
     uiRegistry.registerEditor({
       id: 'test.editor',
+      priority: 100,
       match: input =>
         input.kind === 'markdown' || /\.md$/i.test(input.name ?? ''),
       component: () => null,
     });
 
-    expect(hasKindEditor({ name: 'a.md', type: 'text/markdown' })).toBe(true);
     expect(resolveKindEditor({ name: 'a.md', type: '' })?.id).toBe(
       'test.editor',
     );

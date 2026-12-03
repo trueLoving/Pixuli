@@ -15,7 +15,9 @@ describe('createMarkdownRuntimePlugin', () => {
     const kinds = createKindPluginRegistry();
     const ui = createEmptyPluginUiHost();
     const registerPreview = vi.spyOn(ui, 'registerPreview');
+    const registerEditor = vi.spyOn(ui, 'registerEditor');
     const unregisterPreview = vi.spyOn(ui, 'unregisterPreview');
+    const unregisterEditor = vi.spyOn(ui, 'unregisterEditor');
     const plugin = createMarkdownRuntimePlugin();
 
     await plugin.onload({
@@ -28,10 +30,15 @@ describe('createMarkdownRuntimePlugin', () => {
     expect(kinds.getManifest(markdownKindManifest.id)?.id).toBe(
       'kind.markdown',
     );
+    expect(kinds.getManifest(markdownKindManifest.id)?.capabilities.edit).toBe(
+      true,
+    );
     expect(registerPreview).toHaveBeenCalled();
+    expect(registerEditor).toHaveBeenCalled();
 
     await plugin.onunload?.();
     expect(kinds.getManifest(markdownKindManifest.id)).toBeUndefined();
     expect(unregisterPreview).toHaveBeenCalledWith('kind.markdown');
+    expect(unregisterEditor).toHaveBeenCalledWith('kind.markdown');
   });
 });

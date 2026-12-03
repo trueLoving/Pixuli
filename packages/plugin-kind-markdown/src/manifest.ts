@@ -16,5 +16,6 @@ export const markdownKindManifest: KindPluginManifest = {
     preview: true,
     thumbnail: false,
     actions: [],
+    edit: true,
   },
 };

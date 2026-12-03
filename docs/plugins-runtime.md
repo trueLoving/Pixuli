@@ -10,15 +10,15 @@
 
 ## 0. 与 App 核心的关系（D2.10）
 
-|                    | 含义                                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| App                | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                     |
-| Builtin / external | 按需启停；Desk/Mobile 可离线安装（D2.9）                                                                         |
-| Feature 插件       | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）已迁入；操作日志等可按阶段迁入；**Web 不做 PWA**（D2.10） |
-| 场景包             | 后置：清单批量启停/安装；建立在单插件生命周期稳定之后                                                            |
+|                    | 含义                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App                | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                                                           |
+| Builtin / external | 按需启停；Desk/Mobile 可离线安装（D2.9）                                                                                                               |
+| Feature 插件       | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）已迁入；操作日志等可按阶段迁入；**Web 不做 PWA**（D2.10）                                       |
+| 场景包             | 后置：`SceneProfile`（命名启停组合）**挂工作区会话**（[product.md](./product.md) §4.1 页签）；Runtime 按活动会话过滤贡献；建立在单插件生命周期稳定之后 |
 
 落地顺序建议：~~builtin 默认开关~~ → ~~Feature API 骨架~~ → ~~LAN Feature 迁入~~
-→ 操作日志等 → 场景包。
+→ 操作日志等 → SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置）。
 
 ### 0.1 Feature 插件 API（骨架）
 
@@ -107,7 +107,7 @@ command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
   `StorageProviderConfig`），不再 github/gitee 双轨；持久化
   `pixuli-storage-session.v1`（兼容旧分 key 迁移）。
 - 后置槽：`kind.inspectorMeta`、configSchema 表单引擎；官方 `kind-markdown`
-  editor 待迁入；`kind-image` process **已迁入**。
+  editor（原地写回）与 `kind-image` process **已迁入**。
 
 ---
 

@@ -47,7 +47,9 @@ async function saveProcessedAsset(
 export function createKindUiHostCapabilities(): KindUiHostCapabilities {
   return {
     readFile: path => getWorkspaceAdapter().readFile(path),
-    writeFile: (path, data) => getWorkspaceAdapter().writeFile(path, data),
+    writeFile: async (path, data) => {
+      await getWorkspaceVault().writeContent(path, data);
+    },
     isLocalAvailable: isWorkspaceAvailable,
     readAssetBytes: (asset: AssetItem) => readAssetBytes(asset),
     saveProcessedAsset,
