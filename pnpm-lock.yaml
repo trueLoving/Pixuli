@@ -77,6 +77,9 @@ importers:
       '@pixuli/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@pixuli/feature-lan-share':
+        specifier: workspace:*
+        version: link:../packages/plugin-feature-lan-share
       '@pixuli/kind-image':
         specifier: workspace:*
         version: link:../packages/plugin-kind-image
@@ -222,6 +225,58 @@ importers:
       vitest:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@22.18.12)(@vitest/ui@2.1.9)(jsdom@25.0.1)(lightningcss@1.30.2)(terser@5.44.1)
+
+  packages/plugin-feature-lan-share:
+    dependencies:
+      '@pixuli/core':
+        specifier: workspace:*
+        version: link:../core
+      fflate:
+        specifier: ^0.8.2
+        version: 0.8.2
+      qrcode:
+        specifier: ^1.5.4
+        version: 1.5.4
+      zustand:
+        specifier: ^4.4.1
+        version: 4.5.7(@types/react@19.2.2)(react@19.1.0)
+    devDependencies:
+      '@capacitor/app':
+        specifier: ^7.1.2
+        version: 7.1.2(@capacitor/core@7.6.6)
+      '@capacitor/core':
+        specifier: ^7.6.6
+        version: 7.6.6
+      '@types/qrcode':
+        specifier: ^1.5.6
+        version: 1.5.6
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.2
+      '@types/react-dom':
+        specifier: ^19.1.0
+        version: 19.2.2(@types/react@19.2.2)
+      jsdom:
+        specifier: ^25.0.1
+        version: 25.0.1
+      lucide-react:
+        specifier: ^0.556.0
+        version: 0.556.0(react@19.1.0)
+      react:
+        specifier: ^19.1.0
+        version: 19.1.0
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.1.0(react@19.1.0)
+      react-i18next:
+        specifier: ^16.0.1
+        version: 16.2.0(i18next@25.6.0(typescript@5.9.3))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.0.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@24.10.1)(@vitest/ui@2.1.9)(jsdom@25.0.1)(lightningcss@1.30.2)(terser@5.44.1)
 
   packages/plugin-kind-image:
     dependencies:

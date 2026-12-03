@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import '../types';
 import { TransferImportModal } from './TransferImportModal';
 import { useTransferImportDeepLink } from './useTransferImportDeepLink';
 

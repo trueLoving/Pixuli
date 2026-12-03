@@ -31,6 +31,7 @@ packages/plugin-kind-markdown/ → @pixuli/kind-markdown
 packages/plugin-kind-text/     → @pixuli/kind-text
 packages/plugin-kind-video/    → @pixuli/kind-video
 packages/plugin-kind-image/    → @pixuli/kind-image
+packages/plugin-feature-lan-share/ → @pixuli/feature-lan-share
 ```
 
 连接 UI：`@pixuli/provider-github/ui`、`@pixuli/provider-gitee/ui`（各自维护，无共享 git-ui 包）。
@@ -47,7 +48,9 @@ packages/plugin-kind-image/    → @pixuli/kind-image
 - 启动：`app/src/plugins/runtime.ts`（Builtin + Desk/Mobile external
   Loader；设置内插件管理）
 - UI 槽位：`app/src/plugins/uiRegistry` + `contribute*`（preview / thumbnail /
-  editor / process；core 无 React）
+  editor / process / settings / command；core 无 React）
+- Feature：`@pixuli/feature-lan-share`（settings / command / overlay / host；经
+  `PluginApi.app`；`manifest.platforms` 自声明）
 - 激活存储：`storageType` + `storageConfig`（非 github/gitee 双轨）
 - 说明：[docs/plugins-runtime.md](docs/plugins-runtime.md)
 

@@ -3,6 +3,7 @@ import {
   type PluginLoadResult,
   type PluginRuntime,
 } from '@pixuli/core/plugin-runtime';
+import { createLanShareRuntimePlugin } from '@pixuli/feature-lan-share/runtime';
 import { createImageRuntimePlugin } from '@pixuli/kind-image/runtime';
 import { createMarkdownRuntimePlugin } from '@pixuli/kind-markdown/runtime';
 import { createPdfRuntimePlugin } from '@pixuli/kind-pdf/runtime';
@@ -13,8 +14,11 @@ import { createGiteeRuntimePlugin } from '@pixuli/provider-gitee/runtime';
 import { contributeAllPluginUi } from './contributeUi';
 import { loadExternalPlugins } from './loadExternalPlugins';
 import { LocalStoragePluginStateStore } from './localStorageStateStore';
+import { enablePersistedStoragePlugins } from './migratePersistedStoragePlugins';
+import { createDeferredPluginAppApi } from './pluginAppApiHolder';
 import { createAppPluginUiHost } from './pluginUiHost';
 import { kindRegistry, storageRegistry } from './registries';
+import { getPlatform } from '@/platforms/platform';
 
 export { kindRegistry, storageRegistry };
 
@@ -25,9 +29,15 @@ export const pluginRuntime: PluginRuntime = createPluginRuntime(
     storage: storageRegistry,
     kinds: kindRegistry,
     ui: createAppPluginUiHost(),
+    app: createDeferredPluginAppApi(),
+    platform: getPlatform(),
   },
   stateStore,
 );
+
+/** Feature 插件与 App 共用的事件总线 / host 注册表 */
+export const pluginEvents = pluginRuntime.api.events;
+export const pluginHost = pluginRuntime.api.host;
 
 pluginRuntime.registerBuiltin(createGitHubRuntimePlugin);
 pluginRuntime.registerBuiltin(createGiteeRuntimePlugin);
@@ -36,6 +46,9 @@ pluginRuntime.registerBuiltin(createPdfRuntimePlugin);
 pluginRuntime.registerBuiltin(createMarkdownRuntimePlugin);
 pluginRuntime.registerBuiltin(createTextRuntimePlugin);
 pluginRuntime.registerBuiltin(createVideoRuntimePlugin);
+pluginRuntime.registerBuiltin(createLanShareRuntimePlugin);
+
+enablePersistedStoragePlugins(pluginRuntime);
 
 let bootResults: PluginLoadResult[] | null = null;
 let externalLoadStarted = false;

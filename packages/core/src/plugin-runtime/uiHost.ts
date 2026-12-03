@@ -1,4 +1,5 @@
 import type { StorageProviderConfig } from '../plugins/types';
+import type { PluginPlatform } from './app';
 
 /** 预览 / 缩略图 / 编辑 / 处理匹配输入（kind 为字符串以免 core 依赖 AssetKind） */
 export type PluginUiMatchInput = {
@@ -83,12 +84,53 @@ export interface PluginUiHost {
     component: unknown;
   }): void;
   registerSourceIcon(contribution: { pluginId: string; render: unknown }): void;
+  /**
+   * Feature：设置侧栏分区（component 为 unknown，App 侧 React 组件）。
+   * id 建议 `pluginId` 或 `pluginId.section`。
+   */
+  registerSettingsSection(contribution: {
+    id: string;
+    pluginId: string;
+    labelKey: string;
+    order?: number;
+    /** i18n 分组 key；缺省由 App 归入扩展分组 */
+    groupKey?: string;
+    /** 限制平台；缺省全端 */
+    platforms?: PluginPlatform[];
+    /** Lucide 名或 App 可识别的图标键；亦可直接传 ReactNode（App 侧） */
+    icon?: unknown;
+    component: unknown;
+  }): void;
+  /**
+   * Feature：命令 / 工具栏动作（App 按 placements 挂载）。
+   */
+  registerCommand(contribution: {
+    id: string;
+    pluginId: string;
+    labelKey: string;
+    placements?: Array<'toolbar' | 'commandPalette'>;
+    /** 限制平台；缺省全端 */
+    platforms?: PluginPlatform[];
+    run: () => void | Promise<void>;
+  }): void;
+  /**
+   * Feature：根级挂载（如导入弹层 Host）；App 统一渲染，不按 pluginId 特判。
+   */
+  registerOverlay(contribution: {
+    id: string;
+    pluginId: string;
+    platforms?: PluginPlatform[];
+    component: unknown;
+  }): void;
   unregisterPreview(id: string): boolean;
   unregisterThumbnail(id: string): boolean;
   unregisterEditor(id: string): boolean;
   unregisterProcess(id: string): boolean;
   unregisterConnectionFields(pluginId: string): boolean;
   unregisterSourceIcon(pluginId: string): boolean;
+  unregisterSettingsSection(id: string): boolean;
+  unregisterCommand(id: string): boolean;
+  unregisterOverlay(id: string): boolean;
   getKindCapabilities(): PluginKindCapabilities;
 }
 
@@ -103,6 +145,9 @@ export function createEmptyPluginUiHost(
     registerProcess() {},
     registerConnectionFields() {},
     registerSourceIcon() {},
+    registerSettingsSection() {},
+    registerCommand() {},
+    registerOverlay() {},
     unregisterPreview() {
       return false;
     },
@@ -119,6 +164,15 @@ export function createEmptyPluginUiHost(
       return false;
     },
     unregisterSourceIcon() {
+      return false;
+    },
+    unregisterSettingsSection() {
+      return false;
+    },
+    unregisterCommand() {
+      return false;
+    },
+    unregisterOverlay() {
       return false;
     },
     getKindCapabilities() {

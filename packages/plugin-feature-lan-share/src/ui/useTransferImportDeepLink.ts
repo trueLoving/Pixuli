@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
-import { showError } from '@/ui/feedback/toast';
-import { fetchTransferZipAsFile } from './fetchTransferZip';
-import { parseImportTransferDeepLink } from './importDeepLink';
-import { useTransferImportStore } from './transferImportStore';
+import { requireLanSharePluginApp } from '../pluginApp';
+import { fetchTransferZipAsFile } from '../fetchTransferZip';
+import { parseImportTransferDeepLink } from '../importDeepLink';
+import { useTransferImportStore } from '../transferImportStore';
 
 async function handleDeepLinkUrl(
   raw: string,
@@ -43,7 +43,9 @@ export function useTransferImportDeepLink(
     let disposed = false;
     let lastUrl = '';
     const notifyFetchError = () => {
-      showError(t('settings.lanShare.importDeepLinkFetchFailed'));
+      requireLanSharePluginApp().showError(
+        t('settings.lanShare.importDeepLinkFetchFailed'),
+      );
     };
 
     const onUrl = (url: string) => {

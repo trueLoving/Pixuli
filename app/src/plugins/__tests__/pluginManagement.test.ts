@@ -6,6 +6,12 @@ const isNativeMobile = vi.fn(() => false);
 vi.mock('@/platforms/platform', () => ({
   isDesktop: () => isDesktop(),
   isNativeMobile: () => isNativeMobile(),
+  isWeb: () => !isDesktop() && !isNativeMobile(),
+  getPlatform: () => {
+    if (isNativeMobile()) return 'mobile' as const;
+    if (isDesktop()) return 'desktop' as const;
+    return 'web' as const;
+  },
 }));
 
 describe('pluginManagement', () => {

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createKindPluginRegistry } from '@pixuli/core/kinds';
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
-import { createEmptyPluginUiHost } from '@pixuli/core/plugin-runtime';
+import {
+  createEmptyPluginUiHost,
+  createPluginEventBus,
+  createPluginHostApi,
+} from '@pixuli/core/plugin-runtime';
 import { createMarkdownRuntimePlugin } from '../runtimePlugin';
 import { markdownKindManifest } from '../manifest';
 
@@ -14,7 +18,13 @@ describe('createMarkdownRuntimePlugin', () => {
     const unregisterPreview = vi.spyOn(ui, 'unregisterPreview');
     const plugin = createMarkdownRuntimePlugin();
 
-    await plugin.onload({ storage, kinds, ui });
+    await plugin.onload({
+      storage,
+      kinds,
+      ui,
+      events: createPluginEventBus(),
+      host: createPluginHostApi(),
+    });
     expect(kinds.getManifest(markdownKindManifest.id)?.id).toBe(
       'kind.markdown',
     );

@@ -1,20 +1,16 @@
 import { Archive, X } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useEscapeKey } from '@/ui';
-import { showError, showSuccess } from '@/ui/feedback/toast';
-import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
-import { useAssetStore } from '@/features/library/assetStore';
-import { useUIStore } from '@/stores/uiStore';
+import { requireLanSharePluginApp } from '../pluginApp';
+import { fetchTransferZipAsFile } from '../fetchTransferZip';
 import {
   TRANSFER_IMPORT_STRATEGIES,
   type TransferImportStrategy,
-} from './importStrategy';
-import { fetchTransferZipAsFile } from './fetchTransferZip';
+} from '../importStrategy';
 import {
   importTransferPackageToFolder,
   parseTransferZipFile,
   type TransferImportPreview,
-} from './importTransferPackage';
+} from '../importTransferPackage';
 import {
   readRememberedImportFolder,
   readRememberedImportStrategy,
@@ -22,7 +18,9 @@ import {
   rememberImportStrategy,
   takePendingTransferSeedFile,
   useTransferImportStore,
-} from './transferImportStore';
+} from '../transferImportStore';
+import { useEscapeKey } from './useEscapeKey';
+import { useLanShareWorkspace } from './useLanShareWorkspace';
 import './TransferImportModal.css';
 
 interface TransferImportModalProps {
@@ -44,9 +42,8 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
   const requestId = useTransferImportStore(state => state.requestId);
   const closeImport = useTransferImportStore(state => state.closeImport);
 
-  const localFolders = useWorkspaceStore(state => state.localFolders);
-  const selectedFolderPath = useUIStore(state => state.selectedFolderPath);
-  const loadAssets = useAssetStore(state => state.loadAssets);
+  const { localFolders, selectedFolderPath } = useLanShareWorkspace();
+  const loadAssets = () => requireLanSharePluginApp().loadAssets();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<TransferImportPreview | null>(null);
   const [targetFolder, setTargetFolder] = useState('');
@@ -146,7 +143,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
       rememberImportFolder(targetFolder);
       rememberImportStrategy(strategy);
       await loadAssets();
-      showSuccess(
+      requireLanSharePluginApp().showSuccess(
         t('settings.lanShare.importDone', {
           imported: result.imported,
           skipped: result.skipped,
@@ -156,7 +153,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
       );
       closeImport();
     } catch {
-      showError(t('settings.lanShare.importFailed'));
+      requireLanSharePluginApp().showError(t('settings.lanShare.importFailed'));
     } finally {
       setBusy(false);
     }

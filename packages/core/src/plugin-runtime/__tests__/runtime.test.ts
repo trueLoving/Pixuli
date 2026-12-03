@@ -230,6 +230,80 @@ describe('PluginRuntime', () => {
     expect(runtime.getManifest('missing')).toBeUndefined();
   });
 
+  it('honors defaultEnabled false and seedEnabled before start', async () => {
+    const runtime = createPluginRuntime(api());
+    const onload = vi.fn();
+    runtime.registerBuiltin(() =>
+      makePlugin(
+        { id: 'opt', defaultEnabled: false, capabilities: ['feature'] },
+        { onload },
+      ),
+    );
+    expect(runtime.listStates().find(s => s.id === 'opt')?.enabled).toBe(false);
+    await runtime.start();
+    expect(onload).not.toHaveBeenCalled();
+
+    runtime.seedEnabled('opt', true);
+    await runtime.setEnabled('opt', true);
+    expect(onload).toHaveBeenCalled();
+  });
+
+  it('skips load when manifest.platforms excludes current platform', async () => {
+    const onload = vi.fn();
+    const runtime = createPluginRuntime({
+      ...api(),
+      platform: 'web',
+    });
+    runtime.registerBuiltin(() =>
+      makePlugin(
+        {
+          id: 'desk-only',
+          capabilities: ['feature'],
+          platforms: ['desktop', 'mobile'],
+        },
+        { onload },
+      ),
+    );
+    await runtime.start();
+    expect(onload).not.toHaveBeenCalled();
+    expect(runtime.getLoadedIds()).not.toContain('desk-only');
+
+    await expect(runtime.setEnabled('desk-only', true)).rejects.toThrow(
+      /not available on platform/,
+    );
+  });
+
+  it('loads when platforms omitted (all platforms)', async () => {
+    const onload = vi.fn();
+    const runtime = createPluginRuntime({
+      ...api(),
+      platform: 'web',
+    });
+    runtime.registerBuiltin(() =>
+      makePlugin({ id: 'everywhere', capabilities: ['feature'] }, { onload }),
+    );
+    await runtime.start();
+    expect(onload).toHaveBeenCalled();
+    expect(runtime.getLoadedIds()).toContain('everywhere');
+  });
+
+  it('exposes events and host on api', () => {
+    const runtime = createPluginRuntime(api());
+    const seen: unknown[] = [];
+    runtime.api.events.on('assets:mutated', payload => {
+      seen.push(payload);
+    });
+    runtime.api.events.emit('assets:mutated', { count: 1 });
+    expect(seen).toEqual([{ count: 1 }]);
+
+    runtime.api.host.registerService({
+      id: 'demo',
+      start() {},
+      stop() {},
+    });
+    expect(runtime.api.host.listServiceIds()).toEqual(['demo']);
+  });
+
   it('setEnabled throws for unknown id', async () => {
     const runtime = createPluginRuntime(api());
     await expect(runtime.setEnabled('missing', false)).rejects.toThrow(

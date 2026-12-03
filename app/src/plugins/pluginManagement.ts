@@ -1,9 +1,10 @@
-import type {
-  PluginOrigin,
-  PluginStateRecord,
-  RuntimePluginManifest,
+import {
+  isManifestAvailableOnPlatform,
+  type PluginOrigin,
+  type PluginStateRecord,
+  type RuntimePluginManifest,
 } from '@pixuli/core/plugin-runtime';
-import { isDesktop, isNativeMobile } from '@/platforms/platform';
+import { getPlatform, isDesktop, isNativeMobile } from '@/platforms/platform';
 import { installMobilePluginFromFiles } from '@/platforms/mobile/installMobilePluginFromFiles';
 import { uninstallMobilePlugin } from '@/platforms/mobile/uninstallMobilePlugin';
 import { loadExternalPlugins } from './loadExternalPlugins';
@@ -61,7 +62,11 @@ export function listManagedPlugins(): ManagedPluginRow[] {
 }
 
 export function listManagedPluginsForPlatform(): ManagedPluginRow[] {
-  const rows = listManagedPlugins();
+  const platform = getPlatform();
+  const rows = listManagedPlugins().filter(row => {
+    const manifest = pluginRuntime.getManifest(row.id);
+    return isManifestAvailableOnPlatform(manifest ?? {}, platform);
+  });
   // D2.9：Web 不管理 external；Desktop / Mobile 展示全部
   if (isDesktop() || isNativeMobile()) {
     return rows;

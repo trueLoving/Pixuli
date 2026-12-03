@@ -3,6 +3,7 @@ import type {
   StorageProviderConfig,
   StorageProviderDiscovery,
 } from '@pixuli/core/plugins';
+import type { PluginPlatform } from '@pixuli/core/plugin-runtime';
 import type { AssetItem, AssetKind } from '@pixuli/core/types';
 
 /** 预览 / 缩略图 / 编辑 / 处理匹配输入（含 getAssetKind 过渡回退） */
@@ -129,6 +130,36 @@ export type StorageSourceIconContribution = {
   render: (size?: number) => ReactNode;
 };
 
+/** Feature：设置侧栏分区 */
+export type FeatureSettingsSectionContribution = {
+  id: string;
+  pluginId: string;
+  labelKey: string;
+  order?: number;
+  groupKey?: string;
+  platforms?: PluginPlatform[];
+  icon?: ReactNode;
+  component: ComponentType<{ t: (key: string) => string }>;
+};
+
+/** Feature：命令 / 工具栏 */
+export type FeatureCommandContribution = {
+  id: string;
+  pluginId: string;
+  labelKey: string;
+  placements?: Array<'toolbar' | 'commandPalette'>;
+  platforms?: PluginPlatform[];
+  run: () => void | Promise<void>;
+};
+
+/** Feature：根级 Overlay（导入 Host 等） */
+export type FeatureOverlayContribution = {
+  id: string;
+  pluginId: string;
+  platforms?: PluginPlatform[];
+  component: ComponentType;
+};
+
 export interface UiContributionRegistry {
   registerPreview(contribution: KindPreviewContribution): void;
   registerThumbnail(contribution: KindThumbnailContribution): void;
@@ -138,12 +169,20 @@ export interface UiContributionRegistry {
     contribution: StorageConnectionFieldsContribution,
   ): void;
   registerSourceIcon(contribution: StorageSourceIconContribution): void;
+  registerSettingsSection(
+    contribution: FeatureSettingsSectionContribution,
+  ): void;
+  registerCommand(contribution: FeatureCommandContribution): void;
+  registerOverlay(contribution: FeatureOverlayContribution): void;
   unregisterPreview(id: string): boolean;
   unregisterThumbnail(id: string): boolean;
   unregisterEditor(id: string): boolean;
   unregisterProcess(id: string): boolean;
   unregisterConnectionFields(pluginId: string): boolean;
   unregisterSourceIcon(pluginId: string): boolean;
+  unregisterSettingsSection(id: string): boolean;
+  unregisterCommand(id: string): boolean;
+  unregisterOverlay(id: string): boolean;
   resolvePreview(input: KindUiMatchInput): KindPreviewContribution | undefined;
   resolveThumbnail(
     input: KindUiMatchInput,
@@ -156,7 +195,13 @@ export interface UiContributionRegistry {
   resolveSourceIcon(
     pluginId: string,
   ): StorageSourceIconContribution | undefined;
+  resolveSettingsSection(
+    id: string,
+  ): FeatureSettingsSectionContribution | undefined;
   listConnectionPluginIds(): string[];
+  listSettingsSections(): FeatureSettingsSectionContribution[];
+  listCommands(): FeatureCommandContribution[];
+  listOverlays(): FeatureOverlayContribution[];
 }
 
 function pickBest<T extends { priority?: number; id: string }>(
@@ -197,6 +242,9 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
     string,
     StorageSourceIconContribution
   >();
+  private readonly settingsSections: FeatureSettingsSectionContribution[] = [];
+  private readonly commands: FeatureCommandContribution[] = [];
+  private readonly overlays: FeatureOverlayContribution[] = [];
 
   registerPreview(contribution: KindPreviewContribution): void {
     upsertById(this.previews, contribution);
@@ -224,6 +272,20 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
     this.sourceIcons.set(contribution.pluginId, contribution);
   }
 
+  registerSettingsSection(
+    contribution: FeatureSettingsSectionContribution,
+  ): void {
+    upsertById(this.settingsSections, contribution);
+  }
+
+  registerCommand(contribution: FeatureCommandContribution): void {
+    upsertById(this.commands, contribution);
+  }
+
+  registerOverlay(contribution: FeatureOverlayContribution): void {
+    upsertById(this.overlays, contribution);
+  }
+
   unregisterPreview(id: string): boolean {
     return removeById(this.previews, id);
   }
@@ -246,6 +308,18 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
 
   unregisterSourceIcon(pluginId: string): boolean {
     return this.sourceIcons.delete(pluginId);
+  }
+
+  unregisterSettingsSection(id: string): boolean {
+    return removeById(this.settingsSections, id);
+  }
+
+  unregisterCommand(id: string): boolean {
+    return removeById(this.commands, id);
+  }
+
+  unregisterOverlay(id: string): boolean {
+    return removeById(this.overlays, id);
   }
 
   resolvePreview(input: KindUiMatchInput): KindPreviewContribution | undefined {
@@ -278,8 +352,28 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
     return this.sourceIcons.get(pluginId);
   }
 
+  resolveSettingsSection(
+    id: string,
+  ): FeatureSettingsSectionContribution | undefined {
+    return this.settingsSections.find(section => section.id === id);
+  }
+
   listConnectionPluginIds(): string[] {
     return [...this.connectionFields.keys()];
+  }
+
+  listSettingsSections(): FeatureSettingsSectionContribution[] {
+    return [...this.settingsSections].sort(
+      (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id),
+    );
+  }
+
+  listCommands(): FeatureCommandContribution[] {
+    return [...this.commands];
+  }
+
+  listOverlays(): FeatureOverlayContribution[] {
+    return [...this.overlays];
   }
 }
 

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createKindPluginRegistry } from '@pixuli/core/kinds';
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
-import { createEmptyPluginUiHost } from '@pixuli/core/plugin-runtime';
+import {
+  createEmptyPluginUiHost,
+  createPluginEventBus,
+  createPluginHostApi,
+} from '@pixuli/core/plugin-runtime';
 import { createVideoRuntimePlugin } from '../runtimePlugin';
 import { videoKindManifest } from '../manifest';
 
@@ -15,7 +19,13 @@ describe('createVideoRuntimePlugin', () => {
     const unregisterPreview = vi.spyOn(ui, 'unregisterPreview');
     const plugin = createVideoRuntimePlugin();
 
-    await plugin.onload({ storage, kinds, ui });
+    await plugin.onload({
+      storage,
+      kinds,
+      ui,
+      events: createPluginEventBus(),
+      host: createPluginHostApi(),
+    });
     expect(kinds.getManifest(videoKindManifest.id)?.id).toBe('kind.video');
     expect(registerPreview).toHaveBeenCalled();
     expect(registerThumbnail).toHaveBeenCalled();

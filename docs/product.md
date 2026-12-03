@@ -113,7 +113,7 @@ Android）。**无官方 Server**，无用户向「发布」。**Web 不做 PWA*
 - 官方连接近期只保 **GitHub + Gitee**（PAT 向导即可闭环；OAuth / Drive 延后）。
 - 复制链接三态：无连接 → 去连接；仅本地 → 去同步；已同步但私有 → 如实附注。
 - Provider 有 `publicUrl` / `buildPublicUrl` 才谈公网链；无能力不假装。
-- **局域网共享（Desktop Host
+- **局域网共享（`@pixuli/feature-lan-share` Feature 插件，Desktop Host
   v1）**：设置 · 访问开启只读 HTTP；同 Wi‑Fi 浏览器浏览的是
   **Vault 库视图**（与 Desktop 文件夹/展示名一致，非裸磁盘树）；可**仅下载**转移包，或点「在 Pixuli 中导入」经
   `pixuli://`

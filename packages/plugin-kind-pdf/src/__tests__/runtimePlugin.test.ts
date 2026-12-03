@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createKindPluginRegistry } from '@pixuli/core/kinds';
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
-import { createEmptyPluginUiHost } from '@pixuli/core/plugin-runtime';
+import {
+  createEmptyPluginUiHost,
+  createPluginEventBus,
+  createPluginHostApi,
+} from '@pixuli/core/plugin-runtime';
 import { createPdfRuntimePlugin } from '../runtimePlugin';
 import { pdfKindManifest } from '../manifest';
 
@@ -14,7 +18,13 @@ describe('createPdfRuntimePlugin', () => {
     const unregisterPreview = vi.spyOn(ui, 'unregisterPreview');
     const plugin = createPdfRuntimePlugin();
 
-    await plugin.onload({ storage, kinds, ui });
+    await plugin.onload({
+      storage,
+      kinds,
+      ui,
+      events: createPluginEventBus(),
+      host: createPluginHostApi(),
+    });
     expect(kinds.getManifest(pdfKindManifest.id)?.id).toBe('kind.pdf');
     expect(registerPreview).toHaveBeenCalled();
 

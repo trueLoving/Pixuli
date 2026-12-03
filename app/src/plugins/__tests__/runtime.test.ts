@@ -13,17 +13,17 @@ describe('app plugin runtime', () => {
     localStorage.removeItem(PLUGIN_RUNTIME_STATE_KEY);
   });
 
-  it('boots builtin github / gitee / kind plugins with UI contributions', () => {
+  it('boots github and kinds by default; gitee stays off until enabled', async () => {
     startPluginRuntime();
     expect(storageRegistry.getManifest('github')?.id).toBe('github');
-    expect(storageRegistry.getManifest('gitee')?.id).toBe('gitee');
+    expect(storageRegistry.getManifest('gitee')).toBeUndefined();
     expect(kindRegistry.getManifest('kind.pdf')?.id).toBe('kind.pdf');
     expect(kindRegistry.getManifest('kind.markdown')?.id).toBe('kind.markdown');
     expect(kindRegistry.getManifest('kind.text')?.id).toBe('kind.text');
     expect(kindRegistry.getManifest('kind.video')?.id).toBe('kind.video');
     expect(kindRegistry.getManifest('kind.image')?.id).toBe('kind.image');
     expect(pluginRuntime.getLoadedIds().sort()).toEqual([
-      'gitee',
+      'feature.lan-share',
       'github',
       'kind.image',
       'kind.markdown',
@@ -32,45 +32,18 @@ describe('app plugin runtime', () => {
       'kind.video',
     ]);
     expect(
-      uiRegistry.resolvePreview({
-        name: 'a.pdf',
-        mimeType: 'application/pdf',
-        kind: 'pdf',
-      })?.id,
-    ).toBe('kind.pdf');
+      pluginRuntime.listStates().find(s => s.id === 'gitee')?.enabled,
+    ).toBe(false);
     expect(
-      uiRegistry.resolvePreview({
-        name: 'a.md',
-        kind: 'markdown',
-      })?.id,
-    ).toBe('kind.markdown');
-    expect(
-      uiRegistry.resolvePreview({
-        name: 'a.txt',
-        kind: 'text',
-      })?.id,
-    ).toBe('kind.text');
-    expect(
-      uiRegistry.resolvePreview({
-        name: 'a.mp4',
-        kind: 'video',
-      })?.id,
-    ).toBe('kind.video');
-    expect(
-      uiRegistry.resolvePreview({
-        name: 'a.jpg',
-        kind: 'image',
-      })?.id,
-    ).toBe('kind.image');
-    expect(
-      uiRegistry.resolveProcess({
-        name: 'a.jpg',
-        kind: 'image',
-      })?.id,
-    ).toBe('kind.image');
+      uiRegistry.resolveSettingsSection('feature.lan-share')?.pluginId,
+    ).toBe('feature.lan-share');
     expect(uiRegistry.resolveConnectionFields('github')?.pluginId).toBe(
       'github',
     );
+    expect(uiRegistry.resolveConnectionFields('gitee')).toBeUndefined();
+
+    await pluginRuntime.setEnabled('gitee', true);
+    expect(storageRegistry.getManifest('gitee')?.id).toBe('gitee');
     expect(uiRegistry.resolveConnectionFields('gitee')?.pluginId).toBe('gitee');
   });
 

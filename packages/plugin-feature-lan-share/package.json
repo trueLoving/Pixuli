@@ -1,0 +1,49 @@
+{
+  "name": "@pixuli/feature-lan-share",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pixuli Feature：桌面局域网只读共享与转移包导入",
+  "license": "MIT",
+  "sideEffects": ["**/*.css"],
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime": "./src/runtimePlugin.ts",
+    "./ui": "./src/ui/index.ts",
+    "./host": "./src/host/index.ts",
+    "./types": "./src/types.ts",
+    "./store": "./src/transferImportStore.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@pixuli/core": "workspace:*",
+    "fflate": "^0.8.2",
+    "qrcode": "^1.5.4",
+    "zustand": "^4.4.1"
+  },
+  "peerDependencies": {
+    "@capacitor/app": ">=7.0.0",
+    "@capacitor/core": ">=7.0.0",
+    "lucide-react": ">=0.400.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-i18next": ">=15.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.6",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "jsdom": "^25.0.1",
+    "lucide-react": "^0.556.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-i18next": "^16.0.1",
+    "typescript": "^5.0.0",
+    "vitest": "^2.1.8"
+  }
+}
