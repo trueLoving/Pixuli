@@ -1,4 +1,5 @@
 import { Archive, Copy, RefreshCw, Share2, Wifi } from 'lucide-react';
+import { lanLocale } from '../locales/keys';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { requireLanSharePluginApp } from '../pluginApp';
 import { useTransferImportStore } from '../transferImportStore';
@@ -79,11 +80,11 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       setStatus(result.status);
       if (!result.ok) {
         requireLanSharePluginApp().showError(
-          result.error || t('settings.lanShare.startFailed'),
+          result.error || t(lanLocale('startFailed')),
         );
         return;
       }
-      requireLanSharePluginApp().showSuccess(t('settings.lanShare.started'));
+      requireLanSharePluginApp().showSuccess(t(lanLocale('started')));
     } finally {
       setBusy(false);
     }
@@ -97,14 +98,14 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       setStatus(result.status);
       setSyncDeepLinks([]);
       setSyncItemCount(null);
-      requireLanSharePluginApp().showSuccess(t('settings.lanShare.stopped'));
+      requireLanSharePluginApp().showSuccess(t(lanLocale('stopped')));
     } catch {
       try {
         setStatus(await window.lanShareAPI.getStatus());
       } catch {
         setStatus(null);
       }
-      requireLanSharePluginApp().showError(t('settings.lanShare.stopFailed'));
+      requireLanSharePluginApp().showError(t(lanLocale('stopFailed')));
     } finally {
       setBusy(false);
     }
@@ -119,9 +120,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       if (result.ok) {
         setSyncDeepLinks([]);
         setSyncItemCount(null);
-        requireLanSharePluginApp().showSuccess(
-          t('settings.lanShare.tokenRotated'),
-        );
+        requireLanSharePluginApp().showSuccess(t(lanLocale('tokenRotated')));
       }
     } finally {
       setBusy(false);
@@ -136,14 +135,14 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       setStatus(result.status);
       if (!result.ok || !result.deepLinks?.length) {
         requireLanSharePluginApp().showError(
-          result.error || t('settings.lanShare.librarySyncFailed'),
+          result.error || t(lanLocale('librarySyncFailed')),
         );
         return;
       }
       setSyncDeepLinks(result.deepLinks);
       setSyncItemCount(result.itemCount ?? null);
       requireLanSharePluginApp().showSuccess(
-        t('settings.lanShare.librarySyncReady', {
+        t(lanLocale('librarySyncReady'), {
           count: result.itemCount ?? 0,
         }),
       );
@@ -155,9 +154,9 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   const copyText = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
-      requireLanSharePluginApp().showSuccess(t('settings.lanShare.copied'));
+      requireLanSharePluginApp().showSuccess(t(lanLocale('copied')));
     } catch {
-      requireLanSharePluginApp().showError(t('settings.lanShare.copyFailed'));
+      requireLanSharePluginApp().showError(t(lanLocale('copyFailed')));
     }
   };
 
@@ -165,11 +164,9 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
     return (
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-gray-900">
-          {t('settings.lanShare.title')}
+          {t(lanLocale('title'))}
         </h3>
-        <p className="text-sm text-gray-500">
-          {t('settings.lanShare.desktopOnly')}
-        </p>
+        <p className="text-sm text-gray-500">{t(lanLocale('desktopOnly'))}</p>
       </div>
     );
   }
@@ -178,11 +175,9 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
     return (
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-gray-900">
-          {t('settings.lanShare.title')}
+          {t(lanLocale('title'))}
         </h3>
-        <p className="text-sm text-gray-500">
-          {t('settings.lanShare.needsLocal')}
-        </p>
+        <p className="text-sm text-gray-500">{t(lanLocale('needsLocal'))}</p>
       </div>
     );
   }
@@ -194,20 +189,16 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
       <div className="space-y-1">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
           <Wifi size={16} aria-hidden />
-          {t('settings.lanShare.title')}
+          {t(lanLocale('title'))}
         </h3>
-        <p className="text-sm text-gray-500">{t('settings.lanShare.hint')}</p>
-        <p className="text-xs text-gray-400">
-          {t('settings.lanShare.readOnlyNote')}
-        </p>
-        <p className="text-xs text-gray-400">
-          {t('settings.lanShare.clientHint')}
-        </p>
+        <p className="text-sm text-gray-500">{t(lanLocale('hint'))}</p>
+        <p className="text-xs text-gray-400">{t(lanLocale('readOnlyNote'))}</p>
+        <p className="text-xs text-gray-400">{t(lanLocale('clientHint'))}</p>
       </div>
 
       <div className="rounded-lg border border-dashed border-gray-300 bg-white p-3">
         <p className="text-sm text-gray-700">
-          {t('settings.lanShare.importShortcutHint')}
+          {t(lanLocale('importShortcutHint'))}
         </p>
         <button
           type="button"
@@ -218,7 +209,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
           }}
         >
           <Archive size={14} aria-hidden />
-          {t('settings.lanShare.importPick')}
+          {t(lanLocale('importPick'))}
         </button>
       </div>
 
@@ -230,7 +221,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
             onClick={() => void handleStop()}
             className="inline-flex min-h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm text-gray-800 hover:bg-gray-50 disabled:opacity-60"
           >
-            {t('settings.lanShare.stop')}
+            {t(lanLocale('stop'))}
           </button>
         ) : (
           <button
@@ -240,7 +231,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
             className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[color:var(--pix-violet)] px-3 text-sm text-white hover:opacity-90 disabled:opacity-60"
           >
             <Share2 size={14} aria-hidden />
-            {t('settings.lanShare.start')}
+            {t(lanLocale('start'))}
           </button>
         )}
         <button
@@ -250,23 +241,19 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
           className="inline-flex min-h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm text-gray-800 hover:bg-gray-50 disabled:opacity-60"
         >
           <RefreshCw size={14} aria-hidden />
-          {t('settings.lanShare.rotateToken')}
+          {t(lanLocale('rotateToken'))}
         </button>
       </div>
 
       {running && status ? (
         <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
           <div className="text-sm text-gray-700">
-            <span className="font-medium">
-              {t('settings.lanShare.statusRunning')}
-            </span>
+            <span className="font-medium">{t(lanLocale('statusRunning'))}</span>
             {status.port != null ? ` · :${status.port}` : null}
           </div>
           {status.token ? (
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-gray-500">
-                {t('settings.lanShare.token')}
-              </span>
+              <span className="text-gray-500">{t(lanLocale('token'))}</span>
               <code className="rounded bg-white px-2 py-0.5 font-mono text-gray-900">
                 {status.token}
               </code>
@@ -276,27 +263,27 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                 onClick={() => void copyText(status.token!)}
               >
                 <Copy size={14} aria-hidden />
-                {t('settings.lanShare.copy')}
+                {t(lanLocale('copy'))}
               </button>
             </div>
           ) : null}
           {status.urls.length === 0 ? (
             <p className="text-sm text-gray-500">
-              {t('settings.lanShare.noLanAddress')}
+              {t(lanLocale('noLanAddress'))}
             </p>
           ) : (
             <>
               <div className="flex flex-col items-center gap-2 rounded-md bg-white p-3">
                 <p className="text-sm font-medium text-gray-800">
-                  {t('settings.lanShare.qrTitle')}
+                  {t(lanLocale('qrTitle'))}
                 </p>
                 <p className="text-center text-xs text-gray-500">
-                  {t('settings.lanShare.qrHint')}
+                  {t(lanLocale('qrHint'))}
                 </p>
                 {qrUrl ? <LanShareQrCode url={qrUrl} label={qrUrl} /> : null}
                 {status.urls.length > 1 ? (
                   <label className="flex w-full flex-col gap-1 text-xs text-gray-600">
-                    <span>{t('settings.lanShare.qrSelectUrl')}</span>
+                    <span>{t(lanLocale('qrSelectUrl'))}</span>
                     <select
                       className="min-h-9 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900"
                       value={qrUrl}
@@ -314,10 +301,10 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
 
               <div className="space-y-2 rounded-md border border-[color:var(--pix-violet)]/30 bg-white p-3">
                 <p className="text-sm font-medium text-gray-800">
-                  {t('settings.lanShare.librarySyncTitle')}
+                  {t(lanLocale('librarySyncTitle'))}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {t('settings.lanShare.librarySyncHint')}
+                  {t(lanLocale('librarySyncHint'))}
                 </p>
                 <button
                   type="button"
@@ -326,13 +313,13 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                   className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[color:var(--pix-violet)] px-3 text-sm text-white hover:opacity-90 disabled:opacity-60"
                 >
                   <Share2 size={14} aria-hidden />
-                  {t('settings.lanShare.librarySyncPrepare')}
+                  {t(lanLocale('librarySyncPrepare'))}
                 </button>
                 {matchedSyncDeepLink ? (
                   <div className="flex flex-col items-center gap-2 pt-1">
                     {syncItemCount != null ? (
                       <p className="text-xs text-gray-600">
-                        {t('settings.lanShare.librarySyncReady', {
+                        {t(lanLocale('librarySyncReady'), {
                           count: syncItemCount,
                         })}
                       </p>
@@ -342,7 +329,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                       label={matchedSyncDeepLink}
                     />
                     <p className="text-center text-xs text-amber-700">
-                      {t('settings.lanShare.librarySyncWarn')}
+                      {t(lanLocale('librarySyncWarn'))}
                     </p>
                     <button
                       type="button"
@@ -350,7 +337,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                       onClick={() => void copyText(matchedSyncDeepLink)}
                     >
                       <Copy size={14} aria-hidden />
-                      {t('settings.lanShare.copy')}
+                      {t(lanLocale('copy'))}
                     </button>
                   </div>
                 ) : null}
@@ -358,7 +345,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
 
               <div className="space-y-2">
                 <div className="text-sm font-medium text-gray-800">
-                  {t('settings.lanShare.urls')}
+                  {t(lanLocale('urls'))}
                 </div>
                 <ul className="space-y-2">
                   {status.urls.map(url => (
@@ -375,7 +362,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                         onClick={() => void copyText(url)}
                       >
                         <Copy size={14} aria-hidden />
-                        {t('settings.lanShare.copy')}
+                        {t(lanLocale('copy'))}
                       </button>
                     </li>
                   ))}
@@ -383,14 +370,10 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
               </div>
             </>
           )}
-          <p className="text-xs text-gray-500">
-            {t('settings.lanShare.clientHint')}
-          </p>
+          <p className="text-xs text-gray-500">{t(lanLocale('clientHint'))}</p>
         </div>
       ) : (
-        <p className="text-sm text-gray-500">
-          {t('settings.lanShare.statusStopped')}
-        </p>
+        <p className="text-sm text-gray-500">{t(lanLocale('statusStopped'))}</p>
       )}
     </div>
   );

@@ -137,7 +137,7 @@ export const ConnectionWizard: React.FC<ConnectionWizardProps> = ({
     : undefined;
   const Fields = connectionFields?.component;
   const labelPrefix =
-    connectionFields?.labelPrefix ?? `${pluginId ?? 'storage'}.config`;
+    connectionFields?.labelPrefix ?? `plugin.${pluginId ?? 'storage'}.config`;
 
   const editTargetLabel = configRepoLabel(config);
   const doneSummaryLabel = configSummaryLabel(config);

@@ -1,6 +1,7 @@
 import type { AssetItem } from '@pixuli/core/types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { loadDocumentText } from '../documentText';
+import { mdLocale } from '../locales/keys';
 import { MarkdownCrepeEditor } from './MarkdownCrepeEditor';
 import './MarkdownEditorPanel.css';
 
@@ -82,7 +83,7 @@ export function MarkdownEditorPanel({
 
   const requestClose = useCallback(() => {
     if (busy) return;
-    if (dirty && !window.confirm(t('image.markdown.discardConfirm'))) {
+    if (dirty && !window.confirm(t(mdLocale('discardConfirm')))) {
       return;
     }
     onClose();
@@ -98,7 +99,7 @@ export function MarkdownEditorPanel({
       onSaved?.({ path });
       onClose();
     } catch {
-      setSaveError(t('image.markdown.saveFailed'));
+      setSaveError(t(mdLocale('saveFailed')));
     } finally {
       setBusy(false);
     }
@@ -149,14 +150,14 @@ export function MarkdownEditorPanel({
         <header className="markdown-editor-header">
           <div className="markdown-editor-heading">
             <h2 id="markdown-editor-title" className="markdown-editor-title">
-              {t('image.markdown.editorTitle')}
+              {t(mdLocale('editorTitle'))}
             </h2>
             <p className="markdown-editor-filename" title={asset.name}>
               {asset.name}
               {dirty ? (
                 <span className="markdown-editor-dirty">
                   {' '}
-                  · {t('image.markdown.unsaved')}
+                  · {t(mdLocale('unsaved'))}
                 </span>
               ) : null}
             </p>
@@ -169,13 +170,13 @@ export function MarkdownEditorPanel({
               aria-pressed={fullscreen}
               aria-label={
                 fullscreen
-                  ? t('image.markdown.exitFullscreen')
-                  : t('image.markdown.enterFullscreen')
+                  ? t(mdLocale('exitFullscreen'))
+                  : t(mdLocale('enterFullscreen'))
               }
               title={
                 fullscreen
-                  ? t('image.markdown.exitFullscreen')
-                  : t('image.markdown.enterFullscreen')
+                  ? t(mdLocale('exitFullscreen'))
+                  : t(mdLocale('enterFullscreen'))
               }
             >
               {fullscreen ? (
@@ -227,12 +228,12 @@ export function MarkdownEditorPanel({
         <div className="markdown-editor-body markdown-editor-body--live">
           {status === 'loading' ? (
             <p className="markdown-editor-status" role="status">
-              {t('image.markdown.loading')}
+              {t(mdLocale('loading'))}
             </p>
           ) : null}
           {status === 'error' ? (
             <p className="markdown-editor-status" role="alert">
-              {t('image.markdown.loadFailed')}
+              {t(mdLocale('loadFailed'))}
             </p>
           ) : null}
           {status === 'ready' ? (
@@ -241,7 +242,7 @@ export function MarkdownEditorPanel({
               defaultMarkdown={draft}
               onMarkdownChange={handleMarkdownChange}
               readonly={busy || !canWrite}
-              placeholder={t('image.markdown.previewEmpty')}
+              placeholder={t(mdLocale('previewEmpty'))}
             />
           ) : null}
         </div>
@@ -253,7 +254,7 @@ export function MarkdownEditorPanel({
         ) : null}
         {!canWrite && status === 'ready' ? (
           <p className="markdown-editor-hint" role="status">
-            {t('image.markdown.localOnly')}
+            {t(mdLocale('localOnly'))}
           </p>
         ) : null}
 
@@ -272,7 +273,7 @@ export function MarkdownEditorPanel({
             onClick={() => void handleSave()}
             disabled={busy || !dirty || !canWrite || status !== 'ready'}
           >
-            {busy ? t('image.markdown.saving') : t('common.save')}
+            {busy ? t(mdLocale('saving')) : t('common.save')}
           </button>
         </footer>
       </div>

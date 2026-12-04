@@ -35,6 +35,6 @@ describe('contributePdfUi', () => {
       />,
     );
 
-    expect(screen.getByText('image.pdf.loading')).toBeInTheDocument();
+    expect(screen.getByText('plugin.kind.pdf.loading')).toBeInTheDocument();
   });
 });

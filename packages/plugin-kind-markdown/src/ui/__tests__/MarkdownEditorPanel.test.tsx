@@ -61,19 +61,23 @@ describe('MarkdownEditorPanel', () => {
 
     await waitFor(() => {
       expect(
-        screen.queryByText(/image\.markdown\.unsaved/),
+        screen.queryByText(/plugin\.kind\.markdown\.unsaved/),
       ).not.toBeInTheDocument();
     });
 
     fireEvent.change(textarea, { target: { value: '# edited' } });
-    expect(await screen.findByText(/image\.markdown\.unsaved/)).toBeTruthy();
+    expect(
+      await screen.findByText(/plugin\.kind\.markdown\.unsaved/),
+    ).toBeTruthy();
 
     const fullscreenBtn = screen.getByRole('button', {
-      name: 'image.markdown.enterFullscreen',
+      name: 'plugin.kind.markdown.enterFullscreen',
     });
     fireEvent.click(fullscreenBtn);
     expect(
-      screen.getByRole('button', { name: 'image.markdown.exitFullscreen' }),
+      screen.getByRole('button', {
+        name: 'plugin.kind.markdown.exitFullscreen',
+      }),
     ).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }));

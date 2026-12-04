@@ -1,5 +1,6 @@
 import type { StorageProviderConfig } from '../plugins/types';
 import type { PluginPlatform } from './app';
+import type { PluginLocaleContribution } from './locales';
 
 /** 预览 / 缩略图 / 编辑 / 处理匹配输入（kind 为字符串以免 core 依赖 AssetKind） */
 export type PluginUiMatchInput = {
@@ -68,6 +69,10 @@ export interface PluginUiHost {
     component: unknown;
     placement?: PluginUiPlacement;
     labelKey?: string;
+    /** 入口按钮 title / hint i18n key */
+    titleKey?: string;
+    /** 保存成功 toast i18n key */
+    savedMessageKey?: string;
   }): void;
   registerProcess(contribution: {
     id: string;
@@ -76,6 +81,15 @@ export interface PluginUiHost {
     component: unknown;
     placement?: PluginUiPlacement;
     labelKey?: string;
+    titleKey?: string;
+    /** onApplied 后 App 壳 toast 用的词条 */
+    resultKeys?: {
+      success: string;
+      partial: string;
+      failed: string;
+      /** 无产出且有失败项时（如裁剪失败） */
+      emptyFailed?: string;
+    };
   }): void;
   registerConnectionFields(contribution: {
     pluginId: string;
@@ -122,6 +136,11 @@ export interface PluginUiHost {
     platforms?: PluginPlatform[];
     component: unknown;
   }): void;
+  /**
+   * 注册插件自有语言包（按 pluginId 嵌到 `plugin.<id>.*`）。
+   * App i18n 负责合并；卸载时 unregisterLocales。
+   */
+  registerLocales(contribution: PluginLocaleContribution): void;
   unregisterPreview(id: string): boolean;
   unregisterThumbnail(id: string): boolean;
   unregisterEditor(id: string): boolean;
@@ -131,6 +150,7 @@ export interface PluginUiHost {
   unregisterSettingsSection(id: string): boolean;
   unregisterCommand(id: string): boolean;
   unregisterOverlay(id: string): boolean;
+  unregisterLocales(pluginId: string): boolean;
   getKindCapabilities(): PluginKindCapabilities;
 }
 
@@ -148,6 +168,7 @@ export function createEmptyPluginUiHost(
     registerSettingsSection() {},
     registerCommand() {},
     registerOverlay() {},
+    registerLocales() {},
     unregisterPreview() {
       return false;
     },
@@ -173,6 +194,9 @@ export function createEmptyPluginUiHost(
       return false;
     },
     unregisterOverlay() {
+      return false;
+    },
+    unregisterLocales() {
       return false;
     },
     getKindCapabilities() {

@@ -25,7 +25,12 @@ import { buildBatchSelectionActions } from '@/features/library/selectionActions'
 import { shouldResetOnFolderChange } from '@/features/library/utils/folderScopeReset';
 import { KindEditorHost } from '@/features/inspector/KindEditorHost';
 import { KindProcessHost } from '@/features/inspector/KindProcessHost';
-import { hasKindEditor, hasKindProcess } from '@/plugins/kindActionResolve';
+import {
+  hasKindEditor,
+  hasKindProcess,
+  resolveKindEditor,
+  resolveKindProcess,
+} from '@/plugins/kindActionResolve';
 import {
   showError,
   showErrorWithAction,
@@ -425,39 +430,49 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
   const handleEditorSaved = useCallback(
     async (_result: { path: string }) => {
       await loadAssets();
-      showSuccess(t('image.markdown.saveSuccess'));
+      const messageKey =
+        (editorTarget
+          ? resolveKindEditor(editorTarget)?.savedMessageKey
+          : null) ?? 'common.save';
+      showSuccess(t(messageKey));
     },
-    [loadAssets, t],
+    [editorTarget, loadAssets, t],
   );
 
   const handleProcessApplied = useCallback(
     async (result: { paths: string[]; failed?: string[] }) => {
       await loadAssets();
       const failed = result.failed ?? [];
+      const process = convertTargets?.[0]
+        ? resolveKindProcess(convertTargets[0])
+        : undefined;
+      const keys = process?.resultKeys;
       if (result.paths.length === 0) {
         showError(
-          failed.length > 0
-            ? t('image.library.cropFailed')
-            : t('image.library.convertFailed'),
+          t(
+            failed.length > 0
+              ? (keys?.emptyFailed ?? keys?.failed ?? 'common.error')
+              : (keys?.failed ?? 'common.error'),
+          ),
         );
         return;
       }
       if (failed.length > 0) {
         showSuccess(
-          t('image.library.convertPartial')
+          t(keys?.partial ?? 'common.save')
             .replace('{saved}', String(result.paths.length))
             .replace('{failed}', String(failed.length)),
         );
         return;
       }
       showSuccess(
-        t('image.library.convertSuccess').replace(
+        t(keys?.success ?? 'common.save').replace(
           '{count}',
           String(result.paths.length),
         ),
       );
     },
-    [loadAssets, t],
+    [convertTargets, loadAssets, t],
   );
 
   const notifyCopyLinkResult = useCallback(

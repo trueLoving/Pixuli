@@ -25,8 +25,9 @@ description: >-
 1. Read `docs/architecture.md`（存储插件节）与 `@pixuli/core/plugins` 源码
 2. In storage package: `types.ts`（配置/API 形状，**勿放进 `@pixuli/core`**）→
    `manifest.ts`（含可选 `hostIntegrations`）→ `*StorageProvider.ts` →
-   `register.ts` → `runtimePlugin.ts` → `package.json` `exports`（直指 `src`，含
-   `/runtime`）
+   `register.ts` → `runtimePlugin.ts` → `locales/`（自持词条，onload
+   `ui.registerLocales`；连接表单 `labelPrefix` 用 `pluginLocaleKey`）→
+   `package.json` `exports`（直指 `src`，含 `/runtime`）
 3. App：`pluginRuntime.registerBuiltin(create*RuntimePlugin)`（`app/src/plugins/runtime.ts`）；**勿**在 app 内再写 storage 注册包装
 4. Extend `createConfiguredStorageProvider` if new `pluginId` / config type
 5. Add Vitest: `register.test.ts` + `runtimePlugin.test.ts` + storage 行为

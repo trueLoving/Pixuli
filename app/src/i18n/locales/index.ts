@@ -5,8 +5,6 @@ import zhBrand from './zh-CN/brand.json';
 import zhCommon from './zh-CN/common.json';
 import zhEmptyState from './zh-CN/emptyState.json';
 import zhErrors from './zh-CN/errors.json';
-import zhGitee from './zh-CN/gitee.json';
-import zhGithub from './zh-CN/github.json';
 import zhHeader from './zh-CN/header.json';
 import zhImage from './zh-CN/image.json';
 import zhKeyboard from './zh-CN/keyboard.json';
@@ -26,8 +24,6 @@ import enBrand from './en-US/brand.json';
 import enCommon from './en-US/common.json';
 import enEmptyState from './en-US/emptyState.json';
 import enErrors from './en-US/errors.json';
-import enGitee from './en-US/gitee.json';
-import enGithub from './en-US/github.json';
 import enHeader from './en-US/header.json';
 import enImage from './en-US/image.json';
 import enKeyboard from './en-US/keyboard.json';
@@ -51,8 +47,6 @@ const zhParts = [
   zhStorage,
   zhMessages,
   zhErrors,
-  zhGithub,
-  zhGitee,
   zhImage,
   zhSidebar,
   zhHeader,
@@ -74,8 +68,6 @@ const enParts = [
   enStorage,
   enMessages,
   enErrors,
-  enGithub,
-  enGitee,
   enImage,
   enSidebar,
   enHeader,

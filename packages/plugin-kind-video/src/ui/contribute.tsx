@@ -1,4 +1,5 @@
 import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import { videoLocale } from '../locales/keys';
 import { matchVideoKind } from '../match';
 import { captureVideoThumbnail } from '../videoEngine';
 import { VideoDocumentView } from './VideoDocumentView';
@@ -43,7 +44,7 @@ export function contributeVideoUi(
           assetName={asset.name}
           src={src}
           variant={variant}
-          openExternalLabel={t('image.inspector.openExternal')}
+          openExternalLabel={t(videoLocale('openExternal'))}
         />
       );
     },

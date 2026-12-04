@@ -29,6 +29,7 @@
 | `ui.registerSettingsSection` | 设置侧栏分区（`SettingsModal` 合并渲染）                         |
 | `ui.registerCommand`         | 命令 / 工具栏（App 按 placements 挂载）                          |
 | `ui.registerOverlay`         | 根级 Overlay（如导入 Host）；`PluginOverlaysHost` 渲染           |
+| `ui.registerLocales`         | 插件自有语言包；嵌到 `plugin.<pluginId>.*`，App i18n 合并        |
 | `events`（`PLUGIN_EVENT`）   | 应用事件总线；App `emit`，插件 `on`                              |
 | `host.registerService`       | 本机服务（如 LAN）；插件注册，App 调度                           |
 | `app`（`PluginAppApi`）      | 通用壳能力（平台 / toast / 工作区）；App 注入，非插件专用 bridge |
@@ -103,6 +104,13 @@ command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
   **onload 贡献 UI、onunload 注销**；`setEnabled(false)`
   同步卸 capability 与 UI。app 仅保留 `builtin.other`
   降级预览（`contributeAllPluginUi`）。
+- **插件语言包**：各插件在包内维护 `locales/`（如 `zh-CN.json` /
+  `en-US.json`），onload 调用 `ui.registerLocales({ pluginId, resources })`；App
+  `pluginLocales` 合并进 i18next `translation.plugin.<id>.*`（
+  `pluginLocaleKey(id, key)`）。壳层入口文案优先读贡献上的 `labelKey` /
+  `titleKey` / `savedMessageKey` / `resultKeys` / 连接表单
+  `labelPrefix`，不写死 pluginId、不依赖 App 领域 JSON。卸载时
+  `unregisterLocales`。官方 Storage（GitHub / Gitee）连接与 PAT 流程文案亦自持。
 - **激活存储会话**：`storageType`（pluginId）+ `storageConfig`（一份
   `StorageProviderConfig`），不再 github/gitee 双轨；持久化
   `pixuli-storage-session.v1`（兼容旧分 key 迁移）。

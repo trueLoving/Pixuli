@@ -12,6 +12,7 @@ import {
   unregisterLanShareUi,
 } from './ui/contribute';
 import './types';
+import { lanShareLocaleResources } from './locales';
 
 export function createLanShareRuntimePlugin(): RuntimePlugin {
   let ui: PluginUiHost | null = null;
@@ -31,6 +32,10 @@ export function createLanShareRuntimePlugin(): RuntimePlugin {
     onload(api) {
       bindLanSharePluginApp(api.app);
       ui = api.ui;
+      api.ui.registerLocales({
+        pluginId: lanShareManifest.id,
+        resources: lanShareLocaleResources,
+      });
       host = api.host;
       contributeLanShareUi(api.ui);
       registerLanShareHostService(api.host);
@@ -42,7 +47,10 @@ export function createLanShareRuntimePlugin(): RuntimePlugin {
         // ignore
       }
       if (host) unregisterLanShareHostService(host);
-      if (ui) unregisterLanShareUi(ui);
+      if (ui) {
+        unregisterLanShareUi(ui);
+        ui.unregisterLocales(lanShareManifest.id);
+      }
       clearLanSharePluginApp();
       host = null;
       ui = null;

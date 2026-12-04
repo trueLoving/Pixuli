@@ -4,6 +4,7 @@ import type {
   StorageProviderDiscovery,
 } from '@pixuli/core/plugins';
 import React, { useCallback, useState } from 'react';
+import { ghLocale } from '../locales/keys';
 import { githubManifest } from '../manifest';
 import {
   mergeFieldPatch,
@@ -111,7 +112,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
         setStatus('error');
         setLogin(null);
         onValidatedChange?.(false);
-        setErrorMessage(result.message || t('settings.pat.validateFailed'));
+        setErrorMessage(result.message || t(ghLocale('pat.validateFailed')));
         return;
       }
       setStatus('ok');
@@ -136,7 +137,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
           await loadBranches(client, current.owner, current.name, values.token);
         }
       } catch {
-        setRepoLoadError(t('settings.pat.loadReposFailed'));
+        setRepoLoadError(t(ghLocale('pat.loadReposFailed')));
         setRepositories([]);
       } finally {
         setLoadingRepos(false);
@@ -145,7 +146,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
       setStatus('error');
       setLogin(null);
       onValidatedChange?.(false);
-      setErrorMessage(t('settings.pat.validateFailed'));
+      setErrorMessage(t(ghLocale('pat.validateFailed')));
     }
   };
 
@@ -180,7 +181,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
       {showAuth ? (
         <div className={classes.group}>
           <h3 className={classes.sectionTitle}>
-            {t('settings.pat.authTitle')}
+            {t(ghLocale('pat.authTitle'))}
           </h3>
           <label className={classes.label}>
             {t(`${labelPrefix}.token`)}{' '}
@@ -199,7 +200,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
           />
           {requiredScopes.length > 0 ? (
             <p className={classes.description}>
-              {interpolate(t('settings.pat.scopeHint'), {
+              {interpolate(t(ghLocale('pat.scopeHint')), {
                 scopes: requiredScopes.join(', '),
               })}
             </p>
@@ -216,7 +217,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t('settings.pat.createToken')}
+                {t(ghLocale('pat.createToken'))}
               </a>
             ) : null}
             <button
@@ -226,23 +227,23 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
               disabled={!values.token.trim() || status === 'validating'}
             >
               {status === 'validating'
-                ? t('settings.pat.validating')
-                : t('settings.pat.validateToken')}
+                ? t(ghLocale('pat.validating'))
+                : t(ghLocale('pat.validateToken'))}
             </button>
           </div>
           {status === 'ok' && login ? (
             <p className="git-pat-status git-pat-status--ok">
-              {interpolate(t('settings.pat.validatedAs'), { login })}
+              {interpolate(t(ghLocale('pat.validatedAs')), { login })}
             </p>
           ) : null}
           {status === 'error' ? (
             <p className="git-pat-status git-pat-status--error">
-              {errorMessage || t('settings.pat.validateFailed')}
+              {errorMessage || t(ghLocale('pat.validateFailed'))}
             </p>
           ) : null}
           {missingScopes.length > 0 ? (
             <p className="git-pat-status git-pat-status--error">
-              {interpolate(t('settings.pat.scopeMissing'), {
+              {interpolate(t(ghLocale('pat.scopeMissing')), {
                 scopes: missingScopes.join(', '),
               })}
             </p>
@@ -253,11 +254,11 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
       {showLocation ? (
         <div className={classes.group}>
           <h3 className={classes.sectionTitle}>
-            {t('settings.pat.locationTitle')}
+            {t(ghLocale('pat.locationTitle'))}
           </h3>
           {loadingRepos ? (
             <p className={classes.description}>
-              {t('settings.pat.loadingRepos')}
+              {t(ghLocale('pat.loadingRepos'))}
             </p>
           ) : null}
           {repoLoadError ? (
@@ -268,7 +269,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
           {repositories.length > 0 ? (
             <div className={classes.group}>
               <label className={classes.label} htmlFor="github-conn-repo">
-                {t('settings.pat.pickRepo')}
+                {t(ghLocale('pat.pickRepo'))}
               </label>
               <select
                 id="github-conn-repo"
@@ -276,11 +277,11 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
                 value={selectedRepoValue}
                 onChange={event => void handleSelectRepo(event.target.value)}
               >
-                <option value="">{t('settings.pat.pickRepo')}</option>
+                <option value="">{t(ghLocale('pat.pickRepo'))}</option>
                 {repositories.map(item => (
                   <option key={item.fullName} value={item.fullName}>
                     {item.fullName}
-                    {item.private ? ` · ${t('settings.pat.privateRepo')}` : ''}
+                    {item.private ? ` · ${t(ghLocale('pat.privateRepo'))}` : ''}
                   </option>
                 ))}
               </select>
@@ -329,7 +330,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
           {branches.length > 0 ? (
             <div className={classes.group}>
               <label className={classes.label} htmlFor="github-conn-branch">
-                {t('settings.pat.pickBranch')}
+                {t(ghLocale('pat.pickBranch'))}
               </label>
               <select
                 id="github-conn-branch"
@@ -337,7 +338,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
                 value={branches.includes(values.branch) ? values.branch : ''}
                 onChange={event => patch({ branch: event.target.value })}
               >
-                <option value="">{t('settings.pat.pickBranch')}</option>
+                <option value="">{t(ghLocale('pat.pickBranch'))}</option>
                 {branches.map(name => (
                   <option key={name} value={name}>
                     {name}
@@ -367,7 +368,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
           </div>
 
           <details className="git-pat-advanced">
-            <summary>{t('settings.pat.advancedPath')}</summary>
+            <summary>{t(ghLocale('pat.advancedPath'))}</summary>
             <div className="git-pat-advanced-body">
               <div className={classes.group}>
                 <label className={classes.label}>
@@ -385,7 +386,7 @@ export const GitHubConnectionFields: React.FC<GitHubConnectionFieldsProps> = ({
                   required
                 />
                 <p className={classes.description}>
-                  {t('settings.pat.pathHint')}
+                  {t(ghLocale('pat.pathHint'))}
                 </p>
               </div>
             </div>

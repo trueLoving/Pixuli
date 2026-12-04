@@ -48,7 +48,7 @@ export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
   multiSelectMode = false,
   onToggleSelectMode,
   onImportTransfer,
-  importTransferLabelKey = 'settings.lanShare.importTitle',
+  importTransferLabelKey = 'plugin.feature.lan-share.importTitle',
 }) => {
   const activeQuery = search?.searchQuery?.trim() ?? '';
   const searchActive = activeQuery.length > 0;

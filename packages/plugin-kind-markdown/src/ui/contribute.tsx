@@ -1,4 +1,5 @@
 import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import { mdLocale } from '../locales/keys';
 import { matchMarkdownKind } from '../match';
 import type { DocumentReadFile } from '../documentText';
 import { MarkdownDocumentView } from './MarkdownDocumentView';
@@ -47,9 +48,9 @@ export function contributeMarkdownUi(
           variant={variant}
           readFile={readFile}
           isLocalAvailable={isLocalAvailable}
-          loadingLabel={t('image.markdown.loading')}
-          errorLabel={t('image.markdown.loadFailed')}
-          inspectorHintLabel={t('image.markdown.inspectorHint')}
+          loadingLabel={t(mdLocale('loading'))}
+          errorLabel={t(mdLocale('loadFailed'))}
+          inspectorHintLabel={t(mdLocale('inspectorHint'))}
         />
       );
     },
@@ -60,7 +61,9 @@ export function contributeMarkdownUi(
     priority: 10,
     match: matchMarkdownUiInput,
     placement: 'modal',
-    labelKey: 'image.markdown.actionEditContent',
+    labelKey: mdLocale('actionEditContent'),
+    titleKey: mdLocale('actionEditContentHint'),
+    savedMessageKey: mdLocale('saveSuccess'),
     component: MarkdownEditorPanel,
   });
 }

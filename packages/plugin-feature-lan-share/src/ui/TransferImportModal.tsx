@@ -1,4 +1,5 @@
 import { Archive, X } from 'lucide-react';
+import { lanLocale } from '../locales/keys';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { requireLanSharePluginApp } from '../pluginApp';
 import { fetchTransferZipAsFile } from '../fetchTransferZip';
@@ -73,7 +74,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
       setPreview(next);
     } catch {
       setPreview(null);
-      setParseError(t('settings.lanShare.importInvalid'));
+      setParseError(t(lanLocale('importInvalid')));
     } finally {
       setBusy(false);
     }
@@ -120,7 +121,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
           const file = await fetchTransferZipAsFile(sourceUrl);
           await handlePickFile(file);
         } catch {
-          setParseError(t('settings.lanShare.importDeepLinkFetchFailed'));
+          setParseError(t(lanLocale('importDeepLinkFetchFailed')));
           setBusy(false);
         }
       })();
@@ -144,7 +145,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
       rememberImportStrategy(strategy);
       await loadAssets();
       requireLanSharePluginApp().showSuccess(
-        t('settings.lanShare.importDone', {
+        t(lanLocale('importDone'), {
           imported: result.imported,
           skipped: result.skipped,
           failed: result.failed,
@@ -153,7 +154,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
       );
       closeImport();
     } catch {
-      requireLanSharePluginApp().showError(t('settings.lanShare.importFailed'));
+      requireLanSharePluginApp().showError(t(lanLocale('importFailed')));
     } finally {
       setBusy(false);
     }
@@ -197,7 +198,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
           if (file && /\.zip$/i.test(file.name)) {
             void handlePickFile(file);
           } else if (file) {
-            setParseError(t('settings.lanShare.importInvalid'));
+            setParseError(t(lanLocale('importInvalid')));
           }
         }}
       >
@@ -205,8 +206,8 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
           <h2 id="transfer-import-title" className="transfer-import-title">
             <Archive size={18} aria-hidden />
             {librarySync
-              ? t('settings.lanShare.librarySyncImportTitle')
-              : t('settings.lanShare.importTitle')}
+              ? t(lanLocale('librarySyncImportTitle'))
+              : t(lanLocale('importTitle'))}
           </h2>
           <button
             type="button"
@@ -221,11 +222,11 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
 
         <p className="transfer-import-hint">
           {librarySync
-            ? t('settings.lanShare.librarySyncImportHint')
-            : t('settings.lanShare.importHint')}
+            ? t(lanLocale('librarySyncImportHint'))
+            : t(lanLocale('importHint'))}
         </p>
         <p className="transfer-import-drop-hint">
-          {t('settings.lanShare.importDropHint')}
+          {t(lanLocale('importDropHint'))}
         </p>
 
         <input
@@ -246,7 +247,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
           disabled={busy}
           onClick={() => fileInputRef.current?.click()}
         >
-          {t('settings.lanShare.importPick')}
+          {t(lanLocale('importPick'))}
         </button>
 
         {parseError ? (
@@ -256,7 +257,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
         {preview ? (
           <div className="transfer-import-preview">
             <p className="transfer-import-count">
-              {t('settings.lanShare.importCount', {
+              {t(lanLocale('importCount'), {
                 count: preview.manifest.itemCount,
               })}
             </p>
@@ -271,7 +272,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
               ))}
               {preview.manifest.itemCount > 8 ? (
                 <li className="transfer-import-more">
-                  {t('settings.lanShare.importMore', {
+                  {t(lanLocale('importMore'), {
                     count: preview.manifest.itemCount - 8,
                   })}
                 </li>
@@ -282,7 +283,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
               className="transfer-import-folder-label"
               htmlFor="transfer-target"
             >
-              {t('settings.lanShare.importTarget')}
+              {t(lanLocale('importTarget'))}
             </label>
             <select
               id="transfer-target"
@@ -302,7 +303,7 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
             </select>
 
             <fieldset className="transfer-import-strategy" disabled={busy}>
-              <legend>{t('settings.lanShare.importStrategy')}</legend>
+              <legend>{t(lanLocale('importStrategy'))}</legend>
               {TRANSFER_IMPORT_STRATEGIES.map(value => (
                 <label key={value} className="transfer-import-strategy-option">
                   <input
@@ -317,10 +318,10 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
                   />
                   <span>
                     <span className="transfer-import-strategy-title">
-                      {t(`settings.lanShare.importStrategy_${value}`)}
+                      {t(lanLocale(`importStrategy_${value}`))}
                     </span>
                     <span className="transfer-import-strategy-desc">
-                      {t(`settings.lanShare.importStrategyHint_${value}`)}
+                      {t(lanLocale(`importStrategyHint_${value}`))}
                     </span>
                   </span>
                 </label>
@@ -337,10 +338,10 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
                 />
                 <span>
                   {targetFolder
-                    ? t('settings.lanShare.importReplaceConfirmFolder', {
+                    ? t(lanLocale('importReplaceConfirmFolder'), {
                         folder: targetFolder,
                       })
-                    : t('settings.lanShare.importReplaceConfirmRoot')}
+                    : t(lanLocale('importReplaceConfirmRoot'))}
                 </span>
               </label>
             ) : null}
@@ -356,10 +357,10 @@ export const TransferImportModal: React.FC<TransferImportModalProps> = ({
               onClick={() => void handleImport()}
             >
               {busy
-                ? t('settings.lanShare.importing')
+                ? t(lanLocale('importing'))
                 : strategy === 'replace'
-                  ? t('settings.lanShare.importConfirmReplace')
-                  : t('settings.lanShare.importConfirm')}
+                  ? t(lanLocale('importConfirmReplace'))
+                  : t(lanLocale('importConfirm'))}
             </button>
           </div>
         ) : null}

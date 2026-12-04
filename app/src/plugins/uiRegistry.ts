@@ -79,6 +79,10 @@ export type KindEditorContribution = {
   priority?: number;
   /** 入口按钮 i18n key */
   labelKey?: string;
+  /** 入口按钮 title / hint i18n key */
+  titleKey?: string;
+  /** 保存成功 toast i18n key */
+  savedMessageKey?: string;
 };
 
 /**
@@ -100,6 +104,13 @@ export type KindProcessContribution = {
   placement?: KindUiPlacement;
   priority?: number;
   labelKey?: string;
+  titleKey?: string;
+  resultKeys?: {
+    success: string;
+    partial: string;
+    failed: string;
+    emptyFailed?: string;
+  };
 };
 
 export type StorageConnectionFieldsProps = {
@@ -119,7 +130,7 @@ export type StorageConnectionFieldsProps = {
 export type StorageConnectionFieldsContribution = {
   pluginId: string;
   component: ComponentType<StorageConnectionFieldsProps>;
-  /** i18n 前缀，缺省 `${pluginId}.config` */
+  /** i18n 前缀，缺省 `plugin.${pluginId}.config` */
   labelPrefix?: string;
   /** 位置步骤是否可继续；缺省则无法进入 done */
   isConfigComplete?: (config: StorageProviderConfig) => boolean;

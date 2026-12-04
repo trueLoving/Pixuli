@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { lanLocale } from '../locales/keys';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 import { requireLanSharePluginApp } from '../pluginApp';
@@ -44,7 +45,7 @@ export function useTransferImportDeepLink(
     let lastUrl = '';
     const notifyFetchError = () => {
       requireLanSharePluginApp().showError(
-        t('settings.lanShare.importDeepLinkFetchFailed'),
+        t(lanLocale('importDeepLinkFetchFailed')),
       );
     };
 
