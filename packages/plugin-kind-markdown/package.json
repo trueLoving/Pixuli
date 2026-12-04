@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Pixuli KindHandler：Markdown 预览与原地编辑",
+  "description": "Pixuli KindHandler：Markdown 预览与 Obsidian 式实时编辑",
   "license": "MIT",
   "exports": {
     ".": "./src/index.ts",
@@ -16,8 +16,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@pixuli/core": "workspace:*",
-    "react-markdown": "^10.1.0"
+    "@milkdown/crepe": "7.23.1",
+    "@milkdown/kit": "7.23.1",
+    "@milkdown/react": "7.23.1",
+    "@pixuli/core": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0",

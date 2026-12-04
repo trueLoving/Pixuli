@@ -49,6 +49,7 @@ export function contributeMarkdownUi(
           isLocalAvailable={isLocalAvailable}
           loadingLabel={t('image.markdown.loading')}
           errorLabel={t('image.markdown.loadFailed')}
+          inspectorHintLabel={t('image.markdown.inspectorHint')}
         />
       );
     },

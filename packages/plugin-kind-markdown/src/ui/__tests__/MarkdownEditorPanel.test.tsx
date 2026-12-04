@@ -1,7 +1,30 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { AssetItem } from '@pixuli/core/types';
 import { MarkdownEditorPanel } from '../MarkdownEditorPanel';
+
+vi.mock('../MarkdownCrepeEditor', () => ({
+  MarkdownCrepeEditor: ({
+    defaultMarkdown,
+    onMarkdownChange,
+  }: {
+    defaultMarkdown: string;
+    onMarkdownChange: (markdown: string) => void;
+  }) => {
+    // 模拟 Crepe 挂载后的首次序列化回写
+    React.useEffect(() => {
+      onMarkdownChange(defaultMarkdown);
+    }, [defaultMarkdown, onMarkdownChange]);
+    return (
+      <textarea
+        aria-label="markdown-editor"
+        defaultValue={defaultMarkdown}
+        onChange={event => onMarkdownChange(event.target.value)}
+      />
+    );
+  },
+}));
 
 const asset = {
   id: '1',
@@ -14,6 +37,7 @@ describe('MarkdownEditorPanel', () => {
   it('loads text, edits, and saves via writeFile', async () => {
     const writeFile = vi.fn().mockResolvedValue(undefined);
     const onSaved = vi.fn();
+    const onClose = vi.fn();
     const workspace = {
       readFile: vi.fn().mockResolvedValue(new TextEncoder().encode('# hello')),
       writeFile,
@@ -27,20 +51,37 @@ describe('MarkdownEditorPanel', () => {
         localPath="notes.md"
         workspace={workspace}
         t={key => key}
-        onClose={() => undefined}
+        onClose={onClose}
         onSaved={onSaved}
       />,
     );
 
-    const textarea = await screen.findByRole('textbox');
+    const textarea = await screen.findByLabelText('markdown-editor');
     expect(textarea).toHaveValue('# hello');
 
+    await waitFor(() => {
+      expect(
+        screen.queryByText(/image\.markdown\.unsaved/),
+      ).not.toBeInTheDocument();
+    });
+
     fireEvent.change(textarea, { target: { value: '# edited' } });
+    expect(await screen.findByText(/image\.markdown\.unsaved/)).toBeTruthy();
+
+    const fullscreenBtn = screen.getByRole('button', {
+      name: 'image.markdown.enterFullscreen',
+    });
+    fireEvent.click(fullscreenBtn);
+    expect(
+      screen.getByRole('button', { name: 'image.markdown.exitFullscreen' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }));
 
     await waitFor(() => {
       expect(writeFile).toHaveBeenCalled();
       expect(onSaved).toHaveBeenCalledWith({ path: 'notes.md' });
+      expect(onClose).toHaveBeenCalled();
     });
     const written = writeFile.mock.calls[0][1] as Uint8Array;
     expect(new TextDecoder().decode(written)).toBe('# edited');

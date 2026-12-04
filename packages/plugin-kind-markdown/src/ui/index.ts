@@ -8,6 +8,10 @@ export {
   type MarkdownEditorWorkspace,
 } from './MarkdownEditorPanel';
 export {
+  MarkdownCrepeEditor,
+  type MarkdownCrepeEditorProps,
+} from './MarkdownCrepeEditor';
+export {
   contributeMarkdownUi,
   unregisterMarkdownUi,
   type ContributeMarkdownUiOptions,

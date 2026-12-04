@@ -320,15 +320,15 @@
       "actionEditContent": "Edit content",
       "actionEditContentHint": "Edit Markdown in place (local only; no auto sync)",
       "editorTitle": "Edit Markdown",
-      "modeSource": "Source",
-      "modePreview": "Preview",
-      "modeSplit": "Split",
+      "enterFullscreen": "Fullscreen",
+      "exitFullscreen": "Exit fullscreen",
       "unsaved": "Unsaved",
       "saving": "Saving…",
       "saveSuccess": "Saved locally",
       "saveFailed": "Failed to save",
       "discardConfirm": "Discard unsaved changes?",
       "previewEmpty": "(Empty document)",
+      "inspectorHint": "Open preview or edit content to view",
       "localOnly": "A local workspace path is required to save"
     },
     "text": {
