@@ -3,6 +3,7 @@ import type { PluginUiHost, RuntimePlugin } from '@pixuli/core/plugin-runtime';
 import { pdfKindManifest } from './manifest';
 import { registerPdfKind } from './register';
 import { contributePdfUi, unregisterPdfUi } from './ui/contribute';
+import { pdfLocaleResources } from './locales';
 
 export function createPdfRuntimePlugin(): RuntimePlugin {
   let kinds: KindPluginRegistry | null = null;
@@ -18,6 +19,10 @@ export function createPdfRuntimePlugin(): RuntimePlugin {
     onload(api) {
       kinds = api.kinds;
       ui = api.ui;
+      api.ui.registerLocales({
+        pluginId: pdfKindManifest.id,
+        resources: pdfLocaleResources,
+      });
       registerPdfKind(api.kinds);
       const caps = api.ui.getKindCapabilities();
       contributePdfUi(api.ui, {
@@ -26,7 +31,10 @@ export function createPdfRuntimePlugin(): RuntimePlugin {
       });
     },
     onunload() {
-      if (ui) unregisterPdfUi(ui);
+      if (ui) {
+        unregisterPdfUi(ui);
+        ui.unregisterLocales(pdfKindManifest.id);
+      }
       kinds?.unregister(pdfKindManifest.id);
       kinds = null;
       ui = null;

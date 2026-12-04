@@ -20,6 +20,13 @@ export type {
   PluginUiPlacement,
 } from './uiHost';
 export { createEmptyPluginUiHost } from './uiHost';
+export type {
+  PluginLocaleContribution,
+  PluginLocaleResourceTree,
+  PluginLocaleResources,
+} from './locales';
+export { nestPluginLocaleMessages, pluginLocaleKey } from './locales';
+
 export type { PluginEventBus, PluginEventHandler } from './events';
 export { PLUGIN_EVENT, createPluginEventBus } from './events';
 export type { PluginHostApi, PluginHostService } from './host';

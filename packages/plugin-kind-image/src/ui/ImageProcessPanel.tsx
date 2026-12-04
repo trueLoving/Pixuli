@@ -7,6 +7,7 @@ import ReactCrop, {
   type PixelCrop,
 } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
+import { imgLocale } from '../locales/keys';
 import {
   IMAGE_CONVERT_PRESETS,
   type ImageConvertPresetId,
@@ -222,7 +223,7 @@ export function ImageProcessPanel({
             id="library-process-title"
             className="asset-library-batch-edit-title"
           >
-            {t('image.library.convertTitle')}
+            {t(imgLocale('convertTitle'))}
           </h2>
           <button
             type="button"
@@ -235,7 +236,7 @@ export function ImageProcessPanel({
           </button>
         </div>
         <p className="asset-library-batch-edit-scope">
-          {t('image.library.convertScope').replace(
+          {t(imgLocale('convertScope')).replace(
             '{count}',
             String(assets.length),
           )}
@@ -254,8 +255,8 @@ export function ImageProcessPanel({
               >
                 {t(
                   id === 'crop'
-                    ? 'image.library.processCrop'
-                    : 'image.library.processConvert',
+                    ? imgLocale('processCrop')
+                    : imgLocale('processConvert'),
                 )}
               </button>
             ))}
@@ -276,9 +277,9 @@ export function ImageProcessPanel({
               <div className="asset-library-convert-presets">
                 {(
                   [
-                    ['webp-80', 'image.library.convertPresetWebp'],
-                    ['long-1600', 'image.library.convertPresetEdge'],
-                    ['png-original', 'image.library.convertPresetPng'],
+                    ['webp-80', imgLocale('convertPresetWebp')],
+                    ['long-1600', imgLocale('convertPresetEdge')],
+                    ['png-original', imgLocale('convertPresetPng')],
                   ] as const
                 ).map(([id, key]) => (
                   <button
@@ -293,7 +294,7 @@ export function ImageProcessPanel({
               </div>
               <div className="asset-library-batch-edit-field">
                 <label htmlFor="library-convert-format">
-                  {t('image.library.convertFormat')}
+                  {t(imgLocale('convertFormat'))}
                 </label>
                 <select
                   id="library-convert-format"
@@ -312,8 +313,8 @@ export function ImageProcessPanel({
               </div>
               <div className="asset-library-batch-edit-field">
                 <label htmlFor="library-convert-quality">
-                  {t('image.library.convertQuality')} (
-                  {Math.round(quality * 100)}%)
+                  {t(imgLocale('convertQuality'))} ({Math.round(quality * 100)}
+                  %)
                 </label>
                 <input
                   id="library-convert-quality"
@@ -330,14 +331,14 @@ export function ImageProcessPanel({
               </div>
               <div className="asset-library-batch-edit-field">
                 <label htmlFor="library-convert-edge">
-                  {t('image.library.convertMaxEdge')}
+                  {t(imgLocale('convertMaxEdge'))}
                 </label>
                 <input
                   id="library-convert-edge"
                   type="number"
                   min={1}
                   inputMode="numeric"
-                  placeholder={t('image.library.convertMaxEdgeNone')}
+                  placeholder={t(imgLocale('convertMaxEdgeNone'))}
                   value={maxEdge}
                   onChange={event => {
                     setPresetId(null);
@@ -350,7 +351,7 @@ export function ImageProcessPanel({
             <div className="asset-library-process-crop">
               <p className="asset-library-batch-edit-scope">
                 {assets.length > 1
-                  ? `${t('image.library.cropStep')
+                  ? `${t(imgLocale('cropStep'))
                       .replace('{index}', String(cropIndex + 1))
                       .replace(
                         '{count}',
@@ -360,8 +361,8 @@ export function ImageProcessPanel({
               </p>
               <p className="asset-library-batch-edit-scope">
                 {previewError
-                  ? t('image.library.cropUnreadable')
-                  : t('image.library.cropHint')}
+                  ? t(imgLocale('cropUnreadable'))
+                  : t(imgLocale('cropHint'))}
               </p>
               {previewUrl ? (
                 <ReactCrop
@@ -399,11 +400,11 @@ export function ImageProcessPanel({
             >
               {busy
                 ? mode === 'crop'
-                  ? t('image.library.cropSaving')
-                  : t('image.library.convertSaving')
+                  ? t(imgLocale('cropSaving'))
+                  : t(imgLocale('convertSaving'))
                 : mode === 'crop'
-                  ? t('image.library.cropSave')
-                  : t('image.library.convertSave')}
+                  ? t(imgLocale('cropSave'))
+                  : t(imgLocale('convertSave'))}
             </button>
           </div>
         </form>

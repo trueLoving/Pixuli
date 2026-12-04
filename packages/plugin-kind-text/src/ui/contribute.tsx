@@ -1,4 +1,5 @@
 import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import { textLocale } from '../locales/keys';
 import { matchTextKind } from '../match';
 import type { DocumentReadFile } from '../documentText';
 import { TextDocumentView } from './TextDocumentView';
@@ -46,8 +47,8 @@ export function contributeTextUi(
           variant={variant}
           readFile={readFile}
           isLocalAvailable={isLocalAvailable}
-          loadingLabel={t('image.text.loading')}
-          errorLabel={t('image.text.loadFailed')}
+          loadingLabel={t(textLocale('loading'))}
+          errorLabel={t(textLocale('loadFailed'))}
         />
       );
     },

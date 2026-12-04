@@ -4,6 +4,10 @@ import {
   type KindUiHostCapabilities,
 } from './kindHost';
 import {
+  registerPluginLocales,
+  unregisterPluginLocales,
+} from './pluginLocales';
+import {
   uiRegistry,
   type FeatureCommandContribution,
   type FeatureOverlayContribution,
@@ -54,6 +58,9 @@ export function createAppPluginUiHost(
     registerOverlay(contribution) {
       uiRegistry.registerOverlay(contribution as FeatureOverlayContribution);
     },
+    registerLocales(contribution) {
+      registerPluginLocales(contribution);
+    },
     unregisterPreview(id) {
       return uiRegistry.unregisterPreview(id);
     },
@@ -80,6 +87,9 @@ export function createAppPluginUiHost(
     },
     unregisterOverlay(id) {
       return uiRegistry.unregisterOverlay(id);
+    },
+    unregisterLocales(pluginId) {
+      return unregisterPluginLocales(pluginId);
     },
     getKindCapabilities() {
       return getCaps();

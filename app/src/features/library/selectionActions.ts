@@ -1,7 +1,12 @@
 import type { CompactAction } from '@/features/inspector/inspectorTypes';
 import { getCopyablePublicUrl } from '@/features/library/copyLink';
 import { getAssetKind } from '@/features/library/utils/assetKind';
-import { hasKindEditor, hasKindProcess } from '@/plugins/kindActionResolve';
+import {
+  hasKindEditor,
+  hasKindProcess,
+  resolveKindEditor,
+  resolveKindProcess,
+} from '@/plugins/kindActionResolve';
 import type { AssetItem } from '@pixuli/core/types';
 import {
   Download,
@@ -119,10 +124,14 @@ export function buildBatchSelectionActions(
   }
 
   if (convertInLibrary && processableAssetCount > 0) {
+    const processAsset = selectedAssets.find(item => hasKindProcess(item));
+    const process = processAsset ? resolveKindProcess(processAsset) : undefined;
     grid.push({
       id: 'convert',
-      label: t('image.inspector.actionConvert'),
-      title: t('image.inspector.sendConvert'),
+      label: t(process?.labelKey ?? 'image.inspector.actionConvert'),
+      title: t(
+        process?.titleKey ?? process?.labelKey ?? 'image.inspector.sendConvert',
+      ),
       icon: Wand2,
       disabled: processableAssetCount === 0 || !handlers.onSendConvert,
       onClick: () => {
@@ -179,10 +188,11 @@ export function buildSingleSelectionActions(
   }
 
   if (editContentInLibrary && canEditContent && handlers.onEditContent) {
+    const editor = resolveKindEditor(asset);
     grid.push({
       id: 'edit-content',
-      label: t('image.markdown.actionEditContent'),
-      title: t('image.markdown.actionEditContentHint'),
+      label: t(editor?.labelKey ?? 'common.edit'),
+      title: t(editor?.titleKey ?? editor?.labelKey ?? 'common.edit'),
       icon: FilePenLine,
       onClick: handlers.onEditContent,
     });
@@ -211,10 +221,13 @@ export function buildSingleSelectionActions(
   }
 
   if (convertInLibrary && canProcess) {
+    const process = resolveKindProcess(asset);
     grid.push({
       id: 'convert',
-      label: t('image.inspector.actionConvert'),
-      title: t('image.inspector.sendConvert'),
+      label: t(process?.labelKey ?? 'image.inspector.actionConvert'),
+      title: t(
+        process?.titleKey ?? process?.labelKey ?? 'image.inspector.sendConvert',
+      ),
       icon: Wand2,
       disabled: !handlers.onSendConvert,
       onClick: () => {

@@ -1,5 +1,6 @@
 import type { StoragePluginRegistry } from '@pixuli/core/plugins';
 import type { PluginUiHost, RuntimePlugin } from '@pixuli/core/plugin-runtime';
+import { giteeLocaleResources } from './locales';
 import { giteeManifest } from './manifest';
 import { registerGiteeProvider } from './register';
 import { contributeGiteeUi, unregisterGiteeUi } from './ui/contribute';
@@ -20,11 +21,18 @@ export function createGiteeRuntimePlugin(): RuntimePlugin {
     onload(api) {
       storage = api.storage;
       ui = api.ui;
+      api.ui.registerLocales({
+        pluginId: giteeManifest.id,
+        resources: giteeLocaleResources,
+      });
       registerGiteeProvider(api.storage);
       contributeGiteeUi(api.ui);
     },
     onunload() {
-      if (ui) unregisterGiteeUi(ui);
+      if (ui) {
+        unregisterGiteeUi(ui);
+        ui.unregisterLocales(giteeManifest.id);
+      }
       storage?.unregister(giteeManifest.id);
       storage = null;
       ui = null;

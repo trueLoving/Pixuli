@@ -1,4 +1,5 @@
 import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import { geLocale } from '../locales/keys';
 import { giteeManifest } from '../manifest';
 import { isGiteeConfigComplete } from './config';
 import { GiteeConnectionFields } from './GiteeConnectionFields';
@@ -19,7 +20,7 @@ function GiteeIcon({ size = 18 }: { size?: number }) {
 export function contributeGiteeUi(ui: PluginUiHost): void {
   ui.registerConnectionFields({
     pluginId: giteeManifest.id,
-    labelPrefix: 'gitee.config',
+    labelPrefix: geLocale('config'),
     isConfigComplete: isGiteeConfigComplete,
     component: GiteeConnectionFields,
   });

@@ -1,4 +1,5 @@
 import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import { imgLocale } from '../locales/keys';
 import { matchImageKind } from '../match';
 import { ImageDocumentView } from './ImageDocumentView';
 import { ImageProcessPanel } from './ImageProcessPanel';
@@ -46,7 +47,14 @@ export function contributeImageUi(ui: PluginUiHost): void {
     priority: 10,
     match: matchImageUiInput,
     placement: 'modal',
-    labelKey: 'image.inspector.actionConvert',
+    labelKey: imgLocale('actionConvert'),
+    titleKey: imgLocale('actionConvertHint'),
+    resultKeys: {
+      success: imgLocale('convertSuccess'),
+      partial: imgLocale('convertPartial'),
+      failed: imgLocale('convertFailed'),
+      emptyFailed: imgLocale('cropFailed'),
+    },
     component: ImageProcessPanel,
   });
 }

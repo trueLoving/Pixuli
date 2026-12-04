@@ -1,0 +1,56 @@
+{
+  "config": {
+    "title": "GitHub Repository Configuration",
+    "username": "GitHub Username",
+    "usernamePlaceholder": "Your GitHub username or organization name",
+    "repository": "Repository Name",
+    "repositoryPlaceholder": "Repository name for storing images",
+    "branch": "Branch Name",
+    "branchPlaceholder": "Usually main or master",
+    "path": "Image Storage Path",
+    "pathPlaceholder": "Folder path for storing images in repository",
+    "token": "GitHub Token",
+    "tokenPlaceholder": "ghp_xxxxxxxxxxxxxxxxxxxx",
+    "tokenDescription": "Personal Access Token with repo permissions for accessing your repository",
+    "import": "↑ Import",
+    "export": "Export",
+    "clearConfig": "Clear Config",
+    "saveConfig": "Save Config",
+    "required": "*"
+  },
+  "help": {
+    "title": "Configuration Help",
+    "tokenGuide": {
+      "title": "How to get GitHub Token?",
+      "step1": "1. Click Create token to open GitHub (repo scope pre-checked), or visit Settings → Developer settings",
+      "step2": "2. Select Personal access tokens → Tokens (classic)",
+      "step3": "3. Generate new token, check repo permissions",
+      "step4": "4. Copy the generated token and paste it in the input field above"
+    },
+    "importExport": {
+      "title": "Config Import/Export",
+      "export": "Export: Save current configuration as JSON file",
+      "import": "Import: Load configuration from JSON file",
+      "crossPlatform": "Cross-platform: Support config exchange between desktop and web",
+      "backup": "Backup: Recommend regular export as backup"
+    }
+  },
+  "pat": {
+    "authTitle": "Authorize",
+    "locationTitle": "Choose location",
+    "createToken": "Create token",
+    "validateToken": "Validate token",
+    "validating": "Validating…",
+    "validatedAs": "Verified as {login}",
+    "validateFailed": "Token is invalid. Check it and try again.",
+    "scopeHint": "Required scope: {scopes} (read/write repositories)",
+    "scopeMissing": "This token may be missing: {scopes}",
+    "pickRepo": "Choose a repository",
+    "privateRepo": "Private",
+    "loadingRepos": "Loading repositories…",
+    "loadReposFailed": "Could not load repositories. Fill them in manually.",
+    "pickBranch": "Choose a branch",
+    "advancedPath": "Mount path (advanced)",
+    "pathHint": "Sync root inside the repository. The default is usually fine."
+  }
+}

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import { pdfLocale } from '../locales/keys';
 import { matchPdfKind } from '../match';
 import { capturePdfThumbnailFromUrl, type PdfReadFile } from '../pdfEngine';
 import { PdfDocumentView } from './PdfDocumentView';
@@ -49,10 +50,10 @@ export function contributePdfUi(
           variant={variant}
           readFile={readFile}
           isLocalAvailable={isLocalAvailable}
-          loadingLabel={t('image.pdf.loading')}
-          errorLabel={t('image.pdf.loadFailed')}
+          loadingLabel={t(pdfLocale('loading'))}
+          errorLabel={t(pdfLocale('loadFailed'))}
           pageLabel={(page, total) =>
-            t('image.pdf.pageOf')
+            t(pdfLocale('pageOf'))
               .replace('{page}', String(page))
               .replace('{total}', String(total))
           }

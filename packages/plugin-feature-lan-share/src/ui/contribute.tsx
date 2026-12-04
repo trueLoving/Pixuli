@@ -1,5 +1,6 @@
 import { Wifi } from 'lucide-react';
 import type { PluginHostApi, PluginUiHost } from '@pixuli/core/plugin-runtime';
+import { lanLocale } from '../locales/keys';
 import { lanShareManifest } from '../manifest';
 import { useTransferImportStore } from '../transferImportStore';
 import { SettingsLanSharePanel } from './SettingsLanSharePanel';
@@ -15,7 +16,7 @@ export function contributeLanShareUi(ui: PluginUiHost): void {
   ui.registerSettingsSection({
     id: SETTINGS_SECTION_ID,
     pluginId: lanShareManifest.id,
-    labelKey: 'settings.menuLanShare',
+    labelKey: lanLocale('menuLabel'),
     groupKey: 'settings.groupAccess',
     order: 10,
     // Host 控制台仅 Desktop；插件本体还可在 mobile 用导入/深链
@@ -27,7 +28,7 @@ export function contributeLanShareUi(ui: PluginUiHost): void {
   ui.registerCommand({
     id: IMPORT_COMMAND_ID,
     pluginId: lanShareManifest.id,
-    labelKey: 'settings.lanShare.importPick',
+    labelKey: lanLocale('importPick'),
     placements: ['toolbar'],
     platforms: ['desktop', 'mobile'],
     run: () => {
