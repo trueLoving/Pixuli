@@ -7,127 +7,88 @@
 .markdown-document-view--modal {
   max-width: min(52rem, 92vw);
   max-height: min(72vh, 48rem);
-  padding: 1.25rem 1.5rem;
+  padding: 0;
   border-radius: 0.75rem;
-  background: #fafafa;
-  color: #111827;
+  background: var(--pix-bg, #fff);
+  color: var(--pix-fg, #111827);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
 }
 
 .markdown-document-view--inspector {
-  max-height: 18rem;
-  padding: 0.75rem 0.85rem;
-  background: var(--pix-bg-muted, #f9fafb);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
   color: var(--pix-fg, #111827);
+}
+
+.markdown-document-view-inspector-card {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 0.55rem;
+  background: var(--pix-bg-muted, #f9fafb);
+}
+
+.markdown-document-view-inspector-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.4rem;
+  background: rgba(15, 23, 42, 0.08);
+  color: #374151;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.markdown-document-view-inspector-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: #6b7280;
 }
 
 .markdown-document-view-status {
   margin: 0;
+  padding: 0.75rem 0.85rem;
   font-size: 0.875rem;
   color: #6b7280;
 }
 
-.markdown-document-view-body {
-  font-size: 0.9375rem;
+.markdown-document-view-crepe {
+  height: 100%;
+  min-height: 8rem;
+}
+
+.markdown-document-view-crepe--modal {
+  max-height: min(72vh, 48rem);
+}
+
+.markdown-document-view-crepe--inspector {
+  max-height: 18rem;
+}
+
+.markdown-document-view .markdown-crepe-host {
+  height: 100%;
+}
+
+.markdown-document-view .markdown-crepe-host .milkdown .ProseMirror {
+  padding: 1.1rem 1.25rem 1.5rem;
+  font-size: 0.95rem;
   line-height: 1.65;
-  word-break: break-word;
 }
 
-.markdown-document-view-body > :first-child {
-  margin-top: 0;
+.markdown-document-view--inspector .markdown-crepe-host .milkdown .ProseMirror {
+  padding: 0.75rem 0.85rem 1rem;
 }
 
-.markdown-document-view-body > :last-child {
-  margin-bottom: 0;
-}
-
-.markdown-document-view-body h1,
-.markdown-document-view-body h2,
-.markdown-document-view-body h3,
-.markdown-document-view-body h4 {
-  margin: 1.1em 0 0.45em;
-  font-weight: 650;
-  line-height: 1.3;
-}
-
-.markdown-document-view-body h1 {
-  font-size: 1.35rem;
-}
-
-.markdown-document-view-body h2 {
-  font-size: 1.2rem;
-}
-
-.markdown-document-view-body h3 {
-  font-size: 1.05rem;
-}
-
-.markdown-document-view-body p,
-.markdown-document-view-body ul,
-.markdown-document-view-body ol,
-.markdown-document-view-body blockquote,
-.markdown-document-view-body pre {
-  margin: 0.65em 0;
-}
-
-.markdown-document-view-body ul,
-.markdown-document-view-body ol {
-  padding-left: 1.35em;
-}
-
-.markdown-document-view-body a {
-  color: #2563eb;
-  text-decoration: underline;
-}
-
-.markdown-document-view-body code {
-  font-family:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono',
-    'Courier New', monospace;
-  font-size: 0.875em;
-  padding: 0.1em 0.35em;
-  border-radius: 0.25rem;
-  background: rgba(15, 23, 42, 0.06);
-}
-
-.markdown-document-view-body pre {
-  padding: 0.75rem 0.9rem;
-  overflow-x: auto;
-  border-radius: 0.5rem;
-  background: rgba(15, 23, 42, 0.06);
-}
-
-.markdown-document-view-body pre code {
-  padding: 0;
-  background: transparent;
-}
-
-.markdown-document-view-body blockquote {
-  padding-left: 0.85rem;
-  border-left: 3px solid rgba(15, 23, 42, 0.18);
-  color: #4b5563;
-}
-
-.markdown-document-view-body img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 0.35rem;
-}
-
-.markdown-document-view-body table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-.markdown-document-view-body th,
-.markdown-document-view-body td {
-  padding: 0.35rem 0.5rem;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-}
-
-html.dark .markdown-document-view--modal,
-html.dark .markdown-document-view--inspector {
+html.dark .markdown-document-view--modal {
   background: #111827;
   color: #f3f4f6;
 }
@@ -136,29 +97,27 @@ html.dark .markdown-document-view-status {
   color: #9ca3af;
 }
 
-html.dark .markdown-document-view-body a {
-  color: #93c5fd;
+html.dark .markdown-document-view-inspector-card {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
 }
 
-html.dark .markdown-document-view-body code,
-html.dark .markdown-document-view-body pre {
+html.dark .markdown-document-view-inspector-badge {
   background: rgba(255, 255, 255, 0.08);
+  color: #e5e7eb;
 }
 
-html.dark .markdown-document-view-body blockquote {
-  border-left-color: rgba(255, 255, 255, 0.25);
-  color: #d1d5db;
-}
-
-html.dark .markdown-document-view-body th,
-html.dark .markdown-document-view-body td {
-  border-color: rgba(255, 255, 255, 0.14);
+html.dark .markdown-document-view-inspector-hint {
+  color: #9ca3af;
 }
 
 @media (max-width: 768px) {
   .markdown-document-view--modal {
     max-width: 94vw;
     max-height: 62vh;
-    padding: 1rem;
+  }
+
+  .markdown-document-view-crepe--modal {
+    max-height: 62vh;
   }
 }

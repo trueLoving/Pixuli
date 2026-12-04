@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
 import { loadDocumentText, type DocumentReadFile } from '../documentText';
+import { MarkdownCrepeEditor } from './MarkdownCrepeEditor';
 import './MarkdownDocumentView.css';
 
 export type MarkdownDocumentViewProps = {
@@ -13,6 +13,8 @@ export type MarkdownDocumentViewProps = {
   emptyLabel?: string;
   loadingLabel?: string;
   errorLabel?: string;
+  /** inspector 不渲染正文时的占位说明 */
+  inspectorHintLabel?: string;
 };
 
 export function MarkdownDocumentView({
@@ -25,15 +27,24 @@ export function MarkdownDocumentView({
   emptyLabel = '—',
   loadingLabel = '…',
   errorLabel = '—',
+  inspectorHintLabel = 'Markdown',
 }: MarkdownDocumentViewProps) {
   const [text, setText] = useState<string | null>(null);
+  const [viewKey, setViewKey] = useState(0);
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(
     'idle',
   );
 
   const hasSource = Boolean(localPath?.trim() || src);
+  const skipContent = variant === 'inspector';
 
   useEffect(() => {
+    if (skipContent) {
+      setText(null);
+      setStatus('idle');
+      return;
+    }
+
     if (!hasSource) {
       setText(null);
       setStatus('idle');
@@ -48,6 +59,7 @@ export function MarkdownDocumentView({
       .then(body => {
         if (cancelled) return;
         setText(body);
+        setViewKey(key => key + 1);
         setStatus('ready');
       })
       .catch(() => {
@@ -59,7 +71,7 @@ export function MarkdownDocumentView({
     return () => {
       cancelled = true;
     };
-  }, [hasSource, localPath, src, readFile, isLocalAvailable]);
+  }, [skipContent, hasSource, localPath, src, readFile, isLocalAvailable]);
 
   const rootClass = [
     'markdown-document-view',
@@ -68,6 +80,19 @@ export function MarkdownDocumentView({
   ]
     .filter(Boolean)
     .join(' ');
+
+  if (skipContent) {
+    return (
+      <div className={rootClass}>
+        <div className="markdown-document-view-inspector-card">
+          <span className="markdown-document-view-inspector-badge">MD</span>
+          <p className="markdown-document-view-inspector-hint">
+            {inspectorHintLabel}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!hasSource || status === 'idle') {
     return (
@@ -95,9 +120,13 @@ export function MarkdownDocumentView({
 
   return (
     <div className={rootClass}>
-      <article className="markdown-document-view-body">
-        <ReactMarkdown>{text}</ReactMarkdown>
-      </article>
+      <MarkdownCrepeEditor
+        key={viewKey}
+        defaultMarkdown={text}
+        surface="preview"
+        readonly
+        className={`markdown-document-view-crepe markdown-document-view-crepe--${variant}`}
+      />
     </div>
   );
 }

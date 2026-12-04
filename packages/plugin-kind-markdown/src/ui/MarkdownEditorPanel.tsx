@@ -1,8 +1,7 @@
 import type { AssetItem } from '@pixuli/core/types';
-import React, { useCallback, useEffect, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { loadDocumentText } from '../documentText';
-import './MarkdownDocumentView.css';
+import { MarkdownCrepeEditor } from './MarkdownCrepeEditor';
 import './MarkdownEditorPanel.css';
 
 export type MarkdownEditorWorkspace = {
@@ -21,14 +20,6 @@ export type MarkdownEditorPanelProps = {
   onSaved?: (result: { path: string }) => void;
 };
 
-type EditorMode = 'source' | 'preview' | 'split';
-
-const MODE_TABS = [
-  ['source', 'image.markdown.modeSource'],
-  ['preview', 'image.markdown.modePreview'],
-  ['split', 'image.markdown.modeSplit'],
-] as const;
-
 export function MarkdownEditorPanel({
   asset,
   src,
@@ -38,20 +29,29 @@ export function MarkdownEditorPanel({
   onClose,
   onSaved,
 }: MarkdownEditorPanelProps) {
-  const [mode, setMode] = useState<EditorMode>('split');
   const [draft, setDraft] = useState('');
   const [baseline, setBaseline] = useState('');
+  const [editorKey, setEditorKey] = useState(0);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const editorBootstrapped = useRef(false);
 
   const path = localPath?.trim() || '';
   const canWrite = Boolean(path && workspace.isLocalAvailable());
   const dirty = draft !== baseline;
-  const showSource = mode === 'source' || mode === 'split';
-  const showPreview = mode === 'preview' || mode === 'split';
+
+  const handleMarkdownChange = useCallback((markdown: string) => {
+    setDraft(markdown);
+    // Crepe 序列化可能与磁盘原文略有差异；首次回写视为基准，避免误标未保存
+    if (!editorBootstrapped.current) {
+      editorBootstrapped.current = true;
+      setBaseline(markdown);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,6 +65,8 @@ export function MarkdownEditorPanel({
         if (cancelled) return;
         setDraft(body);
         setBaseline(body);
+        editorBootstrapped.current = false;
+        setEditorKey(key => key + 1);
         setStatus('ready');
       })
       .catch(() => {
@@ -94,17 +96,33 @@ export function MarkdownEditorPanel({
       await workspace.writeFile(path, new TextEncoder().encode(draft));
       setBaseline(draft);
       onSaved?.({ path });
+      onClose();
     } catch {
       setSaveError(t('image.markdown.saveFailed'));
     } finally {
       setBusy(false);
     }
-  }, [busy, canWrite, dirty, draft, onSaved, path, status, t, workspace]);
+  }, [
+    busy,
+    canWrite,
+    dirty,
+    draft,
+    onClose,
+    onSaved,
+    path,
+    status,
+    t,
+    workspace,
+  ]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
+        if (fullscreen) {
+          setFullscreen(false);
+          return;
+        }
         requestClose();
         return;
       }
@@ -115,12 +133,15 @@ export function MarkdownEditorPanel({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleSave, requestClose]);
+  }, [fullscreen, handleSave, requestClose]);
 
   return (
-    <div className="markdown-editor-overlay" role="presentation">
+    <div
+      className={`markdown-editor-overlay${fullscreen ? ' is-fullscreen' : ''}`}
+      role="presentation"
+    >
       <div
-        className="markdown-editor-panel"
+        className={`markdown-editor-panel${fullscreen ? ' is-fullscreen' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="markdown-editor-title"
@@ -140,34 +161,70 @@ export function MarkdownEditorPanel({
               ) : null}
             </p>
           </div>
-          <button
-            type="button"
-            className="markdown-editor-close"
-            onClick={requestClose}
-            disabled={busy}
-            aria-label={t('common.cancel')}
-          >
-            ×
-          </button>
+          <div className="markdown-editor-header-actions">
+            <button
+              type="button"
+              className="markdown-editor-icon-btn"
+              onClick={() => setFullscreen(value => !value)}
+              aria-pressed={fullscreen}
+              aria-label={
+                fullscreen
+                  ? t('image.markdown.exitFullscreen')
+                  : t('image.markdown.enterFullscreen')
+              }
+              title={
+                fullscreen
+                  ? t('image.markdown.exitFullscreen')
+                  : t('image.markdown.enterFullscreen')
+              }
+            >
+              {fullscreen ? (
+                <svg
+                  className="markdown-editor-icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M7 14H5v5h5v-2H7v-3zm12 0h-2v3h-3v2h5v-5zM7 5h3V3H5v5h2V5zm10 0v3h2V3h-5v2h3z"
+                  />
+                </svg>
+              ) : (
+                <svg
+                  className="markdown-editor-icon"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M5 5h5v2H7v3H5V5zm14 0v5h-2V7h-3V5h5zM5 19v-5h2v3h3v2H5zm14 0h-5v-2h3v-3h2v5z"
+                  />
+                </svg>
+              )}
+            </button>
+            <button
+              type="button"
+              className="markdown-editor-icon-btn"
+              onClick={requestClose}
+              disabled={busy}
+              aria-label={t('common.cancel')}
+              title={t('common.cancel')}
+            >
+              <svg
+                className="markdown-editor-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  fill="currentColor"
+                  d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.3 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.29-6.3z"
+                />
+              </svg>
+            </button>
+          </div>
         </header>
 
-        <div className="markdown-editor-modes" role="tablist">
-          {MODE_TABS.map(([id, labelKey]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={mode === id}
-              className={`markdown-editor-mode${mode === id ? ' is-active' : ''}`}
-              onClick={() => setMode(id)}
-              disabled={busy || status !== 'ready'}
-            >
-              {t(labelKey)}
-            </button>
-          ))}
-        </div>
-
-        <div className={`markdown-editor-body markdown-editor-body--${mode}`}>
+        <div className="markdown-editor-body markdown-editor-body--live">
           {status === 'loading' ? (
             <p className="markdown-editor-status" role="status">
               {t('image.markdown.loading')}
@@ -178,32 +235,14 @@ export function MarkdownEditorPanel({
               {t('image.markdown.loadFailed')}
             </p>
           ) : null}
-          {status === 'ready' && showSource ? (
-            <label className="markdown-editor-source">
-              <span className="markdown-editor-sr-only">
-                {t('image.markdown.modeSource')}
-              </span>
-              <textarea
-                className="markdown-editor-textarea"
-                value={draft}
-                onChange={event => setDraft(event.target.value)}
-                spellCheck={false}
-                disabled={busy || !canWrite}
-              />
-            </label>
-          ) : null}
-          {status === 'ready' && showPreview ? (
-            <div className="markdown-editor-preview markdown-document-view">
-              <article className="markdown-document-view-body">
-                {draft.trim() ? (
-                  <ReactMarkdown>{draft}</ReactMarkdown>
-                ) : (
-                  <p className="markdown-editor-status">
-                    {t('image.markdown.previewEmpty')}
-                  </p>
-                )}
-              </article>
-            </div>
+          {status === 'ready' ? (
+            <MarkdownCrepeEditor
+              key={editorKey}
+              defaultMarkdown={draft}
+              onMarkdownChange={handleMarkdownChange}
+              readonly={busy || !canWrite}
+              placeholder={t('image.markdown.previewEmpty')}
+            />
           ) : null}
         </div>
 

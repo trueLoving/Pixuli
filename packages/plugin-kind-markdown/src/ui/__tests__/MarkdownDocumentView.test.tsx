@@ -2,6 +2,20 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MarkdownDocumentView } from '../MarkdownDocumentView';
 
+vi.mock('../MarkdownCrepeEditor', () => ({
+  MarkdownCrepeEditor: ({
+    defaultMarkdown,
+    surface,
+  }: {
+    defaultMarkdown: string;
+    surface?: string;
+  }) => (
+    <div data-testid="crepe-preview" data-surface={surface}>
+      {defaultMarkdown}
+    </div>
+  ),
+}));
+
 describe('MarkdownDocumentView', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -27,11 +41,13 @@ describe('MarkdownDocumentView', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-        'Local',
-      );
+      expect(screen.getByTestId('crepe-preview')).toHaveTextContent('# Local');
     });
-    expect(screen.getByText('Body')).toBeInTheDocument();
+    expect(screen.getByTestId('crepe-preview')).toHaveAttribute(
+      'data-surface',
+      'preview',
+    );
+    expect(screen.getByTestId('crepe-preview')).toHaveTextContent('Body');
     expect(readFile).toHaveBeenCalledWith('docs/readme.md');
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -56,11 +72,9 @@ describe('MarkdownDocumentView', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('loading');
     await waitFor(() => {
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-        'Hello',
-      );
+      expect(screen.getByTestId('crepe-preview')).toHaveTextContent('# Hello');
     });
-    expect(screen.getByText('World')).toBeInTheDocument();
+    expect(screen.getByTestId('crepe-preview')).toHaveTextContent('World');
   });
 
   it('shows error when fetch fails', async () => {
@@ -75,7 +89,7 @@ describe('MarkdownDocumentView', () => {
     render(
       <MarkdownDocumentView
         src="https://example.com/missing.md"
-        variant="inspector"
+        variant="modal"
         loadingLabel="loading"
         errorLabel="failed"
       />,
@@ -84,5 +98,28 @@ describe('MarkdownDocumentView', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toHaveTextContent('failed');
     });
+  });
+
+  it('does not load file content in inspector', async () => {
+    const readFile = vi.fn();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <MarkdownDocumentView
+        src="blob:http://localhost/ignored"
+        localPath="docs/readme.md"
+        readFile={readFile}
+        isLocalAvailable={() => true}
+        variant="inspector"
+        inspectorHintLabel="Open preview to view"
+      />,
+    );
+
+    expect(screen.getByText('Open preview to view')).toBeInTheDocument();
+    expect(screen.getByText('MD')).toBeInTheDocument();
+    expect(screen.queryByTestId('crepe-preview')).not.toBeInTheDocument();
+    expect(readFile).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
