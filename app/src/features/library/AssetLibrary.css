@@ -79,9 +79,20 @@
 
 .asset-library-col-check {
   width: 2.75rem;
-  padding-left: 0.5rem;
-  padding-right: 0;
+  min-width: 2.75rem;
+  max-width: 2.75rem;
   vertical-align: middle;
+}
+
+/* 盖过通用 td padding，避免窄屏上勾选列被压扁后溢出到名称/缩略图下 */
+.asset-library-table th.asset-library-col-check,
+.asset-library-table td.asset-library-col-check {
+  width: 2.75rem;
+  min-width: 2.75rem;
+  max-width: 2.75rem;
+  padding: 0.5rem 0.25rem 0.5rem 0.75rem;
+  overflow: visible;
+  box-sizing: border-box;
 }
 
 .asset-library-row-check {
@@ -511,7 +522,9 @@
 }
 
 .asset-library-table-wrap--multi .asset-library-col-check {
-  width: 3%;
+  width: 2.75rem;
+  min-width: 2.75rem;
+  max-width: 2.75rem;
 }
 
 .asset-library-table-wrap--multi .asset-library-col-name {
@@ -1099,6 +1112,12 @@
 
   .asset-library-col-name {
     width: 100%;
+  }
+
+  .asset-library-table-wrap--multi .asset-library-col-check {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    max-width: 2.75rem;
   }
 
   .asset-library-table-wrap--multi .asset-library-col-name {

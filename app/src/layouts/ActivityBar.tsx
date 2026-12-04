@@ -56,7 +56,8 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
     },
     {
       id: 'sync',
-      label: syncTargetLabel || t('sidebar.sync'),
+      // 移动端底栏与其它项一致：短标签「同步」；完整目标放 title
+      label: t('sidebar.sync'),
       title: syncLabel,
       icon: RefreshCw,
       onClick: () => requestWorkspaceSync(),
