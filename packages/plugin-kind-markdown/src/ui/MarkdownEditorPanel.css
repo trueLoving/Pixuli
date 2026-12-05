@@ -123,10 +123,13 @@ html.dark .markdown-editor-icon-btn:hover:not(:disabled) {
 }
 
 .markdown-crepe-host .milkdown {
+  display: flex;
+  flex-direction: column;
   min-height: 100%;
 }
 
 .markdown-crepe-host .milkdown .ProseMirror {
+  flex: 1;
   min-height: 100%;
   padding: 1.1rem 1.25rem 2rem;
   outline: none;
@@ -136,6 +139,36 @@ html.dark .markdown-editor-icon-btn:hover:not(:disabled) {
 
 .markdown-crepe-host .milkdown .ProseMirror > :first-child {
   margin-top: 0;
+}
+
+/* 常驻快速工具栏：桌面 sticky 顶栏 */
+.markdown-crepe-host--editor .milkdown-top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex-shrink: 0;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+  background: color-mix(in srgb, var(--pix-bg, #fff) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.markdown-crepe-host--editor .milkdown-top-bar .top-bar-item {
+  width: 2.25rem;
+  height: 2.25rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+}
+
+.markdown-crepe-host--editor .milkdown-top-bar .top-bar-item svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+html.dark .markdown-crepe-host--editor .milkdown-top-bar {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, #0b1220 92%, transparent);
 }
 
 .markdown-editor-status,
@@ -211,7 +244,7 @@ html.dark .markdown-editor-btn--primary {
   color: #111827;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .markdown-editor-overlay {
     padding: 0;
   }
@@ -220,5 +253,60 @@ html.dark .markdown-editor-btn--primary {
     width: 100%;
     height: 100%;
     border-radius: 0;
+  }
+
+  /* 窄屏已是满屏，隐藏全屏钮；关闭靠顶栏 × */
+  .markdown-editor-fullscreen-btn {
+    display: none;
+  }
+
+  .markdown-editor-cancel-btn {
+    display: none;
+  }
+
+  .markdown-editor-footer {
+    padding-bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Obsidian 移动端式：快速工具栏贴编辑区底部 */
+  .markdown-crepe-host--editor .milkdown {
+    flex-direction: column;
+  }
+
+  .markdown-crepe-host--editor .milkdown > *:not(.milkdown-top-bar) {
+    order: 1;
+  }
+
+  .markdown-crepe-host--editor .milkdown-top-bar {
+    order: 2;
+    position: sticky;
+    top: auto;
+    bottom: 0;
+    border-bottom: none;
+    border-top: 1px solid rgba(15, 23, 42, 0.1);
+    /* footer 已承担 safe-area；此处只留条内边距 */
+    padding: 0.35rem 0.5rem;
+    min-height: 3rem;
+    justify-content: center;
+  }
+
+  .markdown-crepe-host--editor .milkdown .ProseMirror {
+    padding-bottom: 1.5rem;
+  }
+
+  .markdown-crepe-host--editor .milkdown-top-bar .top-bar-item {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .markdown-crepe-host--editor .milkdown-top-bar .top-bar-item svg {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+
+  html.dark .markdown-crepe-host--editor .milkdown-top-bar {
+    border-top-color: rgba(255, 255, 255, 0.12);
   }
 }

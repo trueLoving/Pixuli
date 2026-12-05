@@ -85,8 +85,12 @@ describe('MarkdownEditorPanel', () => {
     await waitFor(() => {
       expect(writeFile).toHaveBeenCalled();
       expect(onSaved).toHaveBeenCalledWith({ path: 'notes.md' });
-      expect(onClose).toHaveBeenCalled();
     });
+    // 保存后留在编辑会话，不自动关闭
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(/plugin\.kind\.markdown\.unsaved/),
+    ).not.toBeInTheDocument();
     const written = writeFile.mock.calls[0][1] as Uint8Array;
     expect(new TextDecoder().decode(written)).toBe('# edited');
   });

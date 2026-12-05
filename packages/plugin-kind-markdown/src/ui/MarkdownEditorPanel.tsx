@@ -97,24 +97,13 @@ export function MarkdownEditorPanel({
       await workspace.writeFile(path, new TextEncoder().encode(draft));
       setBaseline(draft);
       onSaved?.({ path });
-      onClose();
+      // 保存后留在编辑会话，便于继续改列表/勾选
     } catch {
       setSaveError(t(mdLocale('saveFailed')));
     } finally {
       setBusy(false);
     }
-  }, [
-    busy,
-    canWrite,
-    dirty,
-    draft,
-    onClose,
-    onSaved,
-    path,
-    status,
-    t,
-    workspace,
-  ]);
+  }, [busy, canWrite, dirty, draft, onSaved, path, status, t, workspace]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -165,7 +154,7 @@ export function MarkdownEditorPanel({
           <div className="markdown-editor-header-actions">
             <button
               type="button"
-              className="markdown-editor-icon-btn"
+              className="markdown-editor-icon-btn markdown-editor-fullscreen-btn"
               onClick={() => setFullscreen(value => !value)}
               aria-pressed={fullscreen}
               aria-label={
@@ -261,7 +250,7 @@ export function MarkdownEditorPanel({
         <footer className="markdown-editor-footer">
           <button
             type="button"
-            className="markdown-editor-btn markdown-editor-btn--ghost"
+            className="markdown-editor-btn markdown-editor-btn--ghost markdown-editor-cancel-btn"
             onClick={requestClose}
             disabled={busy}
           >
