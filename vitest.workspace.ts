@@ -10,6 +10,7 @@ export default defineWorkspace([
   './packages/plugin-kind-video/vitest.config.ts',
   './packages/plugin-kind-image/vitest.config.ts',
   './packages/plugin-feature-lan-share/vitest.config.ts',
+  './packages/plugin-feature-operation-log/vitest.config.ts',
   './examples/plugin-example-kind/vitest.config.ts',
   // app - jsdom 环境（含内联 UI）
   './app/vitest.config.ts',

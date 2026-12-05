@@ -4,6 +4,7 @@ import {
   type PluginRuntime,
 } from '@pixuli/core/plugin-runtime';
 import { createLanShareRuntimePlugin } from '@pixuli/feature-lan-share/runtime';
+import { createOperationLogRuntimePlugin } from '@pixuli/feature-operation-log/runtime';
 import { createImageRuntimePlugin } from '@pixuli/kind-image/runtime';
 import { createMarkdownRuntimePlugin } from '@pixuli/kind-markdown/runtime';
 import { createPdfRuntimePlugin } from '@pixuli/kind-pdf/runtime';
@@ -47,6 +48,7 @@ pluginRuntime.registerBuiltin(createMarkdownRuntimePlugin);
 pluginRuntime.registerBuiltin(createTextRuntimePlugin);
 pluginRuntime.registerBuiltin(createVideoRuntimePlugin);
 pluginRuntime.registerBuiltin(createLanShareRuntimePlugin);
+pluginRuntime.registerBuiltin(createOperationLogRuntimePlugin);
 
 enablePersistedStoragePlugins(pluginRuntime);
 

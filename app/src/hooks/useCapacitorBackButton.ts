@@ -51,6 +51,10 @@ export function useCapacitorBackButton(): void {
           ui.closeKeyboardHelp();
           return;
         }
+        if (ui.showUserConfigBackup) {
+          ui.closeUserConfigBackup();
+          return;
+        }
         if (ui.showSyncDirectionModal) {
           ui.closeSyncDirectionModal();
           return;

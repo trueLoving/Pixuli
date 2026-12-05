@@ -152,6 +152,15 @@ Token 与连接配置仅存客户端。
 
 ---
 
+## 7.2 操作日志（Feature 插件）
+
+- 包：`@pixuli/feature-operation-log`（`feature.operation-log`；全平台；默认开）
+- 契约仍在 `@pixuli/core/operation-log`；UI / store / localStorage 适配在插件包
+- App 库突变经 `PLUGIN_EVENT.operationLogAdd` emit；插件关闭则无订阅、不记录
+- 设置分区经 `registerSettingsSection`；版本页不再嵌日志区块
+
+---
+
 ## 8. 发版
 
 | 规则   | 说明                                                               |

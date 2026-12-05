@@ -49,7 +49,8 @@ Pixuli/
 │   ├── plugin-storage-github/
 │   ├── plugin-storage-gitee/
 │   ├── plugin-kind-* /
-│   └── plugin-feature-lan-share/  # @pixuli/feature-lan-share
+│   ├── plugin-feature-lan-share/  # @pixuli/feature-lan-share
+│   └── plugin-feature-operation-log/  # @pixuli/feature-operation-log
 ├── docs/                # guide · product · architecture
 ├── PLANS.md · DECISIONS.md · AGENTS.md
 └── .github/workflows/

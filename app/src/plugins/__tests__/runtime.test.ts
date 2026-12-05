@@ -24,6 +24,7 @@ describe('app plugin runtime', () => {
     expect(kindRegistry.getManifest('kind.image')?.id).toBe('kind.image');
     expect(pluginRuntime.getLoadedIds().sort()).toEqual([
       'feature.lan-share',
+      'feature.operation-log',
       'github',
       'kind.image',
       'kind.markdown',
@@ -37,6 +38,9 @@ describe('app plugin runtime', () => {
     expect(
       uiRegistry.resolveSettingsSection('feature.lan-share')?.pluginId,
     ).toBe('feature.lan-share');
+    expect(
+      uiRegistry.resolveSettingsSection('feature.operation-log')?.pluginId,
+    ).toBe('feature.operation-log');
     expect(uiRegistry.resolveConnectionFields('github')?.pluginId).toBe(
       'github',
     );

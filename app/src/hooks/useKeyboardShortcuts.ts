@@ -21,6 +21,10 @@ export function useKeyboardShortcuts(
         ui.closeKeyboardHelp();
         return;
       }
+      if (ui.showUserConfigBackup) {
+        ui.closeUserConfigBackup();
+        return;
+      }
       if (showSettingsModal) handleCloseSettingsModal();
     };
 

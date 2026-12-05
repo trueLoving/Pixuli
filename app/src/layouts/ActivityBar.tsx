@@ -1,4 +1,10 @@
-import { Keyboard, LayoutGrid, RefreshCw, Settings } from 'lucide-react';
+import {
+  Archive,
+  Keyboard,
+  LayoutGrid,
+  RefreshCw,
+  Settings,
+} from 'lucide-react';
 import React, { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSourceStore } from '@/features/settings/sourceStore';
@@ -22,6 +28,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   const setCurrentView = useUIStore(state => state.setCurrentView);
   const openSettingsModal = useUIStore(state => state.openSettingsModal);
   const openKeyboardHelp = useUIStore(state => state.openKeyboardHelp);
+  const openUserConfigBackup = useUIStore(state => state.openUserConfigBackup);
   const sources = useSourceStore(state => state.sources);
   const selectedSourceId = useSourceStore(state => state.selectedSourceId);
   const pushing = useWorkspaceStore(state => state.pushing);
@@ -71,7 +78,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
           id: string;
           label: string;
           title?: string;
-          icon: typeof Settings | typeof Keyboard;
+          icon: typeof Settings | typeof Keyboard | typeof Archive;
           onClick: () => void;
         },
   ) => {
@@ -131,8 +138,17 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
     >
       <div className="activity-bar-main">{primary.map(renderItem)}</div>
       <div className="activity-bar-footer">
-        {!isMobile
-          ? renderItem({
+        {!isMobile ? (
+          <>
+            {renderItem({
+              id: 'user-config',
+              label: t('sidebar.configBackup'),
+              icon: Archive,
+              onClick: () => {
+                openUserConfigBackup();
+              },
+            })}
+            {renderItem({
               id: 'keyboard',
               label: t('sidebar.keyboardShortcuts'),
               title: `${t('sidebar.keyboardShortcuts')} (F5)`,
@@ -140,8 +156,9 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
               onClick: () => {
                 openKeyboardHelp();
               },
-            })
-          : null}
+            })}
+          </>
+        ) : null}
         {renderItem({
           id: 'settings',
           label: t('settings.title'),
