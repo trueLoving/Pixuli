@@ -23,7 +23,7 @@ Issues。决策：[DECISIONS.md](DECISIONS.md)。产品/架构：[docs/product.m
 app/          Web + Desktop + Mobile
 website/      官网（pnpm dev:website → :5510）
 examples/     示例与演示（如 plugin-example-kind）
-packages/core/
+packages/core/          # 含 workspace-session（页签前置数据模型）
 packages/plugin-storage-github/
 packages/plugin-storage-gitee/
 packages/plugin-kind-pdf/      → @pixuli/kind-pdf

@@ -9,7 +9,8 @@
       "tip3": "按 Esc 关闭帮助并回到资源库",
       "tip4": "⌘K / Ctrl+K 打开或重编搜索；⌘⇧K / Ctrl+Shift+K 清除查询",
       "tip5": "编辑弹窗：Esc 取消；Enter 或 ⌘↵ / Ctrl+Enter 保存到本机",
-      "tip6": "按 M 进入多选；↑↓ 移动焦点，Space 勾选/取消，Esc 退出"
+      "tip6": "按 M 进入多选；↑↓ 移动焦点，Space 勾选/取消，Esc 退出",
+      "tip7": "⌘⌥W / Ctrl+Alt+W 打开工作区切换器，方向键选择，Enter 确认；⌘1–9 直达"
     },
     "categories": {
       "general": "通用操作",
@@ -30,6 +31,7 @@
       "clearSearch": "清除搜索查询",
       "toggleFolderPanel": "显示/隐藏文件夹大纲",
       "toggleInspector": "显示/隐藏 Inspector",
+      "switchWorkspace": "打开工作区切换器",
       "toggleView": "切换视图模式",
       "openCompression": "打开图片压缩工具",
       "openFormatConversion": "打开图片格式转换",

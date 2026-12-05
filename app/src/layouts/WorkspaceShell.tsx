@@ -4,6 +4,7 @@ import { useWideViewport } from '@/hooks/useMobileViewport';
 import { ActivityBar } from '@/layouts/ActivityBar';
 import { useUIStore } from '@/stores/uiStore';
 import { AppMain } from './AppMain';
+import { WorkspaceSessionTabBar } from './WorkspaceSessionTabBar';
 import './WorkspaceShell.css';
 
 interface WorkspaceShellProps {
@@ -44,6 +45,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         />
       ) : null}
       <div className="workspace-shell-main">
+        <WorkspaceSessionTabBar t={t} />
         <AppMain>{children}</AppMain>
       </div>
     </div>

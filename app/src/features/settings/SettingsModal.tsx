@@ -4,7 +4,6 @@ import { useMobileViewport } from '@/hooks/useMobileViewport';
 import {
   ChevronLeft,
   ChevronRight,
-  FolderOpen,
   History,
   Info,
   Palette,
@@ -25,7 +24,6 @@ import { SettingsPluginsPanel } from './SettingsPluginsPanel';
 import { SettingsPreferencesPanel } from './SettingsPreferencesPanel';
 import { SettingsSyncPanel } from './SettingsSyncPanel';
 import { SettingsVersionPanel } from './SettingsVersionPanel';
-import { SettingsWorkspacePanel } from './SettingsWorkspacePanel';
 import type { SettingsSection } from './settingsTypes';
 
 interface SettingsModalProps {
@@ -40,11 +38,6 @@ const GENERAL_ITEMS: Array<{
   labelKey: string;
   icon: React.ReactNode;
 }> = [
-  {
-    id: 'workspace',
-    labelKey: 'settings.menuWorkspace',
-    icon: <FolderOpen size={18} />,
-  },
   {
     id: 'language',
     labelKey: 'settings.menuPreferences',
@@ -80,9 +73,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    // 无本地工作区时不展示「工作区」设置（开库已由欢迎页负责）
     const nextSection =
-      !workspaceLocalActive && settingsSection === 'workspace'
+      settingsSection === 'workspace' ||
+      (settingsSection === 'checkpoint' && !workspaceLocalActive)
         ? 'language'
         : settingsSection;
     setActiveSection(nextSection);
@@ -105,7 +98,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || workspaceLocalActive) return;
-    if (activeSection === 'workspace' || activeSection === 'checkpoint') {
+    if (activeSection === 'checkpoint') {
       setActiveSection('language');
     }
   }, [isOpen, workspaceLocalActive, activeSection]);
@@ -127,10 +120,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         section.platforms.includes(platform),
     );
 
-  const generalItems = workspaceLocalActive
-    ? GENERAL_ITEMS
-    : GENERAL_ITEMS.filter(item => item.id !== 'workspace');
-
   const groups: Array<{
     labelKey: string;
     items: Array<{
@@ -139,7 +128,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       icon: React.ReactNode;
     }>;
   }> = [
-    { labelKey: 'settings.groupGeneral', items: generalItems },
+    { labelKey: 'settings.groupGeneral', items: GENERAL_ITEMS },
     {
       labelKey: 'settings.groupSync',
       items: [
@@ -215,7 +204,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const sectionBody = (
     <>
-      {activeSection === 'workspace' && <SettingsWorkspacePanel />}
       {(activeSection === 'language' || activeSection === 'appearance') && (
         <SettingsPreferencesPanel t={t} />
       )}
