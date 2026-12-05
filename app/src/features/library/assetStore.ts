@@ -1,9 +1,6 @@
 import type { StoragePluginId } from '@/storage/createProvider';
-import {
-  LogActionType,
-  LogStatus,
-  useLogStore,
-} from '@/features/operation-log';
+import { LogActionType, LogStatus } from '@pixuli/core/types';
+import { recordOperationLog } from '@/plugins/recordOperationLog';
 import {
   batchUpdateAssetMetadata,
   deleteAsset,
@@ -104,11 +101,9 @@ export const useAssetStore = create<AssetState>((set, get) => {
       });
       persistActiveSession(pluginId, config);
       get().initializeStorage();
-      useLogStore
-        .getState()
-        .addLog(LogActionType.CONFIG_CHANGE, LogStatus.SUCCESS, {
-          details: { type: pluginId, action: 'set' },
-        });
+      recordOperationLog(LogActionType.CONFIG_CHANGE, LogStatus.SUCCESS, {
+        details: { type: pluginId, action: 'set' },
+      });
     },
 
     clearActiveStorage: () => {
@@ -118,11 +113,9 @@ export const useAssetStore = create<AssetState>((set, get) => {
         storageType: null,
       });
       clearPersistedActiveSession();
-      useLogStore
-        .getState()
-        .addLog(LogActionType.CONFIG_CHANGE, LogStatus.SUCCESS, {
-          details: { action: 'clear' },
-        });
+      recordOperationLog(LogActionType.CONFIG_CHANGE, LogStatus.SUCCESS, {
+        details: { action: 'clear' },
+      });
     },
 
     initializeStorage: () => {

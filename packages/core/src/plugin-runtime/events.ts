@@ -5,6 +5,8 @@ export type PluginEventHandler = (payload: unknown) => void;
 export const PLUGIN_EVENT = {
   assetsMutated: 'assets:mutated',
   workspaceSynced: 'workspace:synced',
+  /** 旁路可观测：App emit，operation-log Feature 订阅写入 */
+  operationLogAdd: 'operation-log:add',
 } as const;
 
 export interface PluginEventBus {

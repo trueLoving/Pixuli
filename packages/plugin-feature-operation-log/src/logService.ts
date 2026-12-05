@@ -1,5 +1,5 @@
 /**
- * 操作日志服务 - Web/Desktop 端，@pixuli/core/operation-log + localStorage 适配器
+ * 操作日志服务：@pixuli/core/operation-log + localStorage 适配器
  */
 
 import {
@@ -38,4 +38,9 @@ export function getLogService(): OperationLogService {
     });
   }
   return instance;
+}
+
+/** 测试 / onunload 可重置单例 */
+export function resetLogServiceForTests(): void {
+  instance = null;
 }

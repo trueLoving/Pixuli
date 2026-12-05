@@ -122,17 +122,21 @@
     "appearanceSystem": "跟随系统",
     "appearanceLight": "浅色",
     "appearanceDark": "深色",
-    "keyboardTitle": "键盘快捷键",
-    "keyboardHint": "查看当前支持的快捷键。后续将支持自定义绑定。",
-    "keyboardViewShortcuts": "查看快捷键",
     "menuVersion": "版本信息",
-    "menuUserConfig": "个人配置备份",
     "menuPlugins": "插件",
     "plugins": {
       "title": "插件管理",
       "hintWeb": "Web 端仅可启用或关闭内置插件；不支持安装第三方插件。",
       "hintDesktopMobile": "可启用或关闭内置与已安装插件；支持从本机目录离线安装与卸载第三方插件。",
-      "installHint": "选择含 manifest.json 与入口文件的插件文件夹（离线安装，无商店）。",
+      "tabs": {
+        "all": "全部",
+        "enabled": "启动",
+        "disabled": "禁用",
+        "install": "离线安装"
+      },
+      "emptyFilter": "当前筛选下没有插件",
+      "installHint": "离线安装",
+      "installDetail": "选择含 manifest.json 与入口文件的插件文件夹。当前为离线安装，暂无插件商店。",
       "installFromFolder": "从文件夹安装",
       "installing": "正在安装…",
       "installSuccess": "已安装插件 {id}",
@@ -146,6 +150,7 @@
       "toggleFailed": "切换失败：{error}",
       "toggleLabel": "启用 {name}",
       "empty": "暂无插件",
+      "count": "共 {{total}} 个 · 启动 {{enabled}} · 禁用 {{disabled}}",
       "originBuiltin": "内置",
       "originExternal": "已安装"
     }

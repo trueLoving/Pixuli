@@ -46,6 +46,7 @@
     "@capacitor/share": "^7.0.4",
     "@pixuli/core": "workspace:*",
     "@pixuli/feature-lan-share": "workspace:*",
+    "@pixuli/feature-operation-log": "workspace:*",
     "@pixuli/kind-image": "workspace:*",
     "@pixuli/kind-markdown": "workspace:*",
     "@pixuli/kind-pdf": "workspace:*",

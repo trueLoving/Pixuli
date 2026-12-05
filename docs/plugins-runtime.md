@@ -14,11 +14,12 @@
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | App                | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                                                           |
 | Builtin / external | 按需启停；Desk/Mobile 可离线安装（D2.9）                                                                                                               |
-| Feature 插件       | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）已迁入；操作日志等可按阶段迁入；**Web 不做 PWA**（D2.10）                                       |
+| Feature 插件       | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）与 **操作日志**（`@pixuli/feature-operation-log`）已迁入；**Web 不做 PWA**（D2.10）             |
 | 场景包             | 后置：`SceneProfile`（命名启停组合）**挂工作区会话**（[product.md](./product.md) §4.1 页签）；Runtime 按活动会话过滤贡献；建立在单插件生命周期稳定之后 |
 
 落地顺序建议：~~builtin 默认开关~~ → ~~Feature API 骨架~~ → ~~LAN Feature 迁入~~
-→ 操作日志等 → SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置）。
+→ ~~操作日志 Feature 迁入~~ →
+SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置）。
 
 ### 0.1 Feature 插件 API（骨架）
 

@@ -34,6 +34,7 @@ export function createPixuliViteConfig(
         noExternal: [
           '@pixuli/core',
           '@pixuli/feature-lan-share',
+          '@pixuli/feature-operation-log',
           '@pixuli/storage-gitee',
           '@pixuli/storage-github',
           '@pixuli/kind-image',
@@ -48,6 +49,7 @@ export function createPixuliViteConfig(
         exclude: [
           '@pixuli/core',
           '@pixuli/feature-lan-share',
+          '@pixuli/feature-operation-log',
           '@pixuli/storage-gitee',
           '@pixuli/storage-github',
           '@pixuli/kind-image',

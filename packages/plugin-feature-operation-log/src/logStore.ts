@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { getLogService } from './logService';
-import {
-  OperationLog,
+import type {
   LogActionType,
-  LogStatus,
   LogQueryOptions,
   LogStatistics,
+  LogStatus,
+  OperationLog,
 } from './types';
 
 interface LogState {
@@ -164,7 +164,3 @@ export const useLogStore = create<LogState>((set, get) => ({
     }
   },
 }));
-
-if (typeof window !== 'undefined') {
-  void useLogStore.getState().loadLogs();
-}

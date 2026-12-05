@@ -21,6 +21,8 @@ import { isStoragePluginRegistered } from '../storage/registry';
 import { useAssetStore } from '@/features/library/assetStore';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { syncRepoConfigToAssetStore } from '@/features/settings/syncSourceRepoToAssetStore';
+import { OPERATION_LOG_SETTINGS_SECTION_ID } from '@pixuli/feature-operation-log';
+import { uiRegistry } from '@/plugins/uiRegistry';
 import { create } from 'zustand';
 
 export type EditingSourceRepoConfig = Pick<
@@ -36,6 +38,8 @@ interface UIState {
   showWorkspaceModal: boolean;
   /** 键盘快捷键帮助浮层 */
   showKeyboardHelp: boolean;
+  /** 个人配置备份浮层 */
+  showUserConfigBackup: boolean;
   /** 设置弹窗左侧默认选中的分区 */
   settingsSection: SettingsSection;
   /** 打开设置弹窗后自动展开内联「添加远端」选择器 */
@@ -125,6 +129,8 @@ interface UIState {
   openKeyboardHelp: () => void;
   closeKeyboardHelp: () => void;
   toggleKeyboardHelp: () => void;
+  openUserConfigBackup: () => void;
+  closeUserConfigBackup: () => void;
   openSettingsModalForAddSource: (pluginId?: string) => void;
   clearSettingsSyncAddOpen: () => void;
   beginNewSource: (pluginId: string, purpose?: ConnectionPurpose) => void;
@@ -155,6 +161,7 @@ export const useUIStore = create<UIState>(set => ({
   inspectorCollapsed: false,
   showWorkspaceModal: false,
   showKeyboardHelp: false,
+  showUserConfigBackup: false,
 
   setShowSettingsModal: (show: boolean) => set({ showSettingsModal: show }),
   setShowWorkspaceModal: (show: boolean) => set({ showWorkspaceModal: show }),
@@ -254,13 +261,19 @@ export const useUIStore = create<UIState>(set => ({
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     }),
-  openOperationLog: () =>
+  openOperationLog: () => {
+    const sectionAvailable = uiRegistry
+      .listSettingsSections()
+      .some(section => section.id === OPERATION_LOG_SETTINGS_SECTION_ID);
     set({
       showSettingsModal: true,
-      settingsSection: 'version',
+      settingsSection: sectionAvailable
+        ? OPERATION_LOG_SETTINGS_SECTION_ID
+        : 'plugins',
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
-    }),
+    });
+  },
   openSettingsModal: (section = 'language') =>
     set({
       showSettingsModal: true,
@@ -285,6 +298,8 @@ export const useUIStore = create<UIState>(set => ({
   closeKeyboardHelp: () => set({ showKeyboardHelp: false }),
   toggleKeyboardHelp: () =>
     set(state => ({ showKeyboardHelp: !state.showKeyboardHelp })),
+  openUserConfigBackup: () => set({ showUserConfigBackup: true }),
+  closeUserConfigBackup: () => set({ showUserConfigBackup: false }),
   openSettingsModalForAddSource: (pluginId?: string) =>
     set({
       showSettingsModal: true,

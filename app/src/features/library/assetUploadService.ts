@@ -1,8 +1,5 @@
-import {
-  LogActionType,
-  LogStatus,
-  useLogStore,
-} from '@/features/operation-log';
+import { LogActionType, LogStatus } from '@pixuli/core/types';
+import { recordOperationLog } from '@/plugins/recordOperationLog';
 import { getWorkspaceLibraryPort } from '@/features/library/workspaceAssetBridge';
 import {
   isLocalListMode,
@@ -104,7 +101,7 @@ export async function uploadAsset(
         : [...get().assets, newAsset],
       loading: false,
     });
-    useLogStore.getState().addLog(LogActionType.UPLOAD, LogStatus.SUCCESS, {
+    recordOperationLog(LogActionType.UPLOAD, LogStatus.SUCCESS, {
       assetId: newAsset.id,
       assetName: newAsset.name,
       duration,
@@ -119,7 +116,7 @@ export async function uploadAsset(
     const duration = Date.now() - startTime;
     const errorMsg = error instanceof Error ? error.message : '上传图片失败';
     set({ error: errorMsg, loading: false });
-    useLogStore.getState().addLog(LogActionType.UPLOAD, LogStatus.FAILED, {
+    recordOperationLog(LogActionType.UPLOAD, LogStatus.FAILED, {
       assetName: getUploadFileName(uploadData.file, uploadData.name),
       error: errorMsg,
       duration,
@@ -214,23 +211,19 @@ export async function uploadMultipleAssets(
 
       await refreshLocalAssetList(set, { quiet: true });
       set({ batchUploadProgress: null });
-      useLogStore
-        .getState()
-        .addLog(LogActionType.BATCH_UPLOAD, LogStatus.SUCCESS, {
-          details: { total, completed, failed },
-          duration: Date.now() - startTime,
-        });
+      recordOperationLog(LogActionType.BATCH_UPLOAD, LogStatus.SUCCESS, {
+        details: { total, completed, failed },
+        duration: Date.now() - startTime,
+      });
       const importedIds = new Set(imported.map(item => item.id));
       return get().assets.filter(asset => importedIds.has(asset.id));
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : '批量导入失败';
       set({ error: errorMsg, batchUploadProgress: null });
-      useLogStore
-        .getState()
-        .addLog(LogActionType.BATCH_UPLOAD, LogStatus.FAILED, {
-          error: errorMsg,
-          details: { total, completed, failed },
-        });
+      recordOperationLog(LogActionType.BATCH_UPLOAD, LogStatus.FAILED, {
+        error: errorMsg,
+        details: { total, completed, failed },
+      });
       return [];
     }
   }
@@ -318,27 +311,23 @@ export async function uploadMultipleAssets(
       loading: false,
       batchUploadProgress: null,
     });
-    useLogStore
-      .getState()
-      .addLog(LogActionType.BATCH_UPLOAD, LogStatus.SUCCESS, {
-        details: {
-          total,
-          completed,
-          failed,
-          assets: uploadedAssets.map(img => ({ id: img.id, name: img.name })),
-        },
-        duration: Date.now() - batchStartTime,
-      });
+    recordOperationLog(LogActionType.BATCH_UPLOAD, LogStatus.SUCCESS, {
+      details: {
+        total,
+        completed,
+        failed,
+        assets: uploadedAssets.map(img => ({ id: img.id, name: img.name })),
+      },
+      duration: Date.now() - batchStartTime,
+    });
     return uploadedAssets;
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : '批量上传失败';
     set({ error: errorMsg, loading: false, batchUploadProgress: null });
-    useLogStore
-      .getState()
-      .addLog(LogActionType.BATCH_UPLOAD, LogStatus.FAILED, {
-        error: errorMsg,
-        details: { total, completed, failed },
-      });
+    recordOperationLog(LogActionType.BATCH_UPLOAD, LogStatus.FAILED, {
+      error: errorMsg,
+      details: { total, completed, failed },
+    });
     return uploadedAssets;
   } finally {
     set({ loading: false });

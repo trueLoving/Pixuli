@@ -116,8 +116,9 @@ Worker / manifest / 离线缓存只会抬成本，并与「Web
 **工程约束：** Storage / Kind / UI 槽已有；Feature API（settings / command /
 overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 由插件自声明（缺省全平台）。官方 **LAN** =
-`@pixuli/feature-lan-share`（Desk+Mobile，默认开）；操作日志可按阶段迁入。官方
-**Gitee
+`@pixuli/feature-lan-share`（Desk+Mobile，默认开）；官方 **操作日志** =
+`@pixuli/feature-operation-log`（全平台，默认开；App 经
+`PLUGIN_EVENT.operationLogAdd` 写入）。官方 **Gitee
 builtin 默认关闭**（`defaultEnabled: false`）。场景包（挂工作区会话）与商店、多页签实现均后置；Web 仍遵守 D2.9。
 
 与 [#126](https://github.com/trueLoving/Pixuli/issues/126) 同向。详见

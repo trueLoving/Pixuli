@@ -27,6 +27,11 @@ const KeyboardHelpOverlay = lazy(() =>
     default: m.KeyboardHelpOverlay,
   })),
 );
+const UserConfigBackupOverlay = lazy(() =>
+  import('@/features/settings/UserConfigBackupOverlay').then(m => ({
+    default: m.UserConfigBackupOverlay,
+  })),
+);
 
 interface MainLayoutModalsProps {
   showGlobalLoading: boolean;
@@ -46,6 +51,7 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
     showWorkspaceModal,
     showSyncDirectionModal,
     showKeyboardHelp,
+    showUserConfigBackup,
     closeSettingsModal,
     closeWorkspaceModal,
   } = useUIStore();
@@ -56,7 +62,11 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
   const settingsOpen = showSettingsModal && !suppressOverlays;
   const workspaceOpen = showWorkspaceModal && !suppressOverlays;
   useSuspendLibraryShortcuts(
-    settingsOpen || workspaceOpen || showSyncDirectionModal || showKeyboardHelp,
+    settingsOpen ||
+      workspaceOpen ||
+      showSyncDirectionModal ||
+      showKeyboardHelp ||
+      showUserConfigBackup,
   );
 
   return (
@@ -77,6 +87,7 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
 
         <SyncDirectionModal />
         <KeyboardHelpOverlay />
+        <UserConfigBackupOverlay />
       </Suspense>
 
       <Toaster />

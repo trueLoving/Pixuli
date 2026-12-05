@@ -80,6 +80,9 @@ importers:
       '@pixuli/feature-lan-share':
         specifier: workspace:*
         version: link:../packages/plugin-feature-lan-share
+      '@pixuli/feature-operation-log':
+        specifier: workspace:*
+        version: link:../packages/plugin-feature-operation-log
       '@pixuli/kind-image':
         specifier: workspace:*
         version: link:../packages/plugin-kind-image
@@ -271,6 +274,40 @@ importers:
       react-i18next:
         specifier: ^16.0.1
         version: 16.2.0(i18next@25.6.0(typescript@5.9.3))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.0.0
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@24.10.1)(@vitest/ui@2.1.9)(jsdom@25.0.1)(lightningcss@1.30.2)(terser@5.44.1)
+
+  packages/plugin-feature-operation-log:
+    dependencies:
+      '@pixuli/core':
+        specifier: workspace:*
+        version: link:../core
+      zustand:
+        specifier: ^4.4.1
+        version: 4.5.7(@types/react@19.2.2)(react@19.1.0)
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.2
+      '@types/react-dom':
+        specifier: ^19.1.0
+        version: 19.2.2(@types/react@19.2.2)
+      jsdom:
+        specifier: ^25.0.1
+        version: 25.0.1
+      lucide-react:
+        specifier: ^0.556.0
+        version: 0.556.0(react@19.1.0)
+      react:
+        specifier: ^19.1.0
+        version: 19.1.0
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.1.0(react@19.1.0)
       typescript:
         specifier: ^5.0.0
         version: 5.9.3

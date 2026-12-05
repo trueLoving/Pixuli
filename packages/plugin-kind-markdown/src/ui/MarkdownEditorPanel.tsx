@@ -39,7 +39,18 @@ export function MarkdownEditorPanel({
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  /** 窄屏：保存进顶栏，避免底栏只剩一颗按钮 */
+  const [narrowChrome, setNarrowChrome] = useState(false);
   const editorBootstrapped = useRef(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => setNarrowChrome(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   const path = localPath?.trim() || '';
   const canWrite = Boolean(path && workspace.isLocalAvailable());
@@ -152,46 +163,58 @@ export function MarkdownEditorPanel({
             </p>
           </div>
           <div className="markdown-editor-header-actions">
-            <button
-              type="button"
-              className="markdown-editor-icon-btn markdown-editor-fullscreen-btn"
-              onClick={() => setFullscreen(value => !value)}
-              aria-pressed={fullscreen}
-              aria-label={
-                fullscreen
-                  ? t(mdLocale('exitFullscreen'))
-                  : t(mdLocale('enterFullscreen'))
-              }
-              title={
-                fullscreen
-                  ? t(mdLocale('exitFullscreen'))
-                  : t(mdLocale('enterFullscreen'))
-              }
-            >
-              {fullscreen ? (
-                <svg
-                  className="markdown-editor-icon"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    fill="currentColor"
-                    d="M7 14H5v5h5v-2H7v-3zm12 0h-2v3h-3v2h5v-5zM7 5h3V3H5v5h2V5zm10 0v3h2V3h-5v2h3z"
-                  />
-                </svg>
-              ) : (
-                <svg
-                  className="markdown-editor-icon"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    fill="currentColor"
-                    d="M5 5h5v2H7v3H5V5zm14 0v5h-2V7h-3V5h5zM5 19v-5h2v3h3v2H5zm14 0h-5v-2h3v-3h2v5z"
-                  />
-                </svg>
-              )}
-            </button>
+            {narrowChrome ? (
+              <button
+                type="button"
+                className="markdown-editor-btn markdown-editor-btn--primary markdown-editor-header-save"
+                onClick={() => void handleSave()}
+                disabled={busy || !dirty || !canWrite || status !== 'ready'}
+              >
+                {busy ? t(mdLocale('saving')) : t('common.save')}
+              </button>
+            ) : null}
+            {!narrowChrome ? (
+              <button
+                type="button"
+                className="markdown-editor-icon-btn markdown-editor-fullscreen-btn"
+                onClick={() => setFullscreen(value => !value)}
+                aria-pressed={fullscreen}
+                aria-label={
+                  fullscreen
+                    ? t(mdLocale('exitFullscreen'))
+                    : t(mdLocale('enterFullscreen'))
+                }
+                title={
+                  fullscreen
+                    ? t(mdLocale('exitFullscreen'))
+                    : t(mdLocale('enterFullscreen'))
+                }
+              >
+                {fullscreen ? (
+                  <svg
+                    className="markdown-editor-icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M7 14H5v5h5v-2H7v-3zm12 0h-2v3h-3v2h5v-5zM7 5h3V3H5v5h2V5zm10 0v3h2V3h-5v2h3z"
+                    />
+                  </svg>
+                ) : (
+                  <svg
+                    className="markdown-editor-icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path
+                      fill="currentColor"
+                      d="M5 5h5v2H7v3H5V5zm14 0v5h-2V7h-3V5h5zM5 19v-5h2v3h3v2H5zm14 0h-5v-2h3v-3h2v5z"
+                    />
+                  </svg>
+                )}
+              </button>
+            ) : null}
             <button
               type="button"
               className="markdown-editor-icon-btn"
@@ -247,24 +270,26 @@ export function MarkdownEditorPanel({
           </p>
         ) : null}
 
-        <footer className="markdown-editor-footer">
-          <button
-            type="button"
-            className="markdown-editor-btn markdown-editor-btn--ghost markdown-editor-cancel-btn"
-            onClick={requestClose}
-            disabled={busy}
-          >
-            {t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="markdown-editor-btn markdown-editor-btn--primary"
-            onClick={() => void handleSave()}
-            disabled={busy || !dirty || !canWrite || status !== 'ready'}
-          >
-            {busy ? t(mdLocale('saving')) : t('common.save')}
-          </button>
-        </footer>
+        {!narrowChrome ? (
+          <footer className="markdown-editor-footer">
+            <button
+              type="button"
+              className="markdown-editor-btn markdown-editor-btn--ghost markdown-editor-cancel-btn"
+              onClick={requestClose}
+              disabled={busy}
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="markdown-editor-btn markdown-editor-btn--primary"
+              onClick={() => void handleSave()}
+              disabled={busy || !dirty || !canWrite || status !== 'ready'}
+            >
+              {busy ? t(mdLocale('saving')) : t('common.save')}
+            </button>
+          </footer>
+        ) : null}
       </div>
     </div>
   );

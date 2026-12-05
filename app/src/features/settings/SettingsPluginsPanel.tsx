@@ -1,4 +1,4 @@
-import { Puzzle, FolderInput, Trash2 } from 'lucide-react';
+import { Ban, FolderInput, Package, Power, Puzzle, Trash2 } from 'lucide-react';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { showError, showSuccess } from '@/ui/feedback/toast';
 import {
@@ -12,6 +12,8 @@ import {
   type ManagedPluginRow,
 } from '@/plugins/pluginManagement';
 
+type PluginsTab = 'all' | 'enabled' | 'disabled' | 'install';
+
 export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
   const [rows, setRows] = useState<ManagedPluginRow[]>(() =>
     listManagedPluginsForPlatform(),
@@ -21,6 +23,7 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
   const folderInputRef = useRef<HTMLInputElement>(null);
   const allowInstall = canInstallOfflinePlugins();
   const allowUninstall = canUninstallOfflinePlugins();
+  const [activeTab, setActiveTab] = useState<PluginsTab>('all');
   const useDesktopPicker = useMemo(
     () =>
       typeof window !== 'undefined' &&
@@ -31,6 +34,12 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
   const refresh = useCallback(() => {
     setRows(listManagedPluginsForPlatform());
   }, []);
+
+  const filteredRows = useMemo(() => {
+    if (activeTab === 'enabled') return rows.filter(row => row.enabled);
+    if (activeTab === 'disabled') return rows.filter(row => !row.enabled);
+    return rows;
+  }, [activeTab, rows]);
 
   const handleToggle = async (row: ManagedPluginRow, enabled: boolean) => {
     setBusyId(row.id);
@@ -65,6 +74,7 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
         return;
       }
       refresh();
+      setActiveTab('all');
       showSuccess(
         t('settings.plugins.installSuccess').replace(
           '{id}',
@@ -104,28 +114,171 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
     }
   };
 
+  const enabledCount = rows.filter(row => row.enabled).length;
+  const disabledCount = rows.length - enabledCount;
+  const showList = activeTab !== 'install';
+
+  const tabClass = (id: PluginsTab) =>
+    `inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium ${
+      activeTab === id ? 'pix-badge-brand' : 'text-gray-600 hover:bg-gray-100'
+    }`;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h3 className="text-base font-semibold text-gray-900">
+        <h3 className="text-sm font-semibold text-gray-900">
           {t('settings.plugins.title')}
         </h3>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-1 text-xs text-gray-400">
+          {t('settings.plugins.count')
+            .replace('{{total}}', String(rows.length))
+            .replace('{{enabled}}', String(enabledCount))
+            .replace('{{disabled}}', String(disabledCount))}
+        </p>
+        <p className="mt-1 text-xs text-gray-500">
           {allowInstall
             ? t('settings.plugins.hintDesktopMobile')
             : t('settings.plugins.hintWeb')}
         </p>
       </div>
 
-      {allowInstall ? (
-        <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
-          <p className="text-sm text-gray-600">
-            {t('settings.plugins.installHint')}
-          </p>
+      <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('all')}
+          className={tabClass('all')}
+        >
+          <Puzzle size={14} aria-hidden />
+          {t('settings.plugins.tabs.all')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('enabled')}
+          className={tabClass('enabled')}
+        >
+          <Power size={14} aria-hidden />
+          {t('settings.plugins.tabs.enabled')}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('disabled')}
+          className={tabClass('disabled')}
+        >
+          <Ban size={14} aria-hidden />
+          {t('settings.plugins.tabs.disabled')}
+        </button>
+        {allowInstall ? (
+          <button
+            type="button"
+            onClick={() => setActiveTab('install')}
+            className={tabClass('install')}
+          >
+            <FolderInput size={14} aria-hidden />
+            {t('settings.plugins.tabs.install')}
+          </button>
+        ) : null}
+      </div>
+
+      {showList ? (
+        <div className="space-y-2">
+          {filteredRows.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-gray-200 px-3 py-6 text-center text-xs text-gray-500">
+              {rows.length === 0
+                ? t('settings.plugins.empty')
+                : t('settings.plugins.emptyFilter')}
+            </div>
+          ) : (
+            filteredRows.map(row => (
+              <div
+                key={row.id}
+                className="rounded-lg border border-gray-200 px-3 py-2.5"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gray-50 text-gray-500">
+                    <Package size={16} aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-gray-900">
+                          {row.name}
+                        </p>
+                        <p className="mt-0.5 truncate font-mono text-xs text-gray-500">
+                          {row.id}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {allowUninstall && row.origin === 'external' ? (
+                          <button
+                            type="button"
+                            disabled={busyId === row.id || installing}
+                            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
+                            onClick={() => {
+                              void handleUninstall(row);
+                            }}
+                          >
+                            <Trash2 size={14} aria-hidden />
+                            {t('settings.plugins.uninstall')}
+                          </button>
+                        ) : null}
+                        <label className="inline-flex cursor-pointer items-center gap-2">
+                          <span className="sr-only">
+                            {t('settings.plugins.toggleLabel').replace(
+                              '{name}',
+                              row.name,
+                            )}
+                          </span>
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 rounded border-gray-300 text-[color:var(--pix-violet)] focus:ring-[color:var(--pix-violet)]"
+                            checked={row.enabled}
+                            disabled={busyId === row.id}
+                            onChange={event => {
+                              void handleToggle(row, event.target.checked);
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <span className="rounded-md bg-gray-50 px-2 py-0.5 text-xs text-gray-600">
+                        v{row.version}
+                      </span>
+                      <span className="rounded-md bg-gray-50 px-2 py-0.5 text-xs text-gray-600">
+                        {t(originLabelKey(row.origin))}
+                      </span>
+                      {row.capabilities.map(capability => (
+                        <span
+                          key={capability}
+                          className="rounded-md bg-gray-50 px-2 py-0.5 text-xs text-gray-600"
+                        >
+                          {capability}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : null}
+
+      {allowInstall && activeTab === 'install' ? (
+        <div className="space-y-3">
+          <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
+            <div className="flex items-center gap-1.5 text-xs text-gray-500">
+              <FolderInput size={14} aria-hidden />
+              {t('settings.plugins.installHint')}
+            </div>
+            <p className="mt-1 text-sm text-gray-800">
+              {t('settings.plugins.installDetail')}
+            </p>
+          </div>
           <button
             type="button"
             disabled={installing}
-            className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
             onClick={() => {
               if (useDesktopPicker) {
                 void runInstall();
@@ -134,7 +287,7 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
               folderInputRef.current?.click();
             }}
           >
-            <FolderInput size={16} aria-hidden />
+            <FolderInput size={14} aria-hidden />
             {installing
               ? t('settings.plugins.installing')
               : t('settings.plugins.installFromFolder')}
@@ -157,65 +310,6 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
           ) : null}
         </div>
       ) : null}
-
-      <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
-        {rows.length === 0 ? (
-          <li className="px-4 py-6 text-sm text-gray-500">
-            {t('settings.plugins.empty')}
-          </li>
-        ) : (
-          rows.map(row => (
-            <li key={row.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-50 text-gray-600">
-                <Puzzle size={18} aria-hidden />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-gray-900">
-                  {row.name}
-                </p>
-                <p className="truncate text-xs text-gray-500">
-                  {row.id} · v{row.version} · {t(originLabelKey(row.origin))}
-                  {row.capabilities.length > 0
-                    ? ` · ${row.capabilities.join(', ')}`
-                    : ''}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {allowUninstall && row.origin === 'external' ? (
-                  <button
-                    type="button"
-                    disabled={busyId === row.id || installing}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
-                    onClick={() => {
-                      void handleUninstall(row);
-                    }}
-                  >
-                    <Trash2 size={14} aria-hidden />
-                    {t('settings.plugins.uninstall')}
-                  </button>
-                ) : null}
-                <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700">
-                  <span className="sr-only">
-                    {t('settings.plugins.toggleLabel').replace(
-                      '{name}',
-                      row.name,
-                    )}
-                  </span>
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-gray-300 text-[color:var(--pix-violet)] focus:ring-[color:var(--pix-violet)]"
-                    checked={row.enabled}
-                    disabled={busyId === row.id}
-                    onChange={event => {
-                      void handleToggle(row, event.target.checked);
-                    }}
-                  />
-                </label>
-              </div>
-            </li>
-          ))
-        )}
-      </ul>
     </div>
   );
 }
