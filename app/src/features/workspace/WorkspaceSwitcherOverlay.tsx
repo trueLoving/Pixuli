@@ -140,24 +140,29 @@ export const WorkspaceSwitcherOverlay: React.FC = () => {
                 }}
                 onMouseEnter={() => setHighlightIndex(index)}
               >
-                <span className="workspace-switcher-window-chrome" aria-hidden>
-                  <span className="workspace-switcher-traffic">
-                    <i />
-                    <i />
-                    <i />
+                <span className="workspace-switcher-window-frame">
+                  <span
+                    className="workspace-switcher-window-chrome"
+                    aria-hidden
+                  >
+                    <span className="workspace-switcher-traffic">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className="workspace-switcher-window-chrome-title">
+                      {session.title || t('workspace.unnamed')}
+                    </span>
                   </span>
-                  <span className="workspace-switcher-window-chrome-title">
-                    {session.title || t('workspace.unnamed')}
-                  </span>
-                </span>
-                <span className="workspace-switcher-window-body">
-                  <span className="workspace-switcher-window-preview">
-                    <span className="workspace-switcher-window-preview-bar" />
-                    <span className="workspace-switcher-window-preview-grid">
-                      <span />
-                      <span />
-                      <span />
-                      <span />
+                  <span className="workspace-switcher-window-body">
+                    <span className="workspace-switcher-window-preview">
+                      <span className="workspace-switcher-window-preview-bar" />
+                      <span className="workspace-switcher-window-preview-grid">
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                      </span>
                     </span>
                   </span>
                 </span>

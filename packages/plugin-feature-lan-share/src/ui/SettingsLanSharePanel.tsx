@@ -202,7 +202,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
         </p>
         <button
           type="button"
-          className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm text-gray-800 hover:bg-gray-50"
+          className="pix-btn-secondary mt-2 min-h-10 px-3"
           onClick={() => {
             requireLanSharePluginApp().closeSettingsModal();
             openTransferImport();
@@ -219,7 +219,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleStop()}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm text-gray-800 hover:bg-gray-50 disabled:opacity-60"
+            className="pix-btn-secondary min-h-10 px-3 disabled:opacity-60"
           >
             {t(lanLocale('stop'))}
           </button>
@@ -228,7 +228,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
             type="button"
             disabled={busy}
             onClick={() => void handleStart()}
-            className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[color:var(--pix-violet)] px-3 text-sm text-white hover:opacity-90 disabled:opacity-60"
+            className="pix-btn-primary min-h-10 px-3 disabled:opacity-60"
           >
             <Share2 size={14} aria-hidden />
             {t(lanLocale('start'))}
@@ -238,7 +238,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
           type="button"
           disabled={busy || !running}
           onClick={() => void handleRotate()}
-          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm text-gray-800 hover:bg-gray-50 disabled:opacity-60"
+          className="pix-btn-secondary min-h-10 px-3 disabled:opacity-60"
         >
           <RefreshCw size={14} aria-hidden />
           {t(lanLocale('rotateToken'))}
@@ -259,7 +259,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
               </code>
               <button
                 type="button"
-                className="inline-flex items-center gap-1 text-[color:var(--pix-violet-deep)]"
+                className="pix-link inline-flex items-center gap-1"
                 onClick={() => void copyText(status.token!)}
               >
                 <Copy size={14} aria-hidden />
@@ -299,7 +299,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                 ) : null}
               </div>
 
-              <div className="space-y-2 rounded-md border border-[color:var(--pix-violet)]/30 bg-white p-3">
+              <div className="pix-panel-soft space-y-2 rounded-md p-3">
                 <p className="text-sm font-medium text-gray-800">
                   {t(lanLocale('librarySyncTitle'))}
                 </p>
@@ -310,7 +310,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                   type="button"
                   disabled={busy}
                   onClick={() => void handlePrepareLibrarySync()}
-                  className="inline-flex min-h-10 items-center gap-2 rounded-md bg-[color:var(--pix-violet)] px-3 text-sm text-white hover:opacity-90 disabled:opacity-60"
+                  className="pix-btn-primary min-h-10 px-3 disabled:opacity-60"
                 >
                   <Share2 size={14} aria-hidden />
                   {t(lanLocale('librarySyncPrepare'))}
@@ -333,7 +333,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                     </p>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 text-[color:var(--pix-violet-deep)]"
+                      className="pix-link inline-flex items-center gap-1"
                       onClick={() => void copyText(matchedSyncDeepLink)}
                     >
                       <Copy size={14} aria-hidden />
@@ -358,7 +358,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                       </span>
                       <button
                         type="button"
-                        className="inline-flex shrink-0 items-center gap-1 text-[color:var(--pix-violet-deep)]"
+                        className="pix-link inline-flex shrink-0 items-center gap-1"
                         onClick={() => void copyText(url)}
                       >
                         <Copy size={14} aria-hidden />
