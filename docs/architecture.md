@@ -96,6 +96,13 @@ Token 与连接配置仅存客户端。
 
 ## 5. 本地工作区与同步（摘要）
 
+- **工作区会话**：`@pixuli/core/workspace-session` + App
+  `workspaceSessionStore`；持久化
+  `pixuli.workspace-sessions.v1`（与 v1 单根双写）。**新建 / 打开 / 切换工作区**经「管理工作区」弹窗。每会话独立
+  `rootPath` / `boundSourceIds`；语言·主题等壳层偏好全局共享。
+- **同库多视图页签**：`workspaceViewStore`（`pixuli.workspace-views.v1`，按
+  `workspaceId` 分桶）+
+  `WorkspaceSessionTabBar`（Desk/宽屏）。页签只切换浏览路径，不换库。运行时仍单Vault。**SceneProfile 过滤尚未接线**。
 - 远端配置 `path` =
   **configRoot**；工作区相对路径与远端（相对 configRoot）**1:1**。
 - `.pixuli/` **永不同步**；各目录 `.metadata/manifest.json`

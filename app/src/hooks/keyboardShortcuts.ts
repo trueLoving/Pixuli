@@ -3,6 +3,7 @@ import {
   requestClearLibrarySearch,
   requestOpenLibrarySearch,
 } from '@/features/library/librarySearchEvents';
+import { useWorkspaceSwitcherStore } from '@/features/workspace/workspaceSwitcherStore';
 import { useUIStore } from '@/stores/uiStore';
 
 // 键盘快捷键配置
@@ -97,5 +98,26 @@ export const createKeyboardShortcuts = (t: (key: string) => string) => [
     description: t('keyboard.shortcuts.clearSearch'),
     action: () => requestClearLibrarySearch(),
     category: SHORTCUT_CATEGORIES.SEARCH,
+  },
+  // 工作区切换器（实际由 useWorkspaceSwitcherHotkeys 捕获，此处供帮助列表）
+  {
+    key: COMMON_SHORTCUTS.W,
+    metaKey: true,
+    altKey: true,
+    description: t('keyboard.shortcuts.switchWorkspace'),
+    action: () => {
+      useWorkspaceSwitcherStore.getState().openSwitcher();
+    },
+    category: SHORTCUT_CATEGORIES.NAVIGATION,
+  },
+  {
+    key: COMMON_SHORTCUTS.W,
+    ctrlKey: true,
+    altKey: true,
+    description: t('keyboard.shortcuts.switchWorkspace'),
+    action: () => {
+      useWorkspaceSwitcherStore.getState().openSwitcher();
+    },
+    category: SHORTCUT_CATEGORIES.NAVIGATION,
   },
 ];

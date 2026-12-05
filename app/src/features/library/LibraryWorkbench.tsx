@@ -47,6 +47,7 @@ import {
   useNativeShareAsset,
 } from '@/features/library/useNativeAssetActions';
 import { useAssetStore } from '@/features/library/assetStore';
+import { registerWorkspaceSessionSwitchListener } from '@/features/library/workspaceAssetBridge';
 import { uiRegistry } from '@/plugins/uiRegistry';
 import { listStoragePluginManifests } from '@/storage/registry';
 import { useUIStore } from '@/stores/uiStore';
@@ -289,6 +290,13 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     setSelectedIds([]);
     setSelectedItems([]);
     setMultiSelectMode(false);
+    setPreviewRequest(null);
+    setEditRequest(null);
+    setEditorTarget(null);
+    setConvertTargets(null);
+    setBatchEditOpen(false);
+    setBatchMoveOpen(false);
+    setMoveOverride(null);
   }, []);
 
   const selectedFolderPath = useUIStore(state => state.selectedFolderPath);
@@ -300,6 +308,12 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     }
     folderPathForSelectionRef.current = selectedFolderPath;
   }, [handleClearSelection, selectedFolderPath]);
+
+  useEffect(() => {
+    return registerWorkspaceSessionSwitchListener(() => {
+      handleClearSelection();
+    });
+  }, [handleClearSelection]);
 
   const handleBatchDelete = useCallback(async () => {
     if (selectedAssets.length === 0) return;

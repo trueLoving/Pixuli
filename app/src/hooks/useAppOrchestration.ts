@@ -4,6 +4,8 @@ import { useSelectedSourceSync } from '@/features/settings/useSelectedSourceSync
 import { useSourceManagement } from '@/features/settings/useSourceManagement';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { useWorkspaceBindingSync } from '@/features/workspace/useWorkspaceBindingSync';
+import { useWorkspaceViewFolderSync } from '@/features/workspace/useWorkspaceViewFolderSync';
+import { useWorkspaceSwitcherHotkeys } from '@/features/workspace/useWorkspaceSwitcherHotkeys';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import {
   useAppInitialization,
@@ -103,6 +105,8 @@ export function useAppOrchestration(): {
   });
 
   useWorkspaceBindingSync();
+  useWorkspaceViewFolderSync();
+  useWorkspaceSwitcherHotkeys();
   useAppInitialization(hasConfig, handleLoadAssets);
   useCapacitorBackButton();
   useKeyboardShortcuts(t, showSettingsModal, closeSettingsModal);

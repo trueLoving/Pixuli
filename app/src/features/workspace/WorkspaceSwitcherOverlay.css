@@ -1,0 +1,307 @@
+.workspace-switcher-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  animation: workspace-switcher-fade-in 160ms ease-out;
+}
+
+.workspace-switcher-veil {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, #0b0f17 28%, transparent);
+  backdrop-filter: blur(22px) saturate(1.15);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+}
+
+.workspace-switcher-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  padding: clamp(1.25rem, 4vh, 2.5rem) clamp(1rem, 4vw, 3rem)
+    clamp(1.5rem, 5vh, 3rem);
+  outline: none;
+  background: transparent;
+}
+
+.workspace-switcher-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: clamp(1rem, 3vh, 2rem);
+  text-align: center;
+}
+
+.workspace-switcher-title {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.6vw, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: color-mix(in srgb, #fff 92%, transparent);
+  text-shadow: 0 1px 8px color-mix(in srgb, #000 35%, transparent);
+}
+
+.workspace-switcher-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: color-mix(in srgb, #fff 62%, transparent);
+  text-shadow: 0 1px 6px color-mix(in srgb, #000 30%, transparent);
+}
+
+.workspace-switcher-windows {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-content: center;
+  gap: clamp(1rem, 2.5vw, 2rem);
+  min-height: 0;
+  width: 100%;
+}
+
+.workspace-switcher-stage.is-few .workspace-switcher-windows {
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 42vw), 22rem));
+}
+
+.workspace-switcher-stage.is-grid-2 .workspace-switcher-windows {
+  grid-template-columns: repeat(2, minmax(14rem, 20rem));
+}
+
+.workspace-switcher-stage.is-grid-3 .workspace-switcher-windows {
+  grid-template-columns: repeat(3, minmax(12rem, 17rem));
+}
+
+.workspace-switcher-stage.is-grid-4 .workspace-switcher-windows {
+  grid-template-columns: repeat(4, minmax(10rem, 14rem));
+}
+
+.workspace-switcher-window {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transform: scale(0.96);
+  opacity: 0.78;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease,
+    filter 160ms ease;
+  filter: saturate(0.92);
+}
+
+.workspace-switcher-window.is-active {
+  transform: scale(1.04);
+  opacity: 1;
+  filter: saturate(1.05);
+}
+
+.workspace-switcher-window-chrome {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  height: 1.65rem;
+  padding: 0 0.65rem;
+  border: 1px solid color-mix(in srgb, #fff 18%, transparent);
+  border-bottom: 0;
+  border-radius: 0.7rem 0.7rem 0 0;
+  background: color-mix(in srgb, #1c1f26 72%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.workspace-switcher-traffic {
+  display: inline-flex;
+  gap: 0.28rem;
+  flex-shrink: 0;
+}
+
+.workspace-switcher-traffic i {
+  display: block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #fff 28%, transparent);
+}
+
+.workspace-switcher-traffic i:nth-child(1) {
+  background: #ff5f57;
+}
+.workspace-switcher-traffic i:nth-child(2) {
+  background: #febc2e;
+}
+.workspace-switcher-traffic i:nth-child(3) {
+  background: #28c840;
+}
+
+.workspace-switcher-window-chrome-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: color-mix(in srgb, #fff 78%, transparent);
+}
+
+.workspace-switcher-window-body {
+  display: block;
+  aspect-ratio: 16 / 10;
+  border: 1px solid color-mix(in srgb, #fff 16%, transparent);
+  border-radius: 0 0 0.7rem 0.7rem;
+  overflow: hidden;
+  background: color-mix(in srgb, #f4f6fa 88%, transparent);
+  box-shadow:
+    0 18px 42px color-mix(in srgb, #000 28%, transparent),
+    0 2px 0 color-mix(in srgb, #fff 10%, transparent);
+  transition: box-shadow 160ms ease;
+}
+
+.workspace-switcher-window.is-active .workspace-switcher-window-body {
+  border-color: color-mix(in srgb, #fff 55%, transparent);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, #fff 55%, transparent),
+    0 0 0 6px color-mix(in srgb, #5b8cff 35%, transparent),
+    0 28px 56px color-mix(in srgb, #000 38%, transparent);
+}
+
+.workspace-switcher-window-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  height: 100%;
+  padding: 0.7rem;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, #e8eef8 90%, transparent),
+    color-mix(in srgb, #d9e2f1 78%, transparent)
+  );
+}
+
+.workspace-switcher-window-preview-bar {
+  display: block;
+  height: 0.45rem;
+  width: 42%;
+  border-radius: 999px;
+  background: color-mix(in srgb, #64748b 28%, transparent);
+}
+
+.workspace-switcher-window-preview-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  gap: 0.4rem;
+  min-height: 0;
+}
+
+.workspace-switcher-window-preview-grid span {
+  display: block;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, #fff 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #94a3b8 18%, transparent);
+}
+
+.workspace-switcher-window-preview-grid span:first-child {
+  grid-row: 1 / span 2;
+  background: color-mix(in srgb, #cbd5e1 55%, transparent);
+}
+
+.workspace-switcher-window-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0 0.25rem;
+  text-align: center;
+}
+
+.workspace-switcher-window-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: color-mix(in srgb, #fff 94%, transparent);
+  text-shadow: 0 1px 8px color-mix(in srgb, #000 40%, transparent);
+}
+
+.workspace-switcher-window-path {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  color: color-mix(in srgb, #fff 55%, transparent);
+}
+
+.workspace-switcher-window-badge {
+  margin-top: 0.15rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  color: color-mix(in srgb, #fff 88%, transparent);
+  background: color-mix(in srgb, #5b8cff 45%, transparent);
+}
+
+@keyframes workspace-switcher-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .workspace-switcher-stage.is-few .workspace-switcher-windows,
+  .workspace-switcher-stage.is-grid-2 .workspace-switcher-windows,
+  .workspace-switcher-stage.is-grid-3 .workspace-switcher-windows,
+  .workspace-switcher-stage.is-grid-4 .workspace-switcher-windows {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    overflow: auto;
+  }
+
+  .workspace-switcher-window {
+    transform: none;
+  }
+
+  .workspace-switcher-window.is-active {
+    transform: none;
+  }
+}
+
+html:not(.dark) .workspace-switcher-veil {
+  background: color-mix(in srgb, #0b1220 22%, transparent);
+}
+
+html:not(.dark) .workspace-switcher-title,
+html:not(.dark) .workspace-switcher-window-name {
+  color: color-mix(in srgb, #0f172a 92%, transparent);
+  text-shadow: 0 1px 10px color-mix(in srgb, #fff 55%, transparent);
+}
+
+html:not(.dark) .workspace-switcher-hint,
+html:not(.dark) .workspace-switcher-window-path {
+  color: color-mix(in srgb, #334155 72%, transparent);
+  text-shadow: none;
+}

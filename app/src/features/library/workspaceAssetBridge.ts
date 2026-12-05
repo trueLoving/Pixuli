@@ -36,6 +36,7 @@ const inactivePort: WorkspaceLibraryPort = {
 
 let workspacePort: WorkspaceLibraryPort | null = null;
 let resetLibraryAssets: LibraryAssetReset | null = null;
+const sessionSwitchListeners = new Set<() => void>();
 
 export function registerWorkspaceLibraryPort(port: WorkspaceLibraryPort): void {
   workspacePort = port;
@@ -51,4 +52,24 @@ export function registerLibraryAssetReset(reset: LibraryAssetReset): void {
 
 export function notifyWorkspaceCleared(): void {
   resetLibraryAssets?.();
+}
+
+/** 库 UI 订阅：切换/新开工作区会话时清空选中等瞬时态 */
+export function registerWorkspaceSessionSwitchListener(
+  listener: () => void,
+): () => void {
+  sessionSwitchListeners.add(listener);
+  return () => {
+    sessionSwitchListeners.delete(listener);
+  };
+}
+
+export function notifyWorkspaceSessionSwitched(): void {
+  for (const listener of [...sessionSwitchListeners]) {
+    try {
+      listener();
+    } catch {
+      // ignore
+    }
+  }
 }

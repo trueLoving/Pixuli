@@ -272,6 +272,7 @@ export const COMMON_SHORTCUTS = {
   SLASH: '/',
   COMMA: ',',
   PERIOD: '.',
+  BACKQUOTE: '`',
 } as const;
 
 // 快捷键分类

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { keyboardManager } from '@/ui';
+import { useWorkspaceSwitcherStore } from '@/features/workspace/workspaceSwitcherStore';
 import { useUIStore } from '@/stores/uiStore';
 import { createKeyboardShortcuts } from './keyboardShortcuts';
 
@@ -16,6 +17,11 @@ export function useKeyboardShortcuts(
     keyboardManager.registerBatch(shortcuts);
 
     const handleCloseModals = () => {
+      const switcher = useWorkspaceSwitcherStore.getState();
+      if (switcher.open) {
+        switcher.cancel();
+        return;
+      }
       const ui = useUIStore.getState();
       if (ui.showKeyboardHelp) {
         ui.closeKeyboardHelp();

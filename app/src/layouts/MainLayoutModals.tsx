@@ -3,6 +3,7 @@ import React, { Suspense, lazy } from 'react';
 import { FullScreenLoading, Toaster } from '@/ui';
 import { useSuspendLibraryShortcuts } from '@/features/library/useSuspendLibraryShortcuts';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
+import { useWorkspaceSwitcherStore } from '@/features/workspace/workspaceSwitcherStore';
 import { useI18n } from '@/i18n/useI18n';
 import { useUIStore } from '@/stores/uiStore';
 import { WebBrowserChrome } from '@/platforms';
@@ -32,6 +33,11 @@ const UserConfigBackupOverlay = lazy(() =>
     default: m.UserConfigBackupOverlay,
   })),
 );
+const WorkspaceSwitcherOverlay = lazy(() =>
+  import('@/features/workspace/WorkspaceSwitcherOverlay').then(m => ({
+    default: m.WorkspaceSwitcherOverlay,
+  })),
+);
 
 interface MainLayoutModalsProps {
   showGlobalLoading: boolean;
@@ -59,6 +65,7 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
   const suppressOverlays = useWorkspaceStore(
     state => state.loading && state.mode === 'unset',
   );
+  const showWorkspaceSwitcher = useWorkspaceSwitcherStore(state => state.open);
   const settingsOpen = showSettingsModal && !suppressOverlays;
   const workspaceOpen = showWorkspaceModal && !suppressOverlays;
   useSuspendLibraryShortcuts(
@@ -66,7 +73,8 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
       workspaceOpen ||
       showSyncDirectionModal ||
       showKeyboardHelp ||
-      showUserConfigBackup,
+      showUserConfigBackup ||
+      showWorkspaceSwitcher,
   );
 
   return (
@@ -88,6 +96,7 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
         <SyncDirectionModal />
         <KeyboardHelpOverlay />
         <UserConfigBackupOverlay />
+        <WorkspaceSwitcherOverlay />
       </Suspense>
 
       <Toaster />

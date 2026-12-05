@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { parentLibraryFolderPath } from '@/features/library/libraryNavigation';
+import { useWorkspaceSwitcherStore } from '@/features/workspace/workspaceSwitcherStore';
 import { useUIStore } from '../stores/uiStore';
 import { isNativeMobile } from '@/platforms/platform';
 
@@ -46,7 +47,11 @@ export function useCapacitorBackButton(): void {
 
       handle = await App.addListener('backButton', ({ canGoBack }) => {
         const ui = useUIStore.getState();
-
+        const switcher = useWorkspaceSwitcherStore.getState();
+        if (switcher.open) {
+          switcher.cancel();
+          return;
+        }
         if (ui.showKeyboardHelp) {
           ui.closeKeyboardHelp();
           return;

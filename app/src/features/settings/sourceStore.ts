@@ -5,6 +5,18 @@ import {
   type CreateStoredSourceInput,
   type StoredSourceEntry,
 } from '@pixuli/core/sources';
+import {
+  getActiveWorkspaceSession,
+  patchWorkspaceSession,
+} from '@pixuli/core/workspace-session';
+import {
+  loadWorkspaceSessionsState,
+  saveWorkspaceSessionsState,
+} from '@/features/workspace/workspacePersist';
+import {
+  bindSourceToActiveSession,
+  unbindSourceFromAllSessions,
+} from '@/features/workspace/workspaceSessionBindings';
 import { create } from 'zustand';
 
 export type SourceConfig = StoredSourceEntry;
@@ -23,6 +35,8 @@ type SourceState = {
   removeSource: (id: string) => void;
   getSourceById: (id: string) => SourceConfig | undefined;
   setSelectedSourceId: (id: string | null) => void;
+  /** 仅恢复运行时选中，不回写会话记忆 */
+  hydrateSelectedSourceId: (id: string | null) => void;
   replaceSources: (
     sources: SourceConfig[],
     selectedSourceId: string | null,
@@ -117,6 +131,7 @@ export const useSourceStore = create<SourceState>((set, get) => {
       const next = [...get().sources, source];
       set({ sources: next });
       saveSources(next);
+      bindSourceToActiveSession(source.id);
       return source;
     },
     updateSource: (id, input) => {
@@ -130,9 +145,22 @@ export const useSourceStore = create<SourceState>((set, get) => {
       const next = get().sources.filter(s => s.id !== id);
       set({ sources: next });
       saveSources(next);
+      unbindSourceFromAllSessions(id);
     },
     getSourceById: id => get().sources.find(s => s.id === id),
     setSelectedSourceId: id => {
+      set({ selectedSourceId: id });
+      saveSelectedSourceId(id);
+      const state = loadWorkspaceSessionsState();
+      const active = getActiveWorkspaceSession(state);
+      if (!active) return;
+      saveWorkspaceSessionsState(
+        patchWorkspaceSession(state, active.id, {
+          selectedSourceId: id,
+        }),
+      );
+    },
+    hydrateSelectedSourceId: id => {
       set({ selectedSourceId: id });
       saveSelectedSourceId(id);
     },

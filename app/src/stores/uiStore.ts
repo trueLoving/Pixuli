@@ -141,7 +141,7 @@ interface UIState {
 export const useUIStore = create<UIState>(set => ({
   showSettingsModal: false,
   showSyncDirectionModal: false,
-  settingsSection: 'workspace',
+  settingsSection: 'language',
   settingsSyncAddOpen: false,
   settingsSyncPrefillPluginId: null,
   pendingConnectionPurpose: null,
