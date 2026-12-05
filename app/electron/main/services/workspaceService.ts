@@ -86,6 +86,11 @@ export function registerWorkspaceHandlers() {
       throw new Error('Workspace root is not set');
     }
     const abs = resolveSafePath(workspaceRoot, relativePath);
+    if (!fs.existsSync(abs)) {
+      const error = new Error(`File not found: ${relativePath}`);
+      (error as NodeJS.ErrnoException).code = 'ENOENT';
+      throw error;
+    }
     const buffer = fs.readFileSync(abs);
     return Uint8Array.from(buffer);
   });
