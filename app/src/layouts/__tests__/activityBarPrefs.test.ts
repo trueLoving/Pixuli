@@ -20,6 +20,7 @@ describe('activity bar prefs', () => {
       { id: 'library', visible: true },
       { id: 'sync', visible: true },
       { id: 'keyboard', visible: true },
+      { id: 'workspaces', visible: true },
     ]);
   });
 
@@ -44,7 +45,7 @@ describe('activity bar prefs', () => {
       reorderActivityBarEntry(entries, 'settings', 'sync').map(
         entry => entry.id,
       ),
-    ).toEqual(['library', 'settings', 'sync', 'keyboard']);
+    ).toEqual(['library', 'settings', 'sync', 'keyboard', 'workspaces']);
   });
 
   it('places an entry at an index and no-ops when unchanged', () => {
@@ -56,7 +57,7 @@ describe('activity bar prefs', () => {
     ]);
     expect(
       placeActivityBarEntry(entries, 'settings', 1).map(entry => entry.id),
-    ).toEqual(['library', 'settings', 'sync', 'keyboard']);
+    ).toEqual(['library', 'settings', 'sync', 'keyboard', 'workspaces']);
     expect(placeActivityBarEntry(entries, 'library', 0)).toBe(entries);
   });
 
@@ -68,7 +69,7 @@ describe('activity bar prefs', () => {
     ]);
     expect(
       moveActivityBarEntry(entries, 'sync', -1).map(entry => entry.id),
-    ).toEqual(['sync', 'library', 'settings', 'keyboard']);
+    ).toEqual(['sync', 'library', 'settings', 'keyboard', 'workspaces']);
   });
 
   it('picks the first visible view', () => {

@@ -7,6 +7,7 @@ export const ACTIVITY_BAR_CATALOG = [
   { id: 'library', kind: 'view' as const },
   { id: 'sync', kind: 'action' as const },
   { id: 'keyboard', kind: 'utility' as const },
+  { id: 'workspaces', kind: 'utility' as const },
   { id: 'settings', kind: 'utility' as const },
 ];
 

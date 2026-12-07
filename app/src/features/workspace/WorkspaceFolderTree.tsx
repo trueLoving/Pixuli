@@ -152,7 +152,6 @@ export const WorkspaceFolderTree: React.FC<{ overlay?: boolean }> = ({
   const setWorkspaceExplorerWidth = useUIStore(
     state => state.setWorkspaceExplorerWidth,
   );
-  const openWorkspaceModal = useUIStore(state => state.openWorkspaceModal);
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(
     () => new Set(['__root__', 'images']),
   );
@@ -316,16 +315,6 @@ export const WorkspaceFolderTree: React.FC<{ overlay?: boolean }> = ({
           onContextMenu={handleFolderContextMenu}
           allLabel={t('workspace.allImages')}
         />
-      </div>
-
-      <div className="workspace-explorer-footer">
-        <button
-          type="button"
-          className="workspace-explorer-manage-btn"
-          onClick={() => openWorkspaceModal()}
-        >
-          {t('workspace.manageExplorer')}
-        </button>
       </div>
 
       {!overlay ? (

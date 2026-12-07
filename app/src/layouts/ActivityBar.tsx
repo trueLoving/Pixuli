@@ -1,4 +1,5 @@
 import {
+  FolderCog,
   Keyboard,
   LayoutGrid,
   MoreHorizontal,
@@ -38,6 +39,7 @@ type ActivityIcon =
   | typeof RefreshCw
   | typeof Settings
   | typeof Keyboard
+  | typeof FolderCog
   | typeof MoreHorizontal;
 
 type ActivityItem = {
@@ -58,6 +60,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   const setCurrentView = useUIStore(state => state.setCurrentView);
   const openSettingsModal = useUIStore(state => state.openSettingsModal);
   const openKeyboardHelp = useUIStore(state => state.openKeyboardHelp);
+  const openWorkspaceModal = useUIStore(state => state.openWorkspaceModal);
   const entries = useActivityBarStore(state => state.entries);
   const bootedRef = useRef(false);
   const sources = useSourceStore(state => state.sources);
@@ -127,6 +130,16 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
         },
         kind: 'utility',
       },
+      workspaces: {
+        id: 'workspaces',
+        label: t('workspace.manageExplorer'),
+        icon: FolderCog,
+        onClick: () => {
+          setMoreOpen(false);
+          openWorkspaceModal();
+        },
+        kind: 'utility',
+      },
       settings: {
         id: 'settings',
         label: t('settings.title'),
@@ -139,7 +152,14 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
       },
     };
     return items;
-  }, [navigateToLibrary, openKeyboardHelp, openSettingsModal, syncLabel, t]);
+  }, [
+    navigateToLibrary,
+    openKeyboardHelp,
+    openSettingsModal,
+    openWorkspaceModal,
+    syncLabel,
+    t,
+  ]);
 
   const visibleItems = useMemo(
     () =>
@@ -244,48 +264,6 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
     );
   };
 
-  const renderSheetRow = (item: ActivityItem) => {
-    const Icon = item.icon;
-    const isBusy = item.id === 'sync' && syncBusy;
-    const caption = item.title ?? item.label;
-    return (
-      <button
-        key={item.id}
-        type="button"
-        className={[
-          'activity-more-sheet-item',
-          isBusy ? 'activity-more-sheet-item--busy' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
-        title={isBusy ? t('workspace.syncing') : caption}
-        aria-label={isBusy ? t('workspace.syncing') : caption}
-        aria-busy={isBusy || undefined}
-        onClick={item.onClick}
-      >
-        <Icon
-          size={20}
-          className={`activity-bar-icon ${isBusy ? 'activity-bar-spin' : ''}`.trim()}
-          aria-hidden
-        />
-        <span className="activity-more-sheet-item-label">{item.label}</span>
-        {isBusy ? (
-          <span className="activity-more-sheet-meta">
-            {t('workspace.syncingShort')}
-          </span>
-        ) : item.id === 'sync' && pendingPush > 0 ? (
-          <span className="activity-more-sheet-meta activity-more-sheet-meta--pending">
-            {pendingPush > 99 ? '99+' : String(pendingPush)}
-          </span>
-        ) : item.id === 'sync' && item.title && item.title !== item.label ? (
-          <span className="activity-more-sheet-meta activity-more-sheet-meta--muted">
-            {item.title}
-          </span>
-        ) : null}
-      </button>
-    );
-  };
-
   if (isMobile) {
     const overflow = visibleItems.length > MOBILE_ACTIVITY_BAR_MAX;
     const moreItem: ActivityItem = {
@@ -303,39 +281,52 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
       : [];
     return (
       <>
+        {moreOpen && sheetItems.length > 0 ? (
+          <button
+            type="button"
+            className="activity-more-backdrop"
+            aria-label={t('image.actions.dismissMenu')}
+            onClick={closeMore}
+          />
+        ) : null}
         <nav
-          className="activity-bar activity-bar--mobile"
-          style={
-            {
-              '--activity-bar-cols': barItems.length,
-            } as React.CSSProperties
-          }
+          className={[
+            'activity-bar activity-bar--mobile',
+            moreOpen ? 'activity-bar--more-open' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           aria-label={t('workspace.activityBar')}
         >
-          {barItems.map(item =>
-            renderBarItem(item, {
-              expanded: item.kind === 'more' ? moreOpen : undefined,
-            }),
-          )}
-        </nav>
-        {moreOpen && sheetItems.length > 0 ? (
-          <>
-            <button
-              type="button"
-              className="activity-more-backdrop"
-              aria-label={t('image.actions.dismissMenu')}
-              onClick={closeMore}
-            />
+          {moreOpen && sheetItems.length > 0 ? (
             <div
-              className="activity-more-sheet"
-              role="dialog"
+              className="activity-bar-more"
+              style={
+                {
+                  '--activity-bar-cols': barItems.length,
+                } as React.CSSProperties
+              }
+              role="group"
               aria-label={t('workspace.activityMoreSheet')}
             >
-              <div className="activity-more-sheet-handle" aria-hidden />
-              {sheetItems.map(renderSheetRow)}
+              {sheetItems.map(item => renderBarItem(item))}
             </div>
-          </>
-        ) : null}
+          ) : null}
+          <div
+            className="activity-bar-row"
+            style={
+              {
+                '--activity-bar-cols': barItems.length,
+              } as React.CSSProperties
+            }
+          >
+            {barItems.map(item =>
+              renderBarItem(item, {
+                expanded: item.kind === 'more' ? moreOpen : undefined,
+              }),
+            )}
+          </div>
+        </nav>
       </>
     );
   }
