@@ -7,6 +7,7 @@ import {
 import { exportJsonFile } from '@/features/settings/exportJsonFile';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { syncSourceEntryToAssetStore } from '@/features/settings/syncSourceRepoToAssetStore';
+import { useActivityBarStore } from '@/layouts/activityBarStore';
 import { useThemeStore } from '@/features/theme/themeStore';
 import { isThemePreference } from '@/features/theme/theme';
 import i18n from '@/i18n';
@@ -29,6 +30,8 @@ function readPreferences(): UserConfigPreferencesBlock {
   const out: UserConfigPreferencesBlock = {};
   if (language) out.language = language;
   if (isThemePreference(theme)) out.theme = theme;
+  const activityBar = useActivityBarStore.getState().entries;
+  if (activityBar.length > 0) out.activityBar = activityBar;
   return out;
 }
 
@@ -39,6 +42,9 @@ function applyPreferences(prefs: UserConfigPreferencesBlock): void {
   }
   if (prefs.theme && isThemePreference(prefs.theme)) {
     useThemeStore.getState().setPreference(prefs.theme as UserConfigTheme);
+  }
+  if (prefs.activityBar && prefs.activityBar.length > 0) {
+    useActivityBarStore.getState().setEntries(prefs.activityBar);
   }
 }
 

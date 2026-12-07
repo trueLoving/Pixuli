@@ -5,9 +5,15 @@ export const USER_CONFIG_SCHEMA_VERSION = 1 as const;
 
 export type UserConfigTheme = 'system' | 'light' | 'dark';
 
+export interface UserConfigActivityBarItem {
+  id: string;
+  visible: boolean;
+}
+
 export interface UserConfigPreferencesBlock {
   language?: string;
   theme?: UserConfigTheme;
+  activityBar?: UserConfigActivityBarItem[];
 }
 
 export interface UserConfigSourcesBlock {

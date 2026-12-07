@@ -63,12 +63,15 @@ export function AssetInspectorSingleBody({
   t,
   syncIgnored = false,
   onExcludeFromSync,
+  onOpenPreview,
 }: {
   activeAsset: AssetItem;
   dimensions: string;
   t: (key: string) => string;
   syncIgnored?: boolean;
   onExcludeFromSync?: () => void;
+  /** 打开全屏预览（文件管理器心智下的显式入口） */
+  onOpenPreview?: () => void;
 }) {
   const kind = getAssetKind(activeAsset);
 
@@ -77,6 +80,15 @@ export function AssetInspectorSingleBody({
       <section className="asset-inspector-section">
         <h3>{t('image.inspector.sectionContent')}</h3>
         <AssetInspectorFilePreview asset={activeAsset} t={t} />
+        {onOpenPreview ? (
+          <button
+            type="button"
+            className="asset-inspector-open-preview"
+            onClick={onOpenPreview}
+          >
+            {t('image.inspector.previewHint')}
+          </button>
+        ) : null}
       </section>
 
       <section className="asset-inspector-section">

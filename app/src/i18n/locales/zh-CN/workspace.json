@@ -116,6 +116,8 @@
     "welcomeOpenConnections": "可选：稍后连接远端同步",
     "explorer": "资源管理器",
     "activityBar": "主菜单",
+    "activityMore": "更多",
+    "activityMoreSheet": "更多操作",
     "allImages": "/",
     "manageExplorer": "管理工作区…",
     "viewTabs": "工作区视图页签",

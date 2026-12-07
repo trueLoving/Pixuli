@@ -116,6 +116,8 @@
     "welcomeOpenConnections": "Optional: connect remote sync later",
     "explorer": "Explorer",
     "activityBar": "Main menu",
+    "activityMore": "More",
+    "activityMoreSheet": "More actions",
     "allImages": "/",
     "manageExplorer": "Manage workspace…",
     "viewTabs": "Workspace view tabs",
