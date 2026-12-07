@@ -11,7 +11,9 @@ import type { AssetItem } from '@pixuli/core/types';
 import {
   Download,
   Edit,
+  Eye,
   FilePenLine,
+  FolderInput,
   Link,
   RefreshCw,
   Share2,
@@ -19,7 +21,6 @@ import {
   SquarePen,
   Trash2,
   Wand2,
-  FolderInput,
 } from 'lucide-react';
 
 export const MOBILE_BAR_ACTION_IDS = new Set(['batch-edit', 'batch-move']);
@@ -35,6 +36,7 @@ export interface BatchSelectionActionHandlers {
 }
 
 export interface SingleSelectionActionHandlers {
+  onPreview?: () => void;
   onEdit?: () => void;
   onEditContent?: () => void;
   onCopy: () => void;
@@ -176,6 +178,16 @@ export function buildSingleSelectionActions(
   const editContentInLibrary = options.editContentInLibrary === true;
   const canProcess = hasKindProcess(asset);
   const canEditContent = hasKindEditor(asset);
+
+  if (handlers.onPreview) {
+    grid.push({
+      id: 'preview',
+      label: t('image.inspector.actionPreview'),
+      title: t('image.inspector.previewHint'),
+      icon: Eye,
+      onClick: handlers.onPreview,
+    });
+  }
 
   if (options.canEdit && handlers.onEdit) {
     grid.push({

@@ -4,6 +4,7 @@ export type BuiltinSettingsSection =
   | 'appearance'
   | 'version'
   | 'plugins'
+  | 'userConfig'
   | 'sync'
   | 'checkpoint';
 

@@ -75,7 +75,7 @@ interface AssetInspectorProps {
   metadataReview?: MetadataReviewSession | null;
   t: (key: string) => string;
   variant?: 'dock' | 'sheet';
-  /** 桌面双击 / Enter 打开预览 */
+  /** 双击 / Enter / sheet「预览」打开全屏预览 */
   openPreviewRequest?: { id: string; nonce: number } | null;
   /** 预览关闭或选中项变化后由父级清空 request，避免 remount 后再次弹出 */
   onPreviewRequestClear?: () => void;
@@ -377,12 +377,20 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
     onClose();
   }, [onClose, onDeleteAsset, onDeleteMultipleAssets, selectedAssets, t]);
 
+  const openPreview = useCallback(() => {
+    if (!activeAsset) return;
+    setPreviewAsset(activeAsset);
+    setShowEdit(false);
+    setShowPreview(true);
+  }, [activeAsset]);
+
   const singleActions = useMemo(
     () =>
       buildSingleSelectionActions(
         activeAsset ?? { name: '', type: '' },
         t,
         {
+          onPreview: openPreview,
           onEdit: onUpdateAsset
             ? () => {
                 closePreview();
@@ -433,6 +441,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
       onSendConvert,
       onShareAsset,
       onUpdateAsset,
+      openPreview,
       t,
     ],
   );
@@ -487,6 +496,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
       onExcludeFromSync={
         localActive ? () => void handleExcludeFromSync() : undefined
       }
+      onOpenPreview={openPreview}
     />
   ) : selectedFolderPath ? (
     <AssetInspectorFolderSummary

@@ -66,6 +66,7 @@
       "expandSheet": "Expand to full screen",
       "collapseSheet": "Collapse details",
       "resize": "Drag to resize details panel",
+      "actionPreview": "Preview",
       "actionEdit": "Edit",
       "actionCopy": "Share",
       "actionOpen": "Open",

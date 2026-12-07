@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import {
+  firstVisibleActivityView,
+  moveActivityBarEntry,
+  normalizeActivityBarEntries,
+  placeActivityBarEntry,
+  reorderActivityBarEntry,
+} from '../activityBarPrefs';
+
+describe('activity bar prefs', () => {
+  it('appends missing catalog items and keeps saved order', () => {
+    expect(
+      normalizeActivityBarEntries([
+        { id: 'settings', visible: true },
+        { id: 'library', visible: true },
+        { id: 'nope', visible: true },
+      ]),
+    ).toEqual([
+      { id: 'settings', visible: true },
+      { id: 'library', visible: true },
+      { id: 'sync', visible: true },
+      { id: 'keyboard', visible: true },
+    ]);
+  });
+
+  it('keeps settings visible and allows hiding the library', () => {
+    const entries = normalizeActivityBarEntries([
+      { id: 'library', visible: false },
+      { id: 'settings', visible: false },
+      { id: 'sync', visible: true },
+    ]);
+    expect(entries.find(entry => entry.id === 'library')?.visible).toBe(false);
+    expect(entries.find(entry => entry.id === 'settings')?.visible).toBe(true);
+  });
+
+  it('reorders an entry to sit before another', () => {
+    const entries = normalizeActivityBarEntries([
+      { id: 'library', visible: true },
+      { id: 'sync', visible: true },
+      { id: 'keyboard', visible: true },
+      { id: 'settings', visible: true },
+    ]);
+    expect(
+      reorderActivityBarEntry(entries, 'settings', 'sync').map(
+        entry => entry.id,
+      ),
+    ).toEqual(['library', 'settings', 'sync', 'keyboard']);
+  });
+
+  it('places an entry at an index and no-ops when unchanged', () => {
+    const entries = normalizeActivityBarEntries([
+      { id: 'library', visible: true },
+      { id: 'sync', visible: true },
+      { id: 'keyboard', visible: true },
+      { id: 'settings', visible: true },
+    ]);
+    expect(
+      placeActivityBarEntry(entries, 'settings', 1).map(entry => entry.id),
+    ).toEqual(['library', 'settings', 'sync', 'keyboard']);
+    expect(placeActivityBarEntry(entries, 'library', 0)).toBe(entries);
+  });
+
+  it('moves an entry without dropping the rest', () => {
+    const entries = normalizeActivityBarEntries([
+      { id: 'library', visible: true },
+      { id: 'sync', visible: true },
+      { id: 'settings', visible: false },
+    ]);
+    expect(
+      moveActivityBarEntry(entries, 'sync', -1).map(entry => entry.id),
+    ).toEqual(['sync', 'library', 'settings', 'keyboard']);
+  });
+
+  it('picks the first visible view', () => {
+    expect(
+      firstVisibleActivityView([
+        { id: 'sync', visible: true },
+        { id: 'library', visible: true },
+      ]),
+    ).toBe('library');
+    expect(
+      firstVisibleActivityView([{ id: 'sync', visible: true }]),
+    ).toBeNull();
+  });
+});

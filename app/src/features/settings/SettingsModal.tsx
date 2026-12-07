@@ -2,6 +2,7 @@ import { useEscapeKey } from '@/ui';
 import type { VersionInfo } from './version-info';
 import { useMobileViewport } from '@/hooks/useMobileViewport';
 import {
+  Archive,
   ChevronLeft,
   ChevronRight,
   History,
@@ -23,6 +24,7 @@ import { SettingsCheckpointPanel } from './SettingsCheckpointPanel';
 import { SettingsPluginsPanel } from './SettingsPluginsPanel';
 import { SettingsPreferencesPanel } from './SettingsPreferencesPanel';
 import { SettingsSyncPanel } from './SettingsSyncPanel';
+import { SettingsUserConfigPanel } from './SettingsUserConfigPanel';
 import { SettingsVersionPanel } from './SettingsVersionPanel';
 import type { SettingsSection } from './settingsTypes';
 
@@ -42,6 +44,11 @@ const GENERAL_ITEMS: Array<{
     id: 'language',
     labelKey: 'settings.menuPreferences',
     icon: <Palette size={18} />,
+  },
+  {
+    id: 'userConfig',
+    labelKey: 'settings.userConfig.title',
+    icon: <Archive size={18} />,
   },
   {
     id: 'version',
@@ -211,6 +218,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <SettingsVersionPanel t={t} versionInfo={versionInfo} />
       )}
       {activeSection === 'plugins' && <SettingsPluginsPanel t={t} />}
+      {activeSection === 'userConfig' && <SettingsUserConfigPanel t={t} />}
       {activeSection === 'sync' && <SettingsSyncPanel t={t} />}
       {activeSection === 'checkpoint' && <SettingsCheckpointPanel t={t} />}
       {featureSections.map(section => {

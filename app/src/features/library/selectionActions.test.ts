@@ -231,6 +231,23 @@ describe('buildSingleSelectionActions process', () => {
     expect(onCopy).toHaveBeenCalled();
   });
 
+  it('puts preview first when onPreview is provided', () => {
+    const onPreview = vi.fn();
+    const actions = buildSingleSelectionActions(
+      asset,
+      t,
+      { onPreview, onCopy: vi.fn(), onDelete: vi.fn() },
+      {
+        canEdit: false,
+        canShare: false,
+        canDelete: true,
+      },
+    );
+    expect(actions.grid[0]?.id).toBe('preview');
+    actions.grid[0]?.onClick();
+    expect(onPreview).toHaveBeenCalled();
+  });
+
   it('shows content editor for markdown in the local library', () => {
     const onEditContent = vi.fn();
     const actions = buildSingleSelectionActions(

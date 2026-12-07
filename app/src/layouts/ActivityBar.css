@@ -14,7 +14,7 @@
   bottom: 0;
   z-index: 30;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--activity-bar-cols, 2), minmax(0, 1fr));
   align-items: stretch;
   width: 100%;
   height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
@@ -29,25 +29,18 @@
 .activity-bar-main,
 .activity-bar-footer {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
+  min-height: 0;
   padding: 0.375rem 0;
-}
-
-.activity-bar--mobile .activity-bar-main,
-.activity-bar--mobile .activity-bar-footer {
-  display: contents;
+  overflow-y: auto;
 }
 
 .activity-bar-footer {
   margin-top: auto;
   border-top: 1px solid var(--pix-border);
-}
-
-.activity-bar--mobile .activity-bar-footer {
-  margin-top: 0;
-  border-top: none;
 }
 
 .activity-bar-item {
@@ -154,7 +147,8 @@
   color: var(--pix-violet-deep, #5b4fe0);
 }
 
-.activity-bar--mobile .activity-bar-item--active::before {
+.activity-bar--mobile .activity-bar-item--active::before,
+.activity-bar--mobile .activity-bar-item--more-open::before {
   left: 50%;
   right: auto;
   top: 0;
@@ -163,6 +157,104 @@
   height: 3px;
   border-radius: 0 0 2px 2px;
   transform: translateX(-50%);
+}
+
+.activity-bar--mobile .activity-bar-item--more-open {
+  color: var(--pix-violet-deep, #5b4fe0);
+}
+
+.activity-bar--mobile .activity-bar-item--more-open::before {
+  content: '';
+  position: absolute;
+  background: var(--pix-violet, #7c6cf0);
+}
+
+.activity-more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  border: 0;
+  background: rgb(15 23 42 / 28%);
+  cursor: pointer;
+}
+
+.activity-more-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.35rem 0.5rem 0.5rem;
+  border-radius: 0.75rem 0.75rem 0 0;
+  border: 1px solid var(--pix-border);
+  border-bottom: none;
+  background: var(--pix-bg-elevated);
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 12%);
+}
+
+.activity-more-sheet-handle {
+  width: 2.25rem;
+  height: 0.25rem;
+  margin: 0.15rem auto 0.45rem;
+  border-radius: 999px;
+  background: var(--pix-border);
+}
+
+.activity-more-sheet-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--pix-fg-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.activity-more-sheet-item:hover,
+.activity-more-sheet-item:focus-visible {
+  background: var(--pix-bg-subtle);
+  outline: none;
+}
+
+.activity-more-sheet-item--busy {
+  color: var(--pix-cyan-deep, #22d3ee);
+}
+
+.activity-more-sheet-item-label {
+  flex: 0 0 auto;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.activity-more-sheet-meta {
+  margin-left: auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--pix-cyan-deep, #22d3ee);
+}
+
+.activity-more-sheet-meta--pending {
+  color: #f59e0b;
+  font-weight: 600;
+}
+
+.activity-more-sheet-meta--muted {
+  color: var(--pix-fg-muted);
 }
 
 /* 设置：保持中性，即使可点按也不抢同步青/选中紫 */

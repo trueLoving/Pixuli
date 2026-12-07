@@ -73,6 +73,10 @@ export function useCapacitorBackButton(): void {
           return;
         }
         if (dismissDomOverlay()) return;
+        if (document.querySelector('.activity-more-sheet')) {
+          window.dispatchEvent(new CustomEvent('pixuli:closeActivityMore'));
+          return;
+        }
         if (
           document.querySelector(
             '.library-path-sheet, .library-folder-sheet, .library-folder-menu',
