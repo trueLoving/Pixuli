@@ -1,18 +1,29 @@
 {
   "name": "@pixuli/ext-notes",
-  "version": "0.1.0",
+  "version": "0.3.6",
   "private": true,
   "type": "module",
-  "description": "Pixuli 外部笔记插件（Desktop / Mobile 离线安装，非内置）",
+  "description": "Pixuli 外部笔记插件（Desktop / Mobile；自带 Crepe，非内置）",
   "license": "MIT",
   "files": ["plugin", "README.md"],
   "scripts": {
-    "test": "vitest run",
+    "build:plugin": "node ./scripts/build-plugin.mjs",
+    "test": "pnpm build:plugin && vitest run",
     "test:watch": "vitest",
-    "pack:plugin": "node ../../app/tooling/scripts/pack-pixuli-plugin.mjs ./plugin"
+    "pack:plugin": "pnpm build:plugin && node ../../app/tooling/scripts/pack-pixuli-plugin.mjs ./plugin"
+  },
+  "dependencies": {
+    "@milkdown/crepe": "7.23.1",
+    "@milkdown/kit": "7.23.1",
+    "@milkdown/react": "7.23.1"
   },
   "devDependencies": {
     "@pixuli/core": "workspace:*",
+    "@types/react": "^19.1.0",
+    "esbuild": "^0.25.0",
+    "jsdom": "^25.0.1",
+    "react": "^19.1.0",
+    "typescript": "^5.0.0",
     "vitest": "^2.1.8"
   }
 }

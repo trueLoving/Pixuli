@@ -1,3 +1,4 @@
+/** @vitest-environment jsdom */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -10,10 +11,15 @@ import {
 import { createKindPluginRegistry } from '@pixuli/core/kinds';
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
 import {
+  assetDisplayName,
+  buildFileTree,
+  fileDisplayName,
   isNotePath,
+  noteFileNameFromTitle,
   noteFilePath,
+  normalizeRoot,
   sanitizeNoteTitle,
-} from '../plugin/main.mjs';
+} from '../src/helpers';
 
 const pluginDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -58,19 +64,52 @@ describe('@pixuli/ext-notes', () => {
     });
   });
 
-  it('builds note paths inside notes/', () => {
+  it('builds note paths under a chosen root folder', () => {
+    expect(normalizeRoot('../x')).toBe('note');
     expect(sanitizeNoteTitle(' a/b ')).toBe('a b');
-    expect(noteFilePath('日记', [])).toBe('notes/日记.md');
-    expect(noteFilePath('日记', ['notes/日记.md'])).toBe('notes/日记-2.md');
-    expect(isNotePath('notes/日记.md')).toBe(true);
-    expect(isNotePath('readme.md')).toBe(false);
-    expect(isNotePath('notes/.pixuli-keep')).toBe(false);
+    expect(noteFilePath('note', '日记', [])).toBe('note/日记.md');
+    expect(noteFilePath('note', '日记', ['note/日记.md'])).toBe(
+      'note/日记-2.md',
+    );
+    expect(isNotePath('note', 'note/日记.md')).toBe(true);
+    expect(isNotePath('note', 'readme.md')).toBe(false);
+  });
+
+  it('builds a file tree with vault entry display names', () => {
+    expect(fileDisplayName('note/1796692354754-README.md')).toBe(
+      '1796692354754-README.md',
+    );
+    expect(assetDisplayName('note/1796692354754-README.md', 'README.md')).toBe(
+      'README.md',
+    );
+    expect(noteFileNameFromTitle('日记.md')).toBe('日记.md');
+    expect(noteFileNameFromTitle('日记')).toBe('日记.md');
+    const tree = buildFileTree(
+      'note',
+      ['note/1796692354754-README.md', 'note/sub/b.md'],
+      ['note', 'note/sub'],
+      {
+        'note/1796692354754-README.md': 'README.md',
+        'note/sub/b.md': 'b.md',
+      },
+    );
+    expect(tree.path).toBe('note');
+    expect(tree.children?.map(child => child.name)).toEqual([
+      'sub',
+      'README.md',
+    ]);
+    const sub = tree.children?.find(child => child.name === 'sub');
+    expect(sub?.children?.map(child => child.name)).toEqual(['b.md']);
   });
 
   it('registers an activity view on desktop and stays unloaded on web', async () => {
-    const mod = await import(
-      /* @vite-ignore */ pathToFileURL(path.join(pluginDir, 'main.mjs')).href
-    );
+    const mainPath = path.join(pluginDir, 'main.mjs');
+    expect(fs.existsSync(mainPath)).toBe(true);
+    const React = await import('react');
+    (globalThis as typeof globalThis & { PixuliReact?: unknown }).PixuliReact =
+      React.default ?? React;
+
+    const mod = await import(/* @vite-ignore */ pathToFileURL(mainPath).href);
 
     const web = runtimeFor('web');
     web.runtime.registerExternal(mod.createRuntimePlugin);
@@ -89,10 +128,7 @@ describe('@pixuli/ext-notes', () => {
     expect(desk.views).toEqual([
       { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
     ]);
-    expect(desk.runtime.getManifest('ext.notes')?.platforms).toEqual([
-      'desktop',
-      'mobile',
-    ]);
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.6');
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);

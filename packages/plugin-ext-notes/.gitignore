@@ -1,0 +1,3 @@
+# Crepe 打进单文件后体积很大；安装前先 pnpm build:plugin / pack:plugin
+plugin/main.mjs
+dist/
