@@ -1,0 +1,17 @@
+{
+  "name": "@pixuli/ext-notes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pixuli 外部笔记插件（Desktop / Mobile 离线安装，非内置）",
+  "license": "MIT",
+  "files": ["plugin", "README.md"],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@pixuli/core": "workspace:*",
+    "vitest": "^2.1.8"
+  }
+}

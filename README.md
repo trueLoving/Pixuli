@@ -50,7 +50,8 @@ Pixuli/
 │   ├── plugin-storage-gitee/
 │   ├── plugin-kind-* /
 │   ├── plugin-feature-lan-share/  # @pixuli/feature-lan-share
-│   └── plugin-feature-operation-log/  # @pixuli/feature-operation-log
+│   ├── plugin-feature-operation-log/  # @pixuli/feature-operation-log
+│   └── plugin-ext-notes/  # @pixuli/ext-notes（外部安装，仅 Desktop / Mobile）
 ├── docs/                # guide · product · architecture
 ├── PLANS.md · DECISIONS.md · AGENTS.md
 └── .github/workflows/

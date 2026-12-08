@@ -5,6 +5,7 @@ import {
   normalizeActivityBarEntries,
   placeActivityBarEntry,
   reorderActivityBarEntry,
+  resolveActivityBarEntries,
 } from '../activityBarPrefs';
 
 describe('activity bar prefs', () => {
@@ -18,9 +19,33 @@ describe('activity bar prefs', () => {
     ).toEqual([
       { id: 'settings', visible: true },
       { id: 'library', visible: true },
+      { id: 'nope', visible: true },
       { id: 'sync', visible: true },
       { id: 'keyboard', visible: true },
       { id: 'workspaces', visible: true },
+    ]);
+  });
+
+  it('drops unregistered ids and appends a new plugin view', () => {
+    const stored = normalizeActivityBarEntries([
+      { id: 'settings', visible: true },
+      { id: 'reader', visible: false },
+      { id: 'library', visible: true },
+      { id: 'nope', visible: true },
+    ]);
+    expect(
+      resolveActivityBarEntries(stored, ['reader', 'notes']).map(entry => ({
+        id: entry.id,
+        visible: entry.visible,
+      })),
+    ).toEqual([
+      { id: 'settings', visible: true },
+      { id: 'reader', visible: false },
+      { id: 'library', visible: true },
+      { id: 'sync', visible: true },
+      { id: 'keyboard', visible: true },
+      { id: 'workspaces', visible: true },
+      { id: 'notes', visible: true },
     ]);
   });
 
@@ -79,6 +104,15 @@ describe('activity bar prefs', () => {
         { id: 'library', visible: true },
       ]),
     ).toBe('library');
+    expect(
+      firstVisibleActivityView(
+        [
+          { id: 'reader', visible: true },
+          { id: 'library', visible: true },
+        ],
+        ['reader'],
+      ),
+    ).toBe('reader');
     expect(
       firstVisibleActivityView([{ id: 'sync', visible: true }]),
     ).toBeNull();

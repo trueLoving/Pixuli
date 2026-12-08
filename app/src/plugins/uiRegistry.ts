@@ -5,6 +5,7 @@ import type {
 } from '@pixuli/core/plugins';
 import type { PluginPlatform } from '@pixuli/core/plugin-runtime';
 import type { AssetItem, AssetKind } from '@pixuli/core/types';
+import { isBuiltinActivityBarId } from '@/layouts/activityBarPrefs';
 
 /** 预览 / 缩略图 / 编辑 / 处理匹配输入（含 getAssetKind 过渡回退） */
 export type KindUiMatchInput = {
@@ -163,6 +164,20 @@ export type FeatureCommandContribution = {
   run: () => void | Promise<void>;
 };
 
+/** Feature：活动栏视图。选中后主区域只渲染 component。 */
+export type ActivityViewProps = {
+  t: (key: string, options?: Record<string, unknown>) => string;
+};
+
+export type ActivityViewContribution = {
+  id: string;
+  pluginId: string;
+  labelKey: string;
+  order?: number;
+  icon?: ReactNode;
+  component: ComponentType<ActivityViewProps>;
+};
+
 /** Feature：根级 Overlay（导入 Host 等） */
 export type FeatureOverlayContribution = {
   id: string;
@@ -185,6 +200,7 @@ export interface UiContributionRegistry {
   ): void;
   registerCommand(contribution: FeatureCommandContribution): void;
   registerOverlay(contribution: FeatureOverlayContribution): void;
+  registerActivityView(contribution: ActivityViewContribution): void;
   unregisterPreview(id: string): boolean;
   unregisterThumbnail(id: string): boolean;
   unregisterEditor(id: string): boolean;
@@ -194,6 +210,7 @@ export interface UiContributionRegistry {
   unregisterSettingsSection(id: string): boolean;
   unregisterCommand(id: string): boolean;
   unregisterOverlay(id: string): boolean;
+  unregisterActivityView(id: string): boolean;
   resolvePreview(input: KindUiMatchInput): KindPreviewContribution | undefined;
   resolveThumbnail(
     input: KindUiMatchInput,
@@ -213,6 +230,8 @@ export interface UiContributionRegistry {
   listSettingsSections(): FeatureSettingsSectionContribution[];
   listCommands(): FeatureCommandContribution[];
   listOverlays(): FeatureOverlayContribution[];
+  listActivityViews(): readonly ActivityViewContribution[];
+  subscribeActivityViews(listener: () => void): () => void;
 }
 
 function pickBest<T extends { priority?: number; id: string }>(
@@ -256,6 +275,9 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
   private readonly settingsSections: FeatureSettingsSectionContribution[] = [];
   private readonly commands: FeatureCommandContribution[] = [];
   private readonly overlays: FeatureOverlayContribution[] = [];
+  private activityViews: ActivityViewContribution[] = [];
+  private activityViewSnapshot: readonly ActivityViewContribution[] = [];
+  private readonly activityViewListeners = new Set<() => void>();
 
   registerPreview(contribution: KindPreviewContribution): void {
     upsertById(this.previews, contribution);
@@ -297,6 +319,21 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
     upsertById(this.overlays, contribution);
   }
 
+  registerActivityView(contribution: ActivityViewContribution): void {
+    const id = contribution.id.trim();
+    if (
+      !id ||
+      !contribution.pluginId.trim() ||
+      !contribution.labelKey.trim() ||
+      !contribution.component ||
+      isBuiltinActivityBarId(id)
+    ) {
+      return;
+    }
+    upsertById(this.activityViews, { ...contribution, id });
+    this.publishActivityViews();
+  }
+
   unregisterPreview(id: string): boolean {
     return removeById(this.previews, id);
   }
@@ -331,6 +368,12 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
 
   unregisterOverlay(id: string): boolean {
     return removeById(this.overlays, id);
+  }
+
+  unregisterActivityView(id: string): boolean {
+    const removed = removeById(this.activityViews, id);
+    if (removed) this.publishActivityViews();
+    return removed;
   }
 
   resolvePreview(input: KindUiMatchInput): KindPreviewContribution | undefined {
@@ -385,6 +428,24 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
 
   listOverlays(): FeatureOverlayContribution[] {
     return [...this.overlays];
+  }
+
+  listActivityViews(): readonly ActivityViewContribution[] {
+    return this.activityViewSnapshot;
+  }
+
+  subscribeActivityViews(listener: () => void): () => void {
+    this.activityViewListeners.add(listener);
+    return () => {
+      this.activityViewListeners.delete(listener);
+    };
+  }
+
+  private publishActivityViews(): void {
+    this.activityViewSnapshot = [...this.activityViews].sort(
+      (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id),
+    );
+    for (const listener of this.activityViewListeners) listener();
   }
 }
 
