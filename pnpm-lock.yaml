@@ -230,10 +230,35 @@ importers:
         version: 2.1.9(@types/node@22.18.12)(@vitest/ui@2.1.9)(jsdom@25.0.1)(lightningcss@1.30.2)(terser@5.44.1)
 
   packages/plugin-ext-notes:
+    dependencies:
+      '@milkdown/crepe':
+        specifier: 7.23.1
+        version: 7.23.1(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(typescript@5.9.3)
+      '@milkdown/kit':
+        specifier: 7.23.1
+        version: 7.23.1(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(typescript@5.9.3)
+      '@milkdown/react':
+        specifier: 7.23.1
+        version: 7.23.1(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.2)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)(typescript@5.9.3)
     devDependencies:
       '@pixuli/core':
         specifier: workspace:*
         version: link:../core
+      '@types/react':
+        specifier: ^19.1.0
+        version: 19.2.2
+      esbuild:
+        specifier: ^0.25.0
+        version: 0.25.11
+      jsdom:
+        specifier: ^25.0.1
+        version: 25.0.1
+      react:
+        specifier: ^19.1.0
+        version: 19.1.0
+      typescript:
+        specifier: ^5.0.0
+        version: 5.9.3
       vitest:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@24.10.1)(@vitest/ui@2.1.9)(jsdom@25.0.1)(lightningcss@1.30.2)(terser@5.44.1)

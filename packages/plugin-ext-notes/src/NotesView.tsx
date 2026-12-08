@@ -1,0 +1,493 @@
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { NotesCrepeEditor } from './NotesCrepeEditor';
+import {
+  AUTOSAVE_MS,
+  DEFAULT_ROOT,
+  STYLE_ID,
+  assetDisplayName,
+  buildFileTree,
+  fileDisplayName,
+  isNotePath,
+  normalizeRoot,
+  noteFilePath,
+  readStoredRoot,
+  sanitizeAssetDisplayName,
+  textKey,
+  writeStoredRoot,
+  type FileTreeNode,
+} from './helpers';
+import type { PluginApi } from '@pixuli/core/plugin-runtime';
+import './styles.css';
+
+type NotesViewProps = {
+  t: (key: string) => string;
+  api: PluginApi;
+};
+
+function ensureStyle(): void {
+  if (typeof document === 'undefined') return;
+  // styles.css is injected by the build css-inline plugin; keep id for cleanup
+  if (!document.getElementById(STYLE_ID)) {
+    const marker = document.createElement('meta');
+    marker.id = STYLE_ID;
+    document.head.appendChild(marker);
+  }
+}
+
+function removeStyle(): void {
+  if (typeof document === 'undefined') return;
+  document.getElementById(STYLE_ID)?.remove();
+  document
+    .querySelectorAll('style[data-ext-notes-css]')
+    .forEach(node => node.remove());
+}
+
+function TreeNode({
+  node,
+  depth,
+  selected,
+  expanded,
+  onToggle,
+  onOpen,
+  t,
+}: {
+  node: FileTreeNode;
+  depth: number;
+  selected: string | null;
+  expanded: Set<string>;
+  onToggle: (path: string) => void;
+  onOpen: (path: string) => void;
+  t: (key: string) => string;
+}): ReactElement {
+  const pad = { paddingLeft: `${0.75 + depth * 0.85}rem` };
+  if (node.type === 'file') {
+    return (
+      <li>
+        <button
+          type="button"
+          className="ext-notes-tree-row"
+          style={pad}
+          aria-current={node.path === selected ? 'true' : undefined}
+          onClick={() => onOpen(node.path)}
+        >
+          <span className="ext-notes-tree-label">{node.name}</span>
+        </button>
+      </li>
+    );
+  }
+  const open = expanded.has(node.path);
+  return (
+    <li>
+      <div className="ext-notes-tree-row" style={pad}>
+        <button
+          type="button"
+          className="ext-notes-tree-toggle"
+          aria-label={open ? t(textKey('collapse')) : t(textKey('expand'))}
+          onClick={() => onToggle(node.path)}
+        >
+          {open ? '▾' : '▸'}
+        </button>
+        <span className="ext-notes-tree-label">{node.name}</span>
+      </div>
+      {open ? (
+        <ul>
+          {(node.children || []).map(child => (
+            <TreeNode
+              key={child.path}
+              node={child}
+              depth={depth + 1}
+              selected={selected}
+              expanded={expanded}
+              onToggle={onToggle}
+              onOpen={onOpen}
+              t={t}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+export function NotesView({ t, api }: NotesViewProps): ReactElement {
+  const [root, setRoot] = useState(() => readStoredRoot());
+  const [rootDraft, setRootDraft] = useState(() => readStoredRoot());
+  const [folders, setFolders] = useState<string[]>([]);
+  const [tree, setTree] = useState<FileTreeNode | null>(null);
+  const [mdPaths, setMdPaths] = useState<string[]>([]);
+  const [namesByPath, setNamesByPath] = useState<Record<string, string>>({});
+  const [selected, setSelected] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [baseline, setBaseline] = useState('');
+  const [title, setTitle] = useState('');
+  const [nameBaseline, setNameBaseline] = useState('');
+  const [editorKey, setEditorKey] = useState(0);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [pane, setPane] = useState<'tree' | 'edit'>('tree');
+  const [narrow, setNarrow] = useState(
+    () => api.app.getPlatform() === 'mobile',
+  );
+  const [expanded, setExpanded] = useState(() => new Set([readStoredRoot()]));
+  const autosaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const selectedRef = useRef<string | null>(null);
+  const draftRef = useRef('');
+  const baselineRef = useRef('');
+  const titleRef = useRef('');
+  const nameBaselineRef = useRef('');
+  const namesByPathRef = useRef<Record<string, string>>({});
+  selectedRef.current = selected;
+  draftRef.current = draft;
+  baselineRef.current = baseline;
+  titleRef.current = title;
+  nameBaselineRef.current = nameBaseline;
+  namesByPathRef.current = namesByPath;
+  const dirty = Boolean(
+    selected &&
+      (draft !== baseline || sanitizeAssetDisplayName(title) !== nameBaseline),
+  );
+
+  async function refreshTree(nextRoot: string) {
+    const vault = api.app.getVault();
+    const base = normalizeRoot(nextRoot);
+    const [entries, folderList] = await Promise.all([
+      vault.list(),
+      vault.listFolders(),
+    ]);
+    const availableFolders = folderList
+      .map(normalizeRoot)
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, 'zh'));
+    if (!availableFolders.includes(base)) availableFolders.unshift(base);
+    const noteEntries = entries.filter(
+      entry => !entry.deletedAt && isNotePath(base, entry.relativePath),
+    );
+    const nextMd = noteEntries
+      .map(entry => entry.relativePath)
+      .sort((a, b) => a.localeCompare(b, 'zh'));
+    const nextNames: Record<string, string> = {};
+    for (const entry of noteEntries) {
+      nextNames[entry.relativePath] = assetDisplayName(
+        entry.relativePath,
+        entry.name,
+      );
+    }
+    setFolders(availableFolders);
+    setMdPaths(nextMd);
+    setNamesByPath(nextNames);
+    setTree(buildFileTree(base, nextMd, availableFolders, nextNames));
+    setExpanded(prev => {
+      const next = new Set(prev);
+      next.add(base);
+      return next;
+    });
+    const path = selectedRef.current;
+    if (path && nextNames[path]) {
+      setTitle(nextNames[path]);
+      setNameBaseline(nextNames[path]);
+      nameBaselineRef.current = nextNames[path];
+    }
+    return path && nextMd.includes(path) ? path : null;
+  }
+
+  async function openNote(path: string) {
+    setMessage('');
+    const vault = api.app.getVault();
+    const [bytes, entry] = await Promise.all([
+      vault.adapter.readFile(path),
+      vault.getByPath(path),
+    ]);
+    const text = new TextDecoder().decode(bytes);
+    const display = assetDisplayName(path, entry?.name);
+    setSelected(path);
+    setTitle(display);
+    setNameBaseline(display);
+    nameBaselineRef.current = display;
+    setDraft(text);
+    setBaseline(text);
+    setEditorKey(key => key + 1);
+    if (narrow) setPane('edit');
+  }
+
+  async function bootstrap(nextRoot = root) {
+    const path = await refreshTree(nextRoot);
+    if (path) await openNote(path);
+    else {
+      setSelected(null);
+      setDraft('');
+      setBaseline('');
+      setTitle('');
+      setNameBaseline('');
+      nameBaselineRef.current = '';
+      if (narrow) setPane('tree');
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    ensureStyle();
+    const syncNarrow = () => {
+      if (typeof window === 'undefined' || !window.matchMedia) {
+        setNarrow(api.app.getPlatform() === 'mobile');
+        return;
+      }
+      setNarrow(
+        api.app.getPlatform() === 'mobile' ||
+          window.matchMedia('(max-width: 720px)').matches,
+      );
+    };
+    syncNarrow();
+    const mq =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(max-width: 720px)')
+        : null;
+    mq?.addEventListener?.('change', syncNarrow);
+    bootstrap().catch(() => {
+      if (!cancelled) setMessage(t(textKey('unavailable')));
+    });
+    return () => {
+      cancelled = true;
+      mq?.removeEventListener?.('change', syncNarrow);
+      if (autosaveRef.current) clearTimeout(autosaveRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function flushSave(options: { toast?: boolean } = {}) {
+    const path = selectedRef.current;
+    if (!path) return;
+    const body = draftRef.current;
+    const nextName =
+      sanitizeAssetDisplayName(titleRef.current) ||
+      namesByPathRef.current[path] ||
+      fileDisplayName(path);
+    const contentDirty = body !== baselineRef.current;
+    const nameDirty = nextName !== nameBaselineRef.current;
+    if (!contentDirty && !nameDirty) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const vault = api.app.getVault();
+      if (contentDirty) {
+        await vault.writeContent(path, new TextEncoder().encode(body));
+      }
+      if (nameDirty) {
+        await vault.updateMetadata(path, { name: nextName });
+      }
+      await api.app.loadAssets();
+      setBaseline(body);
+      baselineRef.current = body;
+      setTitle(nextName);
+      setNameBaseline(nextName);
+      nameBaselineRef.current = nextName;
+      await refreshTree(root);
+      if (options.toast) api.app.showSuccess(t(textKey('saved')));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void flushSave({ toast: true });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function scheduleAutosave() {
+    if (autosaveRef.current) clearTimeout(autosaveRef.current);
+    autosaveRef.current = setTimeout(() => {
+      void flushSave();
+    }, AUTOSAVE_MS);
+  }
+
+  async function applyRoot() {
+    const next = normalizeRoot(rootDraft);
+    setBusy(true);
+    setMessage('');
+    try {
+      await api.app.getVault().createFolder(next);
+      writeStoredRoot(next);
+      setRoot(next);
+      setRootDraft(next);
+      setSelected(null);
+      selectedRef.current = null;
+      await bootstrap(next);
+      if (narrow) setPane('tree');
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createNote() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const vault = api.app.getVault();
+      await vault.createFolder(root);
+      const path = noteFilePath(root, '', mdPaths, root);
+      const diskName = fileDisplayName(path);
+      const file = new File(['\n'], diskName, {
+        type: 'text/markdown',
+      });
+      await vault.importFile(file, path, { name: diskName });
+      await api.app.loadAssets();
+      await refreshTree(root);
+      await openNote(path);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function toggleDir(path: string) {
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }
+
+  const className = [
+    'ext-notes',
+    narrow ? 'ext-notes--narrow' : '',
+    narrow ? (pane === 'edit' ? 'ext-notes--edit' : 'ext-notes--tree') : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const folderOptions = [...new Set([rootDraft, ...folders])];
+
+  return (
+    <section className={className}>
+      <aside className="ext-notes-sidebar">
+        <div className="ext-notes-folder">
+          <label htmlFor="ext-notes-folder">{t(textKey('folder'))}</label>
+          <div className="ext-notes-folder-row">
+            <input
+              id="ext-notes-folder"
+              list="ext-notes-folder-options"
+              value={rootDraft}
+              aria-label={t(textKey('folderHint'))}
+              placeholder={DEFAULT_ROOT}
+              onChange={event => setRootDraft(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void applyRoot();
+                }
+              }}
+            />
+            <datalist id="ext-notes-folder-options">
+              {folderOptions.map(folder => (
+                <option key={folder} value={folder} />
+              ))}
+            </datalist>
+            <button
+              type="button"
+              className="ext-notes-action"
+              disabled={busy || normalizeRoot(rootDraft) === root}
+              onClick={() => void applyRoot()}
+            >
+              {t(textKey('folderApply'))}
+            </button>
+            <button
+              type="button"
+              className="ext-notes-action"
+              disabled={busy}
+              onClick={() => void createNote()}
+            >
+              {t(textKey('new'))}
+            </button>
+          </div>
+        </div>
+        <div className="ext-notes-tree-pane">
+          {!tree || (tree.children || []).length === 0 ? (
+            <p className="ext-notes-muted">{t(textKey('empty'))}</p>
+          ) : (
+            <ul className="ext-notes-tree">
+              {(tree.children || []).map(child => (
+                <TreeNode
+                  key={child.path}
+                  node={child}
+                  depth={0}
+                  selected={selected}
+                  expanded={expanded}
+                  onToggle={toggleDir}
+                  onOpen={path => void openNote(path)}
+                  t={t}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
+      <div className="ext-notes-editor">
+        <div className="ext-notes-editor-head">
+          {narrow ? (
+            <button
+              type="button"
+              className="ext-notes-action"
+              onClick={() => setPane('tree')}
+            >
+              {t(textKey('back'))}
+            </button>
+          ) : null}
+          {selected ? (
+            <input
+              value={title}
+              aria-label={t(textKey('titlePlaceholder'))}
+              onChange={event => {
+                setTitle(event.target.value);
+                titleRef.current = event.target.value;
+              }}
+              onBlur={() => void flushSave()}
+            />
+          ) : (
+            <span className="ext-notes-muted">{t(textKey('empty'))}</span>
+          )}
+          {dirty ? (
+            <span className="ext-notes-badge">{t(textKey('dirty'))}</span>
+          ) : null}
+          <button
+            type="button"
+            className="ext-notes-action"
+            disabled={busy || !selected || !dirty}
+            onClick={() => void flushSave({ toast: true })}
+          >
+            {t(textKey('save'))}
+          </button>
+        </div>
+        {message ? <p className="ext-notes-muted">{message}</p> : null}
+        {selected ? (
+          <div className="ext-notes-editor-body">
+            <NotesCrepeEditor
+              key={`${selected}:${editorKey}`}
+              defaultMarkdown={draft}
+              placeholder={t(textKey('placeholder'))}
+              surface="editor"
+              onMarkdownChange={markdown => {
+                setDraft(markdown);
+                draftRef.current = markdown;
+                scheduleAutosave();
+              }}
+            />
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+export { removeStyle, ensureStyle };
