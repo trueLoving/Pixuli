@@ -1,6 +1,8 @@
 export const PLUGIN_ID = 'ext.notes';
 export const VIEW_ID = 'ext.notes';
 export const DEFAULT_ROOT = 'note';
+/** 工作区根目录在输入框中的展示写法 */
+export const WORKSPACE_ROOT_LABEL = '/';
 export const STYLE_ID = 'ext-notes-style';
 export const ROOT_STORAGE_KEY = 'pixuli.plugin.ext.notes.root.v1';
 export const AUTOSAVE_MS = 600;
@@ -21,15 +23,33 @@ export function sanitizeNoteTitle(raw: unknown): string {
     .slice(0, 80);
 }
 
+/**
+ * 规范化笔记根目录。
+ * - `''` / `/` → 工作区根（空字符串）
+ * - 非法（含 `.` / `..`）→ 回退默认 `note`
+ */
 export function normalizeRoot(raw: unknown): string {
-  const value = String(raw ?? '')
+  const trimmed = String(raw ?? '')
     .replace(/\\/g, '/')
-    .replace(/^\/+|\/+$/g, '')
-    .replace(/\/+/g, '/');
+    .trim();
+  if (trimmed === '' || trimmed === '/') return '';
+  const value = trimmed.replace(/^\/+|\/+$/g, '').replace(/\/+/g, '/');
   if (!value || value.split('/').some(part => part === '.' || part === '..')) {
     return DEFAULT_ROOT;
   }
   return value;
+}
+
+/** 输入框展示：工作区根显示为 `/` */
+export function formatRootInput(root: string): string {
+  const base = normalizeRoot(root);
+  return base ? base : WORKSPACE_ROOT_LABEL;
+}
+
+export function joinRelative(dir: string, name: string): string {
+  const base = normalizeRoot(dir);
+  const file = String(name ?? '').replace(/^\/+/, '');
+  return base ? `${base}/${file}` : file;
 }
 
 /** 路径 basename（磁盘文件名；可能含时间戳前缀） */
@@ -74,15 +94,15 @@ export function noteFilePath(
   existingPaths: string[],
   parentDir?: string,
 ): string {
-  const base = normalizeRoot(root);
-  const dir = parentDir ? normalizeRoot(parentDir) : base;
+  const dir =
+    parentDir !== undefined ? normalizeRoot(parentDir) : normalizeRoot(root);
   const fileName = noteFileNameFromTitle(title);
   const stem = fileName.replace(/\.md$/i, '');
   const taken = new Set(existingPaths);
-  let path = `${dir}/${fileName}`;
+  let path = joinRelative(dir, fileName);
   let n = 2;
   while (taken.has(path)) {
-    path = `${dir}/${stem}-${n}.md`;
+    path = joinRelative(dir, `${stem}-${n}.md`);
     n += 1;
   }
   return path;
@@ -94,11 +114,17 @@ export function isNotePath(root: string, relativePath: string): boolean {
     .replace(/\\/g, '/')
     .replace(/^\/+/, '');
   if (!/\.md$/i.test(path) || path.endsWith('/.pixuli-keep')) return false;
+  if (!base) return true;
   return path === `${base}.md` || path.startsWith(`${base}/`);
 }
 
 export function stemOf(relativePath: string): string {
   return fileDisplayName(relativePath).replace(/\.md$/i, '');
+}
+
+function isUnderRoot(base: string, path: string): boolean {
+  if (!base) return true;
+  return path === base || path.startsWith(`${base}/`);
 }
 
 export function buildFileTree(
@@ -110,24 +136,21 @@ export function buildFileTree(
   const base = normalizeRoot(root);
   const rootNode: FileTreeNode = {
     type: 'dir',
-    name: base.split('/').pop() || base,
+    name: base ? base.split('/').pop() || base : WORKSPACE_ROOT_LABEL,
     path: base,
     children: [],
   };
 
   const ensureDir = (absolute: string): FileTreeNode | null => {
     const normalized = normalizeRoot(absolute);
-    if (!normalized || normalized === base) return rootNode;
-    if (!(normalized === base || normalized.startsWith(`${base}/`)))
-      return null;
-    const parts = normalized
-      .slice(base.length + 1)
-      .split('/')
-      .filter(Boolean);
+    if (normalized === base) return rootNode;
+    if (!isUnderRoot(base, normalized)) return null;
+    const relative = base ? normalized.slice(base.length + 1) : normalized;
+    const parts = relative.split('/').filter(Boolean);
     let node = rootNode;
     let cursor = base;
     for (const part of parts) {
-      cursor = `${cursor}/${part}`;
+      cursor = joinRelative(cursor, part);
       let child = node.children?.find(
         item => item.type === 'dir' && item.path === cursor,
       );
@@ -143,7 +166,7 @@ export function buildFileTree(
 
   for (const folder of folderPaths) {
     const normalized = normalizeRoot(folder);
-    if (normalized === base || normalized.startsWith(`${base}/`)) {
+    if (isUnderRoot(base, normalized)) {
       ensureDir(normalized);
     }
   }
@@ -155,9 +178,7 @@ export function buildFileTree(
       ? path.slice(0, path.lastIndexOf('/'))
       : '';
     const dirNode =
-      parent && (parent === base || parent.startsWith(`${base}/`))
-        ? ensureDir(parent)
-        : rootNode;
+      parent && isUnderRoot(base, parent) ? ensureDir(parent) : rootNode;
     if (!dirNode) continue;
     dirNode.children = dirNode.children ?? [];
     if (dirNode.children.some(item => item.path === path)) continue;
@@ -183,9 +204,9 @@ export function buildFileTree(
 export function readStoredRoot(): string {
   try {
     if (typeof localStorage === 'undefined') return DEFAULT_ROOT;
-    return normalizeRoot(
-      localStorage.getItem(ROOT_STORAGE_KEY) || DEFAULT_ROOT,
-    );
+    const raw = localStorage.getItem(ROOT_STORAGE_KEY);
+    if (raw === null) return DEFAULT_ROOT;
+    return normalizeRoot(raw);
   } catch {
     return DEFAULT_ROOT;
   }

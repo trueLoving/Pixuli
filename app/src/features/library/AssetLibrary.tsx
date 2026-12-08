@@ -52,6 +52,10 @@ import {
   resolveLibraryFolderNavPath,
 } from './libraryNavigation';
 import { useMobileViewport } from '@/hooks/useMobileViewport';
+import {
+  FolderNameDialog,
+  sanitizeFolderName,
+} from '@/features/workspace/FolderNameDialog';
 import { resolveNewFolderParent } from '@/features/workspace/WorkspaceFolderTree';
 import type { CompactAction } from '@/features/inspector/inspectorTypes';
 import type {
@@ -153,6 +157,7 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
   const [activeFolderPath, setActiveFolderPath] = useState<string | null>(null);
   const [searchOverlayOpen, setSearchOverlayOpen] = useState(false);
   const [searchOverlayNonce, setSearchOverlayNonce] = useState(0);
+  const [createFolderOpen, setCreateFolderOpen] = useState(false);
   startPluginRuntime();
   const platform = getPlatform();
   const toolbarImportCommand = uiRegistry
@@ -452,15 +457,22 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
     uploadButtonRef.current?.open();
   }, []);
 
-  const handleEmptyNewSubfolder = useCallback(async () => {
-    const name = window.prompt(t('workspace.newFolderPrompt'));
-    if (!name?.trim()) return;
-    const safe = name.trim().replace(/[/\\]/g, '_');
-    const parent = resolveNewFolderParent(selectedFolderPath);
-    const target = parent ? `${parent}/${safe}` : safe;
-    await createLocalFolder(target);
-    setSelectedFolderPath(target);
-  }, [createLocalFolder, selectedFolderPath, setSelectedFolderPath, t]);
+  const handleEmptyNewSubfolder = useCallback(() => {
+    setCreateFolderOpen(true);
+  }, []);
+
+  const submitEmptyNewSubfolder = useCallback(
+    async (rawName: string) => {
+      const safe = sanitizeFolderName(rawName);
+      if (!safe) return;
+      const parent = resolveNewFolderParent(selectedFolderPath);
+      const target = parent ? `${parent}/${safe}` : safe;
+      await createLocalFolder(target);
+      setSelectedFolderPath(target);
+      setCreateFolderOpen(false);
+    },
+    [createLocalFolder, selectedFolderPath, setSelectedFolderPath],
+  );
 
   const childFolders = useMemo(
     () => libraryChildFolders(indexPaths, localFolders, selectedFolderPath),
@@ -970,6 +982,17 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
           hasRemoteConnection={hasRemoteConnection}
         />
       ) : null}
+
+      <FolderNameDialog
+        open={createFolderOpen}
+        title={t('workspace.newSubfolder')}
+        initialValue=""
+        inputLabel={t('workspace.newFolderPrompt')}
+        confirmLabel={t('common.confirm')}
+        cancelLabel={t('common.cancel')}
+        onClose={() => setCreateFolderOpen(false)}
+        onSubmit={submitEmptyNewSubfolder}
+      />
     </div>
   );
 };

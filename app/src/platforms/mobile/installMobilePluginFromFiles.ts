@@ -1,4 +1,5 @@
 import { parseDiskPluginManifest } from '@pixuli/core/plugin-runtime';
+import { writeMobilePluginText } from './mobilePluginFileIo';
 import {
   createMobilePluginsFs,
   ensureMobilePluginsRoot,
@@ -86,9 +87,7 @@ export async function installMobilePluginFromFiles(
     }
 
     await ensureMobilePluginsRoot();
-    const { Filesystem, Directory, Encoding } = await import(
-      '@capacitor/filesystem'
-    );
+    const { Filesystem, Directory } = await import('@capacitor/filesystem');
     const destRoot = `${MOBILE_PLUGINS_DIR}/${pluginDirName(manifest.id)}`;
 
     try {
@@ -122,12 +121,7 @@ export async function installMobilePluginFromFiles(
         }
       }
       const text = await file.text();
-      await Filesystem.writeFile({
-        path: target,
-        directory: Directory.Data,
-        data: text,
-        encoding: Encoding.UTF8,
-      });
+      await writeMobilePluginText(target, text);
     }
 
     // 确保 FS 适配器可被后续 discover 使用

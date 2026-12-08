@@ -1,0 +1,106 @@
+.folder-name-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.folder-name-dialog {
+  width: 100%;
+  max-width: 24rem;
+  padding: 1.15rem 1.25rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--pix-bg-elevated, #fff);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+}
+
+.folder-name-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.folder-name-dialog-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--pix-fg, #111);
+}
+
+.folder-name-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--pix-fg-muted, #6b7280);
+  cursor: pointer;
+}
+
+.folder-name-dialog-close:hover {
+  color: var(--pix-fg, #111);
+  background: var(--pix-bg-subtle, rgba(15, 23, 42, 0.06));
+}
+
+.folder-name-dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.folder-name-dialog-field label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--pix-fg-secondary, #374151);
+}
+
+.folder-name-dialog-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--pix-border-strong, #d1d5db);
+  border-radius: 0.5rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--pix-fg, #111);
+  background: var(--pix-bg, #fff);
+}
+
+.folder-name-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.folder-name-dialog-actions button {
+  min-height: 2.25rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--pix-border, #e5e7eb);
+  background: var(--pix-bg, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.folder-name-dialog-actions button[type='submit'] {
+  border-color: transparent;
+  background: var(--pix-violet, #6d5efc);
+  color: #fff;
+}
+
+.folder-name-dialog-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

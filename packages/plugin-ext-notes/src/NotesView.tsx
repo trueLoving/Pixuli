@@ -4,9 +4,11 @@ import {
   AUTOSAVE_MS,
   DEFAULT_ROOT,
   STYLE_ID,
+  WORKSPACE_ROOT_LABEL,
   assetDisplayName,
   buildFileTree,
   fileDisplayName,
+  formatRootInput,
   isNotePath,
   normalizeRoot,
   noteFilePath,
@@ -111,7 +113,9 @@ function TreeNode({
 
 export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const [root, setRoot] = useState(() => readStoredRoot());
-  const [rootDraft, setRootDraft] = useState(() => readStoredRoot());
+  const [rootDraft, setRootDraft] = useState(() =>
+    formatRootInput(readStoredRoot()),
+  );
   const [folders, setFolders] = useState<string[]>([]);
   const [tree, setTree] = useState<FileTreeNode | null>(null);
   const [mdPaths, setMdPaths] = useState<string[]>([]);
@@ -154,11 +158,21 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       vault.list(),
       vault.listFolders(),
     ]);
-    const availableFolders = folderList
-      .map(normalizeRoot)
-      .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b, 'zh'));
-    if (!availableFolders.includes(base)) availableFolders.unshift(base);
+    const availableFolders = [
+      '',
+      ...folderList
+        .map(normalizeRoot)
+        .filter(folder => folder && folder !== base),
+    ]
+      .filter((folder, index, all) => all.indexOf(folder) === index)
+      .sort((a, b) => {
+        if (a === '') return -1;
+        if (b === '') return 1;
+        return a.localeCompare(b, 'zh');
+      });
+    if (!availableFolders.includes(base)) {
+      availableFolders.unshift(base);
+    }
     const noteEntries = entries.filter(
       entry => !entry.deletedAt && isNotePath(base, entry.relativePath),
     );
@@ -313,10 +327,12 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     setBusy(true);
     setMessage('');
     try {
-      await api.app.getVault().createFolder(next);
+      if (next) {
+        await api.app.getVault().createFolder(next);
+      }
       writeStoredRoot(next);
       setRoot(next);
-      setRootDraft(next);
+      setRootDraft(formatRootInput(next));
       setSelected(null);
       selectedRef.current = null;
       await bootstrap(next);
@@ -333,7 +349,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     setMessage('');
     try {
       const vault = api.app.getVault();
-      await vault.createFolder(root);
+      if (root) {
+        await vault.createFolder(root);
+      }
       const path = noteFilePath(root, '', mdPaths, root);
       const diskName = fileDisplayName(path);
       const file = new File(['\n'], diskName, {
@@ -367,7 +385,13 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     .filter(Boolean)
     .join(' ');
 
-  const folderOptions = [...new Set([rootDraft, ...folders])];
+  const folderOptions = [
+    ...new Set([
+      WORKSPACE_ROOT_LABEL,
+      rootDraft,
+      ...folders.map(formatRootInput),
+    ]),
+  ];
 
   return (
     <section className={className}>
@@ -380,7 +404,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               list="ext-notes-folder-options"
               value={rootDraft}
               aria-label={t(textKey('folderHint'))}
-              placeholder={DEFAULT_ROOT}
+              placeholder={`${DEFAULT_ROOT} 或 ${WORKSPACE_ROOT_LABEL}`}
               onChange={event => setRootDraft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter') {
