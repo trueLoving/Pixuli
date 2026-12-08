@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { showError, showSuccess } from '@/ui/feedback/toast';
+import { isNativeMobile } from '@/platforms/platform';
 import {
   canInstallOfflinePlugins,
   canUninstallOfflinePlugins,
@@ -352,7 +353,10 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
               ref={packageInputRef}
               type="file"
               className="hidden"
-              accept=".pixuli-plugin,.zip,application/zip"
+              // Android WebView 对自定义扩展名过滤很严，移动端放宽后在解包阶段校验
+              accept={
+                isNativeMobile() ? '*/*' : '.pixuli-plugin,.zip,application/zip'
+              }
               onChange={event => {
                 const file = event.target.files?.[0];
                 event.target.value = '';

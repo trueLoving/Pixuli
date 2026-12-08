@@ -1,3 +1,7 @@
+import {
+  FolderNameDialog,
+  sanitizeFolderName,
+} from '@/features/workspace/FolderNameDialog';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useUIStore } from '@/stores/uiStore';
 import { ChevronLeft, CornerLeftUp, Folder } from 'lucide-react';
@@ -50,6 +54,11 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
     x: number;
     y: number;
   } | null>(null);
+  const [nameDialog, setNameDialog] = useState<{
+    mode: 'create' | 'rename';
+    path: string;
+    initialValue: string;
+  } | null>(null);
   const longPressRef = useRef<number | null>(null);
   const longPressFiredRef = useRef(false);
   const longPressOriginRef = useRef<{ x: number; y: number } | null>(null);
@@ -93,22 +102,44 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
     setFolderMenu({ path, sheet, x, y });
   };
 
-  const handleCreate = async (parent: string) => {
+  const openCreateDialog = (parent: string) => {
     setFolderMenu(null);
-    const name = window.prompt(t('workspace.newFolderPrompt'));
-    if (!name?.trim()) return;
-    const safe = name.trim().replace(/[/\\]/g, '_');
-    const target = parent ? `${parent}/${safe}` : safe;
-    await createLocalFolder(target);
-    setSelectedFolderPath(target);
+    setNameDialog({
+      mode: 'create',
+      path: parent,
+      initialValue: '',
+    });
   };
 
-  const handleRename = async (path: string) => {
+  const openRenameDialog = (path: string) => {
     setFolderMenu(null);
+    setNameDialog({
+      mode: 'rename',
+      path,
+      initialValue: path.split('/').pop() || path,
+    });
+  };
+
+  const submitNameDialog = async (rawName: string) => {
+    if (!nameDialog) return;
+    const safe = sanitizeFolderName(rawName);
+    if (!safe) return;
+
+    if (nameDialog.mode === 'create') {
+      const parent = nameDialog.path;
+      const target = parent ? `${parent}/${safe}` : safe;
+      await createLocalFolder(target);
+      setSelectedFolderPath(target);
+      setNameDialog(null);
+      return;
+    }
+
+    const path = nameDialog.path;
     const currentName = path.split('/').pop() || path;
-    const name = window.prompt(t('workspace.renameFolderPrompt'), currentName);
-    if (!name?.trim() || name.trim() === currentName) return;
-    const safe = name.trim().replace(/[/\\]/g, '_');
+    if (safe === currentName) {
+      setNameDialog(null);
+      return;
+    }
     const parent = path.includes('/')
       ? path.slice(0, path.lastIndexOf('/'))
       : '';
@@ -124,6 +155,7 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
           : `${next}/${selectedFolderPath.slice(path.length + 1)}`,
       );
     }
+    setNameDialog(null);
   };
 
   const handleDelete = async (path: string) => {
@@ -342,7 +374,7 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
               type="button"
               role="menuitem"
               className="library-sheet-action"
-              onClick={() => void handleRename(folderMenu.path)}
+              onClick={() => openRenameDialog(folderMenu.path)}
             >
               {t('workspace.renameFolder')}
             </button>
@@ -350,7 +382,7 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
               type="button"
               role="menuitem"
               className="library-sheet-action"
-              onClick={() => void handleCreate(folderMenu.path)}
+              onClick={() => openCreateDialog(folderMenu.path)}
             >
               {t('image.library.newSubfolder')}
             </button>
@@ -365,6 +397,25 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
           </div>
         </>
       ) : null}
+
+      <FolderNameDialog
+        open={Boolean(nameDialog)}
+        title={
+          nameDialog?.mode === 'rename'
+            ? t('workspace.renameFolder')
+            : t('image.library.newSubfolder')
+        }
+        initialValue={nameDialog?.initialValue ?? ''}
+        inputLabel={
+          nameDialog?.mode === 'rename'
+            ? t('workspace.renameFolderPrompt')
+            : t('workspace.newFolderPrompt')
+        }
+        confirmLabel={t('common.confirm')}
+        cancelLabel={t('common.cancel')}
+        onClose={() => setNameDialog(null)}
+        onSubmit={submitNameDialog}
+      />
     </>
   );
 };

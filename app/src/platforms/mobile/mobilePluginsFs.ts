@@ -1,13 +1,12 @@
 import type { ExternalLoaderFs } from '@/plugins/externalLoader';
+import { readMobilePluginText } from './mobilePluginFileIo';
 
 /** Capacitor `Directory.Data` 下的用户插件根目录（对齐 Desktop `userData/plugins`） */
 export const MOBILE_PLUGINS_DIR = 'plugins';
 
 async function getFilesystem() {
-  const { Filesystem, Directory, Encoding } = await import(
-    '@capacitor/filesystem'
-  );
-  return { Filesystem, Directory, Encoding };
+  const { Filesystem, Directory } = await import('@capacitor/filesystem');
+  return { Filesystem, Directory };
 }
 
 function normalizeRelativePath(path: string): string {
@@ -71,14 +70,6 @@ export function createMobilePluginsFs(): ExternalLoaderFs {
         return false;
       }
     },
-    readText: async filePath => {
-      const { Filesystem, Directory, Encoding } = await getFilesystem();
-      const result = await Filesystem.readFile({
-        path: normalizeRelativePath(filePath),
-        directory: Directory.Data,
-        encoding: Encoding.UTF8,
-      });
-      return String(result.data);
-    },
+    readText: async filePath => readMobilePluginText(filePath),
   };
 }

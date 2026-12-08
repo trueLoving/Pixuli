@@ -11,7 +11,7 @@ const LOCALES = {
     back: '返回',
     folder: '笔记文件夹',
     folderApply: '使用',
-    folderHint: '选择或输入工作区文件夹，默认 note',
+    folderHint: '选择或输入工作区文件夹；填 / 表示工作区根，默认 note',
     empty: '这个文件夹里还没有 Markdown。新建一篇，或换一个文件夹。',
     placeholder: '开始写笔记…',
     titlePlaceholder: '文件名',
@@ -28,7 +28,8 @@ const LOCALES = {
     back: 'Back',
     folder: 'Notes folder',
     folderApply: 'Use',
-    folderHint: 'Pick or type a workspace folder (default: note)',
+    folderHint:
+      'Pick or type a workspace folder; use / for workspace root (default: note)',
     empty:
       'No Markdown in this folder yet. Create one, or pick another folder.',
     placeholder: 'Start writing…',
@@ -73,7 +74,7 @@ export function createRuntimePlugin(): RuntimePlugin {
     manifest: {
       id: PLUGIN_ID,
       name: '笔记',
-      version: '0.3.6',
+      version: '0.3.7',
       origin: 'external',
       capabilities: ['feature'],
       platforms: ['desktop', 'mobile'],
@@ -106,11 +107,14 @@ export {
   assetDisplayName,
   buildFileTree,
   fileDisplayName,
+  formatRootInput,
   isNotePath,
+  joinRelative,
   noteFileNameFromTitle,
   noteFilePath,
   normalizeRoot,
   sanitizeAssetDisplayName,
   sanitizeNoteTitle,
   stemOf,
+  WORKSPACE_ROOT_LABEL,
 } from './helpers';
