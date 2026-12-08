@@ -1,13 +1,12 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import React, { useLayoutEffect, useRef } from 'react';
 import { useActivityBarStore } from '@/layouts/activityBarStore';
-import {
-  isActivityBarPinned,
-  type ActivityBarItemId,
-} from '@/layouts/activityBarPrefs';
+import { useResolvedActivityBar } from '@/layouts/useResolvedActivityBar';
+import { isActivityBarPinned } from '@/layouts/activityBarPrefs';
+import { useActivityViews } from '@/plugins/useActivityViews';
 import './SettingsActivityBarPanel.css';
 
-const LABEL_KEYS: Record<ActivityBarItemId, string> = {
+const LABEL_KEYS: Record<string, string> = {
   library: 'sidebar.library',
   sync: 'sidebar.sync',
   keyboard: 'sidebar.keyboardShortcuts',
@@ -20,7 +19,8 @@ export function SettingsActivityBarPanel({
 }: {
   t: (key: string) => string;
 }) {
-  const entries = useActivityBarStore(state => state.entries);
+  const { entries } = useResolvedActivityBar();
+  const views = useActivityViews();
   const move = useActivityBarStore(state => state.move);
   const setVisible = useActivityBarStore(state => state.setVisible);
   const listRef = useRef<HTMLUListElement>(null);
@@ -71,7 +71,11 @@ export function SettingsActivityBarPanel({
         className="activity-order-list divide-y divide-gray-200 rounded-lg border border-gray-200"
       >
         {entries.map((entry, index) => {
-          const label = t(LABEL_KEYS[entry.id]);
+          const labelKey =
+            LABEL_KEYS[entry.id] ??
+            views.find(view => view.id === entry.id)?.labelKey ??
+            entry.id;
+          const label = t(labelKey);
           const pinned = isActivityBarPinned(entry.id);
           return (
             <li

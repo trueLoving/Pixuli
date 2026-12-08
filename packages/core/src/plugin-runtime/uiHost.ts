@@ -137,6 +137,20 @@ export interface PluginUiHost {
     component: unknown;
   }): void;
   /**
+   * 活动栏视图。壳负责图标、排序和显隐；选中后主区域只渲染 component。
+   * icon / component 为 unknown，避免 core 依赖 React。
+   */
+  registerActivityView(contribution: {
+    id: string;
+    pluginId: string;
+    labelKey: string;
+    /** 越小越靠前；仅在活动栏里还没有这项时用于追加 */
+    order?: number;
+    icon?: unknown;
+    component: unknown;
+  }): void;
+  unregisterActivityView(id: string): boolean;
+  /**
    * 注册插件自有语言包（按 pluginId 嵌到 `plugin.<id>.*`）。
    * App i18n 负责合并；卸载时 unregisterLocales。
    */
@@ -168,6 +182,7 @@ export function createEmptyPluginUiHost(
     registerSettingsSection() {},
     registerCommand() {},
     registerOverlay() {},
+    registerActivityView() {},
     registerLocales() {},
     unregisterPreview() {
       return false;
@@ -194,6 +209,9 @@ export function createEmptyPluginUiHost(
       return false;
     },
     unregisterOverlay() {
+      return false;
+    },
+    unregisterActivityView() {
       return false;
     },
     unregisterLocales() {

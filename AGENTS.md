@@ -33,6 +33,7 @@ packages/plugin-kind-video/    → @pixuli/kind-video
 packages/plugin-kind-image/    → @pixuli/kind-image
 packages/plugin-feature-lan-share/ → @pixuli/feature-lan-share
 packages/plugin-feature-operation-log/ → @pixuli/feature-operation-log
+packages/plugin-ext-notes/ → @pixuli/ext-notes（外部安装，仅 Desktop / Mobile）
 ```
 
 连接 UI：`@pixuli/storage-github/ui`、`@pixuli/storage-gitee/ui`（各自维护，无共享 git-ui 包）。

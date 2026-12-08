@@ -65,6 +65,42 @@ describe('UiContributionRegistry', () => {
     expect(reg.resolveSettingsSection('feat.demo')).toBeUndefined();
   });
 
+  it('registers activity views and rejects builtin ids', () => {
+    const reg = new DefaultUiContributionRegistry();
+    const listener = vi.fn();
+    const unsubscribe = reg.subscribeActivityViews(listener);
+    reg.registerActivityView({
+      id: 'library',
+      pluginId: 'demo',
+      labelKey: 'library',
+      component: () => null,
+    });
+    reg.registerActivityView({
+      id: 'demo.reader',
+      pluginId: 'demo',
+      labelKey: 'plugin.demo.reader',
+      order: 2,
+      component: () => null,
+    });
+    reg.registerActivityView({
+      id: 'demo.notes',
+      pluginId: 'demo',
+      labelKey: 'plugin.demo.notes',
+      order: 1,
+      component: () => null,
+    });
+    expect(reg.listActivityViews().map(view => view.id)).toEqual([
+      'demo.notes',
+      'demo.reader',
+    ]);
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(reg.unregisterActivityView('demo.reader')).toBe(true);
+    expect(reg.listActivityViews().map(view => view.id)).toEqual([
+      'demo.notes',
+    ]);
+    unsubscribe();
+  });
+
   it('returns undefined when nothing matches', () => {
     const reg = new DefaultUiContributionRegistry();
     expect(

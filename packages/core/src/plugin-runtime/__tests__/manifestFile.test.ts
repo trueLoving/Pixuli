@@ -43,4 +43,21 @@ describe('parseDiskPluginManifest', () => {
       }),
     ).toThrow(/capabilities/);
   });
+
+  it('accepts a feature plugin limited to desktop and mobile', () => {
+    expect(
+      parseDiskPluginManifest({
+        id: 'ext.notes',
+        name: '笔记',
+        version: '0.1.0',
+        main: 'main.mjs',
+        capabilities: ['feature'],
+        platforms: ['desktop', 'mobile'],
+      }),
+    ).toMatchObject({
+      id: 'ext.notes',
+      capabilities: ['feature'],
+      platforms: ['desktop', 'mobile'],
+    });
+  });
 });

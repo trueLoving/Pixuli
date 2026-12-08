@@ -3,6 +3,7 @@ import {
   Keyboard,
   LayoutGrid,
   MoreHorizontal,
+  Puzzle,
   RefreshCw,
   Settings,
 } from 'lucide-react';
@@ -21,10 +22,12 @@ import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useMobileViewport } from '@/hooks/useMobileViewport';
 import { getMenuKeyByPath } from '@/router/config';
 import { ROUTES } from '@/router/routes';
+import { useActivityViews } from '@/plugins/useActivityViews';
 import { useUIStore } from '@/stores/uiStore';
-import { useActivityBarStore } from './activityBarStore';
+import { useResolvedActivityBar } from './useResolvedActivityBar';
 import {
   firstVisibleActivityView,
+  isBuiltinActivityBarId,
   MOBILE_ACTIVITY_BAR_MAX,
   type ActivityBarItemId,
 } from './activityBarPrefs';
@@ -47,6 +50,7 @@ type ActivityItem = {
   label: string;
   title?: string;
   icon: ActivityIcon;
+  iconNode?: React.ReactNode;
   onClick: () => void;
   kind: 'view' | 'action' | 'utility' | 'more';
 };
@@ -58,10 +62,12 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   const activeMenu = useUIStore(state => state.activeMenu);
   const setActiveMenu = useUIStore(state => state.setActiveMenu);
   const setCurrentView = useUIStore(state => state.setCurrentView);
+  const currentView = useUIStore(state => state.currentView);
   const openSettingsModal = useUIStore(state => state.openSettingsModal);
   const openKeyboardHelp = useUIStore(state => state.openKeyboardHelp);
   const openWorkspaceModal = useUIStore(state => state.openWorkspaceModal);
-  const entries = useActivityBarStore(state => state.entries);
+  const { entries, pluginViewIds } = useResolvedActivityBar();
+  const activityViews = useActivityViews();
   const bootedRef = useRef(false);
   const sources = useSourceStore(state => state.sources);
   const selectedSourceId = useSourceStore(state => state.selectedSourceId);
@@ -98,6 +104,15 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
     setCurrentView('library');
     navigate(ROUTES.LIBRARY);
   }, [navigate, setActiveMenu, setCurrentView]);
+
+  const openPluginView = useCallback(
+    (id: string) => {
+      setMoreOpen(false);
+      setActiveMenu(id);
+      setCurrentView(id);
+    },
+    [setActiveMenu, setCurrentView],
+  );
 
   const itemsById = useMemo(() => {
     const items: Record<ActivityBarItemId, ActivityItem> = {
@@ -161,14 +176,26 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
     t,
   ]);
 
-  const visibleItems = useMemo(
-    () =>
-      entries
-        .filter(entry => entry.visible)
-        .map(entry => itemsById[entry.id])
-        .filter((item): item is ActivityItem => Boolean(item)),
-    [entries, itemsById],
-  );
+  const visibleItems = useMemo(() => {
+    const viewsById = new Map(activityViews.map(view => [view.id, view]));
+    return entries
+      .filter(entry => entry.visible)
+      .map(entry => {
+        if (isBuiltinActivityBarId(entry.id)) return itemsById[entry.id];
+        const view = viewsById.get(entry.id);
+        if (!view) return undefined;
+        const item: ActivityItem = {
+          id: view.id,
+          label: t(view.labelKey),
+          icon: Puzzle,
+          iconNode: view.icon,
+          onClick: () => openPluginView(view.id),
+          kind: 'view',
+        };
+        return item;
+      })
+      .filter((item): item is ActivityItem => Boolean(item));
+  }, [activityViews, entries, itemsById, openPluginView, t]);
 
   useEffect(() => {
     if (!isMobile || visibleItems.length <= MOBILE_ACTIVITY_BAR_MAX) {
@@ -177,9 +204,24 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   }, [isMobile, visibleItems.length]);
 
   useEffect(() => {
+    if (
+      currentView !== 'library' &&
+      !activityViews.some(view => view.id === currentView)
+    ) {
+      setActiveMenu('library');
+      setCurrentView('library');
+    }
+  }, [activityViews, currentView, setActiveMenu, setCurrentView]);
+
+  useEffect(() => {
     if (bootedRef.current) return;
     bootedRef.current = true;
-    const firstViewId = firstVisibleActivityView(entries);
+    const firstViewId = firstVisibleActivityView(entries, pluginViewIds);
+    if (firstViewId && firstViewId !== 'library') {
+      setActiveMenu(firstViewId);
+      setCurrentView(firstViewId);
+      return;
+    }
     if (firstViewId !== 'library') return;
     const current = getMenuKeyByPath(window.location.pathname);
     if (current === 'library') {
@@ -188,14 +230,25 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
       return;
     }
     if (!current) navigateToLibrary();
-  }, [entries, navigateToLibrary, setActiveMenu, setCurrentView]);
+  }, [
+    entries,
+    navigateToLibrary,
+    pluginViewIds,
+    setActiveMenu,
+    setCurrentView,
+  ]);
 
   const renderBarItem = (item: ActivityItem, opts?: { expanded?: boolean }) => {
     const Icon = item.icon;
     const isSettings = item.id === 'settings';
     const isMore = item.kind === 'more';
     const isActive =
-      !isSettings && !isMore && item.id !== 'sync' && activeMenu === item.id;
+      item.kind === 'view'
+        ? currentView === item.id
+        : !isSettings &&
+          !isMore &&
+          item.id !== 'sync' &&
+          activeMenu === item.id;
     const isBusy = item.id === 'sync' && syncBusy;
     const showMoreBadge = isMore && !moreOpen && (syncBusy || pendingPush > 0);
     const caption = item.title ?? item.label;
@@ -220,11 +273,20 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
         aria-busy={isBusy || undefined}
         onClick={item.onClick}
       >
-        <Icon
-          size={22}
-          className={`activity-bar-icon ${isBusy ? 'activity-bar-spin' : ''}`.trim()}
-          aria-hidden
-        />
+        {item.iconNode ? (
+          <span
+            className={`activity-bar-icon ${isBusy ? 'activity-bar-spin' : ''}`.trim()}
+            aria-hidden
+          >
+            {item.iconNode}
+          </span>
+        ) : (
+          <Icon
+            size={22}
+            className={`activity-bar-icon ${isBusy ? 'activity-bar-spin' : ''}`.trim()}
+            aria-hidden
+          />
+        )}
         {isBusy ? (
           <span className="activity-bar-badge">
             {t('workspace.syncingShort')}

@@ -15,42 +15,64 @@ export type ActivityBarItemId = (typeof ACTIVITY_BAR_CATALOG)[number]['id'];
 export type ActivityBarItemKind = (typeof ACTIVITY_BAR_CATALOG)[number]['kind'];
 
 export type ActivityBarEntry = {
-  id: ActivityBarItemId;
+  id: string;
   visible: boolean;
 };
 
 const CATALOG_IDS = new Set<string>(ACTIVITY_BAR_CATALOG.map(item => item.id));
 
 /** 设置是重新配置活动栏的入口，不能从栏上拿掉。 */
-const PINNED_VISIBLE_IDS = new Set<ActivityBarItemId>(['settings']);
+const PINNED_VISIBLE_IDS = new Set<string>(['settings']);
 
-export function isActivityBarPinned(id: ActivityBarItemId): boolean {
+export function isBuiltinActivityBarId(id: string): id is ActivityBarItemId {
+  return CATALOG_IDS.has(id);
+}
+
+export function isActivityBarPinned(id: string): boolean {
   return PINNED_VISIBLE_IDS.has(id);
 }
 
 export function activityBarItemKind(
   id: string,
+  pluginViewIds: readonly string[] = [],
 ): ActivityBarItemKind | undefined {
-  return ACTIVITY_BAR_CATALOG.find(item => item.id === id)?.kind;
+  const builtin = ACTIVITY_BAR_CATALOG.find(item => item.id === id)?.kind;
+  if (builtin) return builtin;
+  if (pluginViewIds.includes(id)) return 'view';
+  return undefined;
 }
 
 export function defaultActivityBarEntries(): ActivityBarEntry[] {
   return ACTIVITY_BAR_CATALOG.map(item => ({ id: item.id, visible: true }));
 }
 
+function entryId(item: unknown): string | null {
+  if (!item || typeof item !== 'object') return null;
+  const id = (item as { id?: unknown }).id;
+  if (typeof id !== 'string') return null;
+  const key = id.trim();
+  return key ? key : null;
+}
+
+function pinActivityBarEntries(
+  entries: ActivityBarEntry[],
+): ActivityBarEntry[] {
+  return entries.map(entry =>
+    PINNED_VISIBLE_IDS.has(entry.id) ? { ...entry, visible: true } : entry,
+  );
+}
+
+/** 保留已保存的未知 id（插件视图），并补齐内置项。 */
 export function normalizeActivityBarEntries(raw: unknown): ActivityBarEntry[] {
   const seen = new Set<string>();
   const entries: ActivityBarEntry[] = [];
   if (Array.isArray(raw)) {
     for (const item of raw) {
-      if (!item || typeof item !== 'object') continue;
-      const id = (item as { id?: unknown }).id;
-      if (typeof id !== 'string' || !CATALOG_IDS.has(id) || seen.has(id)) {
-        continue;
-      }
+      const id = entryId(item);
+      if (!id || seen.has(id)) continue;
       seen.add(id);
       entries.push({
-        id: id as ActivityBarItemId,
+        id,
         visible: (item as { visible?: unknown }).visible !== false,
       });
     }
@@ -60,15 +82,40 @@ export function normalizeActivityBarEntries(raw: unknown): ActivityBarEntry[] {
       entries.push({ id: item.id, visible: true });
     }
   }
-  return entries.map(entry =>
-    PINNED_VISIBLE_IDS.has(entry.id) ? { ...entry, visible: true } : entry,
+  return pinActivityBarEntries(entries);
+}
+
+/**
+ * 只留下内置项和当前已注册的插件视图。
+ * 未注册的 id 从栏上消失；新注册的视图追加在末尾。
+ */
+export function resolveActivityBarEntries(
+  entries: readonly ActivityBarEntry[],
+  pluginViewIds: readonly string[],
+): ActivityBarEntry[] {
+  const live = new Set<string>();
+  for (const id of pluginViewIds) {
+    const key = id.trim();
+    if (!key || CATALOG_IDS.has(key)) continue;
+    live.add(key);
+  }
+  const kept = normalizeActivityBarEntries(entries).filter(
+    entry => CATALOG_IDS.has(entry.id) || live.has(entry.id),
   );
+  const seen = new Set(kept.map(entry => entry.id));
+  const next = kept.slice();
+  for (const id of live) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    next.push({ id, visible: true });
+  }
+  return pinActivityBarEntries(next);
 }
 
 export function reorderActivityBarEntry(
   entries: ActivityBarEntry[],
-  id: ActivityBarItemId,
-  beforeId: ActivityBarItemId,
+  id: string,
+  beforeId: string,
 ): ActivityBarEntry[] {
   if (id === beforeId) return entries;
   const from = entries.findIndex(entry => entry.id === id);
@@ -83,7 +130,7 @@ export function reorderActivityBarEntry(
 
 export function placeActivityBarEntry(
   entries: ActivityBarEntry[],
-  id: ActivityBarItemId,
+  id: string,
   toIndex: number,
 ): ActivityBarEntry[] {
   const from = entries.findIndex(entry => entry.id === id);
@@ -104,7 +151,7 @@ export function placeActivityBarEntry(
 
 export function moveActivityBarEntry(
   entries: ActivityBarEntry[],
-  id: ActivityBarItemId,
+  id: string,
   direction: -1 | 1,
 ): ActivityBarEntry[] {
   const index = entries.findIndex(entry => entry.id === id);
@@ -144,9 +191,11 @@ export function writeActivityBarEntries(
 
 export function firstVisibleActivityView(
   entries: ActivityBarEntry[],
-): ActivityBarItemId | null {
+  pluginViewIds: readonly string[] = [],
+): string | null {
   const match = entries.find(
-    entry => entry.visible && activityBarItemKind(entry.id) === 'view',
+    entry =>
+      entry.visible && activityBarItemKind(entry.id, pluginViewIds) === 'view',
   );
   return match?.id ?? null;
 }

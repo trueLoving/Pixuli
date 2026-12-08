@@ -8,11 +8,13 @@ import './i18n';
 import './index.css';
 import { loading } from './boot/loading';
 import { createAppPluginAppApi } from '@/plugins/createAppPluginAppApi';
+import { installHostReact } from '@/plugins/installHostReact';
 import { setPluginAppApi } from '@/plugins/pluginAppApiHolder';
 import { startPluginRuntime } from '@/plugins/runtime';
 
 function mountApp() {
   loading();
+  installHostReact();
   setPluginAppApi(createAppPluginAppApi());
   startPluginRuntime();
 

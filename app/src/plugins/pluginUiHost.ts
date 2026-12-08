@@ -9,6 +9,7 @@ import {
 } from './pluginLocales';
 import {
   uiRegistry,
+  type ActivityViewContribution,
   type FeatureCommandContribution,
   type FeatureOverlayContribution,
   type FeatureSettingsSectionContribution,
@@ -58,6 +59,9 @@ export function createAppPluginUiHost(
     registerOverlay(contribution) {
       uiRegistry.registerOverlay(contribution as FeatureOverlayContribution);
     },
+    registerActivityView(contribution) {
+      uiRegistry.registerActivityView(contribution as ActivityViewContribution);
+    },
     registerLocales(contribution) {
       registerPluginLocales(contribution);
     },
@@ -87,6 +91,9 @@ export function createAppPluginUiHost(
     },
     unregisterOverlay(id) {
       return uiRegistry.unregisterOverlay(id);
+    },
+    unregisterActivityView(id) {
+      return uiRegistry.unregisterActivityView(id);
     },
     unregisterLocales(pluginId) {
       return unregisterPluginLocales(pluginId);
