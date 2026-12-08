@@ -6,6 +6,7 @@ import {
 } from '@pixuli/core/plugin-runtime';
 import { getPlatform, isDesktop, isNativeMobile } from '@/platforms/platform';
 import { installMobilePluginFromFiles } from '@/platforms/mobile/installMobilePluginFromFiles';
+import { installMobilePluginFromPackage } from '@/platforms/mobile/installMobilePluginFromPackage';
 import { uninstallMobilePlugin } from '@/platforms/mobile/uninstallMobilePlugin';
 import { loadExternalPlugins } from './loadExternalPlugins';
 import { pluginRuntime } from './runtime';
@@ -29,14 +30,18 @@ export type OfflineUninstallResult = {
   error?: string;
 };
 
+function hasDesktopOfflineInstallApi(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    (typeof window.pluginsAPI?.installFromDirectory === 'function' ||
+      typeof window.pluginsAPI?.installFromPackage === 'function')
+  );
+}
+
 /** Web 仅管理 builtin；Desktop（pluginsAPI）/ Mobile 可离线安装 */
 export function canInstallOfflinePlugins(): boolean {
   if (isNativeMobile()) return true;
-  return (
-    isDesktop() &&
-    typeof window !== 'undefined' &&
-    typeof window.pluginsAPI?.installFromDirectory === 'function'
-  );
+  return isDesktop() && hasDesktopOfflineInstallApi();
 }
 
 /** 与离线安装同平台；Desktop 另需 uninstall IPC */
@@ -82,19 +87,33 @@ export async function setPluginEnabled(
 }
 
 /**
- * Desktop：系统目录选择器安装；Mobile：传入 webkitdirectory 的 File 列表。
+ * Desktop：系统目录选择器或插件包选择器；Mobile：文件夹 File 列表或单个插件包 File。
  * 安装后重新扫描 external 并 load 新插件。
  */
 export async function installOfflinePlugin(options?: {
+  source?: 'folder' | 'package';
   mobileFiles?: File[];
+  packageFile?: File;
 }): Promise<OfflineInstallResult> {
   if (!canInstallOfflinePlugins()) {
     return { ok: false, error: 'offline install is not available on Web' };
   }
 
+  const source = options?.source ?? 'folder';
   let result: OfflineInstallResult;
 
-  if (isNativeMobile()) {
+  if (source === 'package') {
+    if (isNativeMobile()) {
+      result = await installMobilePluginFromPackage(options?.packageFile);
+    } else if (isDesktop() && window.pluginsAPI?.installFromPackage) {
+      result = await window.pluginsAPI.installFromPackage();
+    } else {
+      return {
+        ok: false,
+        error: 'plugin package install is not available on this platform',
+      };
+    }
+  } else if (isNativeMobile()) {
     result = await installMobilePluginFromFiles(options?.mobileFiles ?? []);
   } else if (isDesktop() && window.pluginsAPI?.installFromDirectory) {
     result = await window.pluginsAPI.installFromDirectory();

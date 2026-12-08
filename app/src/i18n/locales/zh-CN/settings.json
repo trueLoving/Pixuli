@@ -132,7 +132,7 @@
     "plugins": {
       "title": "插件管理",
       "hintWeb": "Web 端仅可启用或关闭内置插件；不支持安装第三方插件。",
-      "hintDesktopMobile": "可启用或关闭内置与已安装插件；支持从本机目录离线安装与卸载第三方插件。",
+      "hintDesktopMobile": "可启用或关闭内置与已安装插件；支持导入插件包或从文件夹离线安装与卸载。",
       "tabs": {
         "all": "全部",
         "enabled": "启动",
@@ -141,7 +141,9 @@
       },
       "emptyFilter": "当前筛选下没有插件",
       "installHint": "离线安装",
-      "installDetail": "选择含 manifest.json 与入口文件的插件文件夹。当前为离线安装，暂无插件商店。",
+      "installDetail": "推荐导入 .pixuli-plugin（或 .zip）插件包；本机开发也可直接选含 manifest.json 的文件夹。暂无插件商店。",
+      "packageHowTo": "制作：把 plugin/ 里的 manifest.json 与入口文件打成 zip，扩展名改为 .pixuli-plugin。也可用仓库里 packages/plugin-ext-notes 的 pnpm pack:plugin。",
+      "installFromPackage": "导入插件包",
       "installFromFolder": "从文件夹安装",
       "installing": "正在安装…",
       "installSuccess": "已安装插件 {id}",

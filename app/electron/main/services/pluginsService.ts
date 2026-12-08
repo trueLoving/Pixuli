@@ -2,6 +2,7 @@ import { parseDiskPluginManifest } from '@pixuli/core/plugin-runtime';
 import { app, dialog, ipcMain, protocol } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { unpackPluginPackage } from '../../../src/plugins/pluginPackage';
 
 const SCHEME = 'pixuli-plugin';
 
@@ -190,6 +191,55 @@ export function registerPluginHandlers(): void {
         ok: true,
         canceled: false as const,
         pluginId: manifest.id,
+        directory: destDir,
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return { ok: false, canceled: false as const, error: message };
+    }
+  });
+
+  /**
+   * 离线安装：用户选择 .pixuli-plugin / .zip，解压到 userData/plugins/<id>/。
+   */
+  ipcMain.handle('plugins:installFromPackage', async () => {
+    const picked = await dialog.showOpenDialog({
+      properties: ['openFile'],
+      title: '选择插件包（.pixuli-plugin 或 .zip）',
+      filters: [
+        { name: 'Pixuli Plugin', extensions: ['pixuli-plugin', 'zip'] },
+      ],
+    });
+    if (picked.canceled || picked.filePaths.length === 0) {
+      return { ok: false, canceled: true as const };
+    }
+
+    const packagePath = picked.filePaths[0]!;
+    try {
+      const bytes = new Uint8Array(fs.readFileSync(packagePath));
+      const pack = unpackPluginPackage(bytes);
+      const root = ensurePluginsRoot();
+      const destDir = path.join(root, pluginDirName(pack.manifest.id));
+      fs.rmSync(destDir, { recursive: true, force: true });
+      fs.mkdirSync(destDir, { recursive: true });
+
+      for (const entry of pack.files) {
+        const target = path.join(destDir, entry.relativePath);
+        const resolved = path.resolve(target);
+        if (
+          resolved !== destDir &&
+          !resolved.startsWith(`${destDir}${path.sep}`)
+        ) {
+          throw new Error(`Invalid plugin path: ${entry.relativePath}`);
+        }
+        fs.mkdirSync(path.dirname(resolved), { recursive: true });
+        fs.writeFileSync(resolved, Buffer.from(entry.data));
+      }
+
+      return {
+        ok: true,
+        canceled: false as const,
+        pluginId: pack.manifest.id,
         directory: destDir,
       };
     } catch (err) {

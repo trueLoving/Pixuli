@@ -83,7 +83,16 @@ export function createRuntimePlugin() {
 
 ## 如何安装试用
 
-### Desktop
+### 插件包（推荐跨设备）
+
+```bash
+pnpm pack:plugin examples/plugin-example-kind/plugin
+# → examples/plugin-example-kind/dist/ext.example-kind-0.1.0.pixuli-plugin
+```
+
+Desktop / Mobile：设置 → **插件** → **导入插件包**，选中该文件。
+
+### Desktop（文件夹）
 
 1. 启动 Pixuli Desktop
 2. 设置 → **插件** → **从文件夹安装**
@@ -94,8 +103,8 @@ export function createRuntimePlugin() {
 
 ### Mobile（Android）
 
-1. 将 `plugin/` 整夹放到设备可选取的位置（或开发时用调试手段写入）
-2. 设置 → **插件** → **从文件夹安装**，用系统目录选择选中该文件夹
+1. 将 `.pixuli-plugin` 或 `plugin/` 放到设备可选取的位置
+2. 设置 → **插件** → **导入插件包** 或 **从文件夹安装**
 3. 文件写入应用私有 `Directory.Data/plugins/<id>/` 后加载
 
 两端安装的是**同一目录内容**；无需两套工程。
