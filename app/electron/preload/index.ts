@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('pluginsAPI', {
     ipcRenderer.invoke('plugins:readText', relativePath),
   installFromDirectory: () =>
     ipcRenderer.invoke('plugins:installFromDirectory'),
+  installFromPackage: () => ipcRenderer.invoke('plugins:installFromPackage'),
   uninstall: (pluginId: string) =>
     ipcRenderer.invoke('plugins:uninstall', pluginId),
 });

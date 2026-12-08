@@ -1,4 +1,12 @@
-import { Ban, FolderInput, Package, Power, Puzzle, Trash2 } from 'lucide-react';
+import {
+  Ban,
+  FileArchive,
+  FolderInput,
+  Package,
+  Power,
+  Puzzle,
+  Trash2,
+} from 'lucide-react';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { showError, showSuccess } from '@/ui/feedback/toast';
 import {
@@ -21,13 +29,20 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
   const folderInputRef = useRef<HTMLInputElement>(null);
+  const packageInputRef = useRef<HTMLInputElement>(null);
   const allowInstall = canInstallOfflinePlugins();
   const allowUninstall = canUninstallOfflinePlugins();
   const [activeTab, setActiveTab] = useState<PluginsTab>('all');
-  const useDesktopPicker = useMemo(
+  const useDesktopFolderPicker = useMemo(
     () =>
       typeof window !== 'undefined' &&
       typeof window.pluginsAPI?.installFromDirectory === 'function',
+    [],
+  );
+  const useDesktopPackagePicker = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.pluginsAPI?.installFromPackage === 'function',
     [],
   );
 
@@ -59,10 +74,14 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
     }
   };
 
-  const runInstall = async (mobileFiles?: File[]) => {
+  const runInstall = async (options?: {
+    source?: 'folder' | 'package';
+    mobileFiles?: File[];
+    packageFile?: File;
+  }) => {
     setInstalling(true);
     try {
-      const result = await installOfflinePlugin({ mobileFiles });
+      const result = await installOfflinePlugin(options);
       if (result.canceled) return;
       if (!result.ok) {
         showError(
@@ -268,31 +287,51 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
         <div className="space-y-3">
           <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
             <div className="flex items-center gap-1.5 text-xs text-gray-500">
-              <FolderInput size={14} aria-hidden />
+              <FileArchive size={14} aria-hidden />
               {t('settings.plugins.installHint')}
             </div>
             <p className="mt-1 text-sm text-gray-800">
               {t('settings.plugins.installDetail')}
             </p>
+            <p className="mt-1 text-xs text-gray-500">
+              {t('settings.plugins.packageHowTo')}
+            </p>
           </div>
-          <button
-            type="button"
-            disabled={installing}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
-            onClick={() => {
-              if (useDesktopPicker) {
-                void runInstall();
-                return;
-              }
-              folderInputRef.current?.click();
-            }}
-          >
-            <FolderInput size={14} aria-hidden />
-            {installing
-              ? t('settings.plugins.installing')
-              : t('settings.plugins.installFromFolder')}
-          </button>
-          {!useDesktopPicker ? (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={installing}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+              onClick={() => {
+                if (useDesktopPackagePicker) {
+                  void runInstall({ source: 'package' });
+                  return;
+                }
+                packageInputRef.current?.click();
+              }}
+            >
+              <FileArchive size={14} aria-hidden />
+              {installing
+                ? t('settings.plugins.installing')
+                : t('settings.plugins.installFromPackage')}
+            </button>
+            <button
+              type="button"
+              disabled={installing}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-0"
+              onClick={() => {
+                if (useDesktopFolderPicker) {
+                  void runInstall({ source: 'folder' });
+                  return;
+                }
+                folderInputRef.current?.click();
+              }}
+            >
+              <FolderInput size={14} aria-hidden />
+              {t('settings.plugins.installFromFolder')}
+            </button>
+          </div>
+          {!useDesktopFolderPicker ? (
             <input
               ref={folderInputRef}
               type="file"
@@ -304,7 +343,20 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
                   ? Array.from(event.target.files)
                   : [];
                 event.target.value = '';
-                void runInstall(list);
+                void runInstall({ source: 'folder', mobileFiles: list });
+              }}
+            />
+          ) : null}
+          {!useDesktopPackagePicker ? (
+            <input
+              ref={packageInputRef}
+              type="file"
+              className="hidden"
+              accept=".pixuli-plugin,.zip,application/zip"
+              onChange={event => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                void runInstall({ source: 'package', packageFile: file });
               }}
             />
           ) : null}

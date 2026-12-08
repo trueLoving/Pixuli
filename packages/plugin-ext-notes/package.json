@@ -8,7 +8,8 @@
   "files": ["plugin", "README.md"],
   "scripts": {
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "pack:plugin": "node ../../app/tooling/scripts/pack-pixuli-plugin.mjs ./plugin"
   },
   "devDependencies": {
     "@pixuli/core": "workspace:*",

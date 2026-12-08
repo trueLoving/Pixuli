@@ -72,9 +72,13 @@ command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
   `localStorage`（`pixuli.plugin-runtime.v1`；含 external）。
 - origin：`builtin` | `external`。
 - 设置 → 插件：三端均可启用/关闭已注册插件；**Web 仅 builtin**。Desktop /
-  Mobile 支持离线「从文件夹安装 / 卸载」（复制或删除本机 plugins 目录，再
-  `registerExternal` / `unregisterExternal`；单文件
-  `main`，与 fixture 一致）。商店 UI / 签名仍后置。
+  Mobile 支持离线安装 / 卸载：
+  - **导入插件包**：`.pixuli-plugin`（zip）或 `.zip`；根含 `manifest.json` +
+    `main`；可带一层顶层目录。制作见
+    `app/tooling/scripts/pack-pixuli-plugin.mjs`（`pnpm pack:plugin <pluginDir>`）。
+  - **从文件夹安装**：本机开发覆盖用。
+  - 写入本机 `plugins/<id>/` 后 `registerExternal`；单文件 `main`。商店 UI
+    / 签名仍后置。
 
 ### 1.1 UI 槽位（App 拥有，core 无 React）
 
