@@ -27,18 +27,26 @@ import {
   isWorkspaceAvailable,
 } from '@/platforms/workspacePlatform';
 import { isMobileWorkspaceAdapter } from '@/platforms/mobile/workspaceAdapter';
+import {
+  mobileDeleteWorkspace,
+  parseMobileRootPath,
+} from '@/platforms/mobile/mobileWorkspaceFs';
 import { isWebWorkspaceAdapter } from '@/platforms/web/workspaceAdapter';
 import {
   deleteFsaDirectoryHandle,
   parseFsaRootPath,
 } from '@/platforms/web/fsaWorkspaceFs';
-import { buildReconnectHint } from '@/features/workspace/fsaReconnect';
+import {
+  buildReconnectHint,
+  type WorkspaceReconnectHint,
+} from '@/features/workspace/fsaReconnect';
 import { useUIStore } from '@/stores/uiStore';
 import { getActiveWorkspaceSession } from '@pixuli/core/workspace-session';
 import {
   storedSourcesToWorkspaceBindings,
   type LocalVault,
 } from '@pixuli/core/vault';
+import type { WorkspacePersist } from '@/features/workspace/workspacePersist';
 
 /** 关设置/工作区弹窗并同步提交绘制，避免系统选夹对话框背后仍叠着设置页 */
 function dismissOverlaysBeforeNativePicker(): void {
@@ -70,12 +78,46 @@ export async function cleanupFsaWorkspaceRoot(
   }
 }
 
+/** 卸下不再被会话引用的应用沙箱工作区目录（`mobile://`）；SAF 本机文件夹不删内容。 */
+export async function cleanupMobileSandboxRoot(
+  rootPath: string | null,
+): Promise<void> {
+  if (!rootPath) {
+    return;
+  }
+  const workspaceId = parseMobileRootPath(rootPath);
+  if (!workspaceId) {
+    return;
+  }
+  try {
+    await mobileDeleteWorkspace(workspaceId);
+  } catch {
+    // ignore stale sandbox cleanup errors
+  }
+}
+
+/**
+ * 卸下工作区时的本机清理：
+ * - Web FSA：删 IndexedDB 句柄（不删用户文件夹）
+ * - Mobile 沙箱：递归删除 `Directory.Data/workspaces/<id>/`
+ * - Mobile SAF / Desk 真路径：不删用户文件
+ */
+export async function cleanupDetachedWorkspaceRoot(
+  rootPath: string | null,
+): Promise<void> {
+  await cleanupFsaWorkspaceRoot(rootPath);
+  await cleanupMobileSandboxRoot(rootPath);
+}
+
 async function pickAdapterRoot(
   adapter: ReturnType<typeof getWorkspaceAdapter>,
-  backend?: 'opfs' | 'fsa',
+  backend?: 'opfs' | 'fsa' | 'saf',
 ): Promise<boolean> {
   if (backend === 'fsa' && isWebWorkspaceAdapter(adapter)) {
     return adapter.pickFsaRoot();
+  }
+  if (backend === 'saf' && isMobileWorkspaceAdapter(adapter)) {
+    return adapter.pickSafRoot();
   }
   return adapter.pickRoot();
 }
@@ -262,15 +304,30 @@ export async function resumeLocalWorkspace(
 }
 
 /**
- * 用户手势下恢复 FSA 工作区：先重新授权已保存句柄，失败则请用户再选同一文件夹。
+ * 用户手势下恢复本机文件夹工作区：
+ * - Web FSA：先重新授权已保存句柄，失败则请用户再选同一文件夹
+ * - Mobile SAF：系统可能收回授权，请用户再选同一文件夹
  */
 export async function reconnectWorkspace(
   get: WorkspaceStoreGet,
   set: WorkspaceStoreSet,
 ): Promise<boolean> {
-  if (!isWorkspaceAvailable() || !isWebWorkspaceActive()) {
+  if (!isWorkspaceAvailable()) {
     return false;
   }
+  if (isWebWorkspaceActive()) {
+    return reconnectFsaWorkspace(get, set);
+  }
+  if (isMobileWorkspaceActive()) {
+    return reconnectSafWorkspace(get, set);
+  }
+  return false;
+}
+
+async function reconnectFsaWorkspace(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+): Promise<boolean> {
   const persisted = loadPersistedWorkspace();
   const hint = get().reconnect;
   const rootPath = hint?.rootPath ?? persisted?.rootPath ?? null;
@@ -306,30 +363,7 @@ export async function reconnectWorkspace(
       return false;
     }
 
-    const nextRoot = adapter.getRootPath()!;
-    const folderLabel =
-      readFolderLabel(adapter) ?? persisted.folderLabel ?? undefined;
-    const vault = await openVaultWithRoot(nextRoot);
-    const config = vault.getConfig();
-    savePersistedWorkspace(nextRoot, config.workspaceId, folderLabel);
-    saveWorkspaceModePref('local');
-    set({
-      mode: 'local',
-      rootPath: nextRoot,
-      displayName: folderLabel ?? config.displayName,
-      loading: false,
-      error: null,
-      reconnect: null,
-      syncMessage: null,
-      syncOutcome: null,
-    });
-    await refreshAndPersistRootDisplayPath(nextRoot, rootDisplayPath =>
-      set({ rootDisplayPath }),
-    );
-    await get().syncBindingsFromSources();
-    await get().refreshLocalAssets();
-    await get().refreshSyncStatus();
-    return true;
+    return finishReconnect(get, set, adapter, persisted, hint);
   } catch (error) {
     const message =
       error instanceof Error ? error.message : 'workspace.reconnectFailed';
@@ -345,6 +379,103 @@ export async function reconnectWorkspace(
     });
     return false;
   }
+}
+
+async function reconnectSafWorkspace(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+): Promise<boolean> {
+  const persisted = loadPersistedWorkspace();
+  const hint = get().reconnect;
+  const rootPath = hint?.rootPath ?? persisted?.rootPath ?? null;
+  if (!rootPath?.startsWith('mobile-saf://') || !persisted) {
+    return false;
+  }
+
+  set({ loading: true, error: null });
+  try {
+    resetWorkspaceRuntime();
+    const adapter = getAdapter();
+    if (!isMobileWorkspaceAdapter(adapter)) {
+      set({ loading: false });
+      return false;
+    }
+
+    adapter.setRootPath(rootPath);
+    let restored = await adapter.ensureSafAccess();
+    if (!restored) {
+      restored = await adapter.rebindSafRoot();
+    }
+    if (!restored || !adapter.getRootPath()) {
+      set({
+        loading: false,
+        error: 'workspace.reconnectFailed',
+        reconnect: buildReconnectHint(
+          rootPath,
+          hint?.folderLabel ?? persisted.folderLabel,
+          'Folder permission denied',
+        ),
+      });
+      return false;
+    }
+
+    return finishReconnect(get, set, adapter, persisted, hint);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'workspace.reconnectFailed';
+    set({
+      mode: 'unset',
+      loading: false,
+      error: message,
+      reconnect: buildReconnectHint(
+        rootPath,
+        hint?.folderLabel ?? persisted.folderLabel,
+        message,
+      ),
+    });
+    return false;
+  }
+}
+
+async function finishReconnect(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+  adapter: ReturnType<typeof getAdapter>,
+  persisted: WorkspacePersist,
+  hint: WorkspaceReconnectHint | null,
+): Promise<boolean> {
+  const nextRoot = adapter.getRootPath()!;
+  const folderLabel =
+    readFolderLabel(adapter) ??
+    hint?.folderLabel ??
+    persisted.folderLabel ??
+    undefined;
+  const vault = await openVaultWithRoot(nextRoot);
+  const config = vault.getConfig();
+  savePersistedWorkspace(
+    nextRoot,
+    config.workspaceId,
+    folderLabel,
+    nextRoot.startsWith('mobile-saf://') ? folderLabel : undefined,
+  );
+  saveWorkspaceModePref('local');
+  set({
+    mode: 'local',
+    rootPath: nextRoot,
+    displayName: folderLabel ?? config.displayName,
+    loading: false,
+    error: null,
+    reconnect: null,
+    syncMessage: null,
+    syncOutcome: null,
+  });
+  await refreshAndPersistRootDisplayPath(nextRoot, rootDisplayPath =>
+    set({ rootDisplayPath }),
+  );
+  await get().syncBindingsFromSources();
+  await get().refreshLocalAssets();
+  await get().refreshSyncStatus();
+  return true;
 }
 
 export async function syncBindingsFromSources(
@@ -377,7 +508,7 @@ export async function pickWorkspace(
   set: WorkspaceStoreSet,
   options?: {
     pullAfter?: boolean;
-    backend?: 'opfs' | 'fsa';
+    backend?: 'opfs' | 'fsa' | 'saf';
     /** 新开页签：保留现有会话与其 FSA */
     asNewSession?: boolean;
   },
@@ -430,7 +561,12 @@ export async function pickWorkspace(
       removePersistedWorkspaceSession(previousActiveId);
     }
 
-    savePersistedWorkspace(rootPath, config.workspaceId, folderLabel);
+    savePersistedWorkspace(
+      rootPath,
+      config.workspaceId,
+      folderLabel,
+      rootPath.startsWith('mobile-saf://') ? folderLabel : undefined,
+    );
     saveWorkspaceModePref('local');
 
     if (
@@ -438,7 +574,7 @@ export async function pickWorkspace(
       previousRootPath !== rootPath &&
       !isRootPathReferencedBySessions(previousRootPath)
     ) {
-      await cleanupFsaWorkspaceRoot(previousRootPath);
+      await cleanupDetachedWorkspaceRoot(previousRootPath);
     }
 
     set({
@@ -498,7 +634,7 @@ export async function clearWorkspace(
   }
 
   const { rootPath } = get();
-  await cleanupFsaWorkspaceRoot(rootPath);
+  await cleanupDetachedWorkspaceRoot(rootPath);
   clearPersistedWorkspace();
   resetWorkspaceRuntime();
   set({

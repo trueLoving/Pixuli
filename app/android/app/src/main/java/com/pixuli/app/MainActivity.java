@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PixuliDownloadsPlugin.class);
+        registerPlugin(PixuliSafWorkspacePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

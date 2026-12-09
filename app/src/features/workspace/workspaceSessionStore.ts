@@ -18,7 +18,7 @@ type WorkspaceSessionStoreState = {
   refreshFromPersist: () => void;
   switchTo: (sessionId: string) => Promise<boolean>;
   closeSession: (sessionId: string) => Promise<void>;
-  openNew: (options?: { backend?: 'opfs' | 'fsa' }) => Promise<boolean>;
+  openNew: (options?: { backend?: 'opfs' | 'fsa' | 'saf' }) => Promise<boolean>;
 };
 
 function snapshotFromPersist(): Pick<
