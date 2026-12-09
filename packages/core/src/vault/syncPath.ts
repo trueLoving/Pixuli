@@ -47,7 +47,10 @@ export function isSyncExcludedPath(relativePath: string): boolean {
   );
 }
 
-/** 工作区相对路径；`.pixuli` 或用户忽略下返回 null */
+/**
+ * 推送目标路径（D3 1:1）：始终用当前工作区相对路径。
+ * 旧远端路径若因重命名/移动待删，走 `pendingRemoteDelete`，不经此函数。
+ */
 export function resolveRemotePathForPush(
   entry: {
     relativePath: string;
@@ -55,13 +58,14 @@ export function resolveRemotePathForPush(
   },
   options?: { ignorePatterns?: string[] },
 ): string | null {
+  void entry.remotePath;
   if (isSyncExcludedPath(entry.relativePath)) {
     return null;
   }
   if (isUserSyncIgnored(entry.relativePath, options?.ignorePatterns)) {
     return null;
   }
-  return entry.remotePath ?? entry.relativePath.replace(/\\/g, '/');
+  return entry.relativePath.replace(/\\/g, '/');
 }
 
 /** configRoot 模型：远端相对路径即本地相对路径 */

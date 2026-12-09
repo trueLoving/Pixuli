@@ -396,7 +396,8 @@ export function buildSyncPushItems(
       if (intent === 'delete' || entry.deletedAt) {
         return {
           localRelativePath: relativePath,
-          remotePath,
+          // 软删：删当前路径；若仍挂着未推送的旧远端，优先删旧远端
+          remotePath: entry.pendingRemoteDelete || remotePath,
           action: 'delete' as const,
         };
       }

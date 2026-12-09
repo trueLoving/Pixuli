@@ -26,10 +26,13 @@ export type {
   SyncCheckpointMeta,
 } from './syncCheckpoint';
 export {
+  allocateUniqueRelativePath,
   basename,
   createIndexEntry,
   decodeJson,
   encodeJson,
+  parentDir,
+  sanitizeFileName,
   stablePathId,
   guessMimeType,
   isIngestibleFilePath,

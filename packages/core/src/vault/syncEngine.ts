@@ -931,8 +931,43 @@ async function flushPushQueue(
       mergePushIntent(intents.get(entry.relativePath), intent),
     );
   }
+  const pathChangeDeletes = new Map<
+    string,
+    { localRelativePath: string; remotePath: string }
+  >();
+  for (const entry of entries) {
+    const oldRemote = entry.pendingRemoteDelete?.replace(/\\/g, '/');
+    if (
+      !oldRemote ||
+      isSyncExcludedPath(oldRemote) ||
+      isUserSyncIgnored(oldRemote, ignorePatterns)
+    ) {
+      continue;
+    }
+    pathChangeDeletes.set(oldRemote, {
+      localRelativePath: entry.relativePath,
+      remotePath: oldRemote,
+    });
+  }
+
   for (const op of queue) {
     const entry = await vault.getByPath(op.relativePath);
+    if (op.type === 'delete' && !entry && (op.remotePath || op.relativePath)) {
+      const remote = (op.remotePath || op.relativePath).replace(/\\/g, '/');
+      if (
+        !isSyncExcludedPath(remote) &&
+        !isUserSyncIgnored(remote, ignorePatterns) &&
+        !pathChangeDeletes.has(remote)
+      ) {
+        // 条目循环已按 pendingRemoteDelete 写入时勿覆盖（队列里可能仍是旧路径）
+        const owner = entries.find(item => item.pendingRemoteDelete === remote);
+        pathChangeDeletes.set(remote, {
+          localRelativePath: owner?.relativePath ?? op.relativePath,
+          remotePath: remote,
+        });
+      }
+      continue;
+    }
     if (
       !entry ||
       isSyncExcludedPath(entry.relativePath) ||
@@ -940,7 +975,7 @@ async function flushPushQueue(
     ) {
       continue;
     }
-    if (entry.deletedAt && !entry.remotePath) {
+    if (entry.deletedAt && !entry.remotePath && !entry.pendingRemoteDelete) {
       await vault.removeEntry(op.relativePath);
       continue;
     }
@@ -956,31 +991,49 @@ async function flushPushQueue(
     );
   }
 
-  if (intents.size === 0) {
+  if (intents.size === 0 && pathChangeDeletes.size === 0) {
     await writePushQueue(vault.adapter, keptQueue);
     memoryQueue.length = 0;
     return 0;
   }
 
-  const built = await buildSyncPushItems(
-    vault,
-    binding.bindingId,
-    [...intents.entries()].map(([relativePath, intent]) => ({
-      relativePath,
-      intent,
-    })),
-    readFileBytes,
-    { ignorePatterns },
-  );
+  const built =
+    intents.size === 0
+      ? []
+      : await buildSyncPushItems(
+          vault,
+          binding.bindingId,
+          [...intents.entries()].map(([relativePath, intent]) => ({
+            relativePath,
+            intent,
+          })),
+          readFileBytes,
+          { ignorePatterns },
+        );
 
   const items: Awaited<ReturnType<typeof buildSyncPushItems>> = [];
+  for (const del of pathChangeDeletes.values()) {
+    items.push({
+      localRelativePath: del.localRelativePath,
+      remotePath: del.remotePath,
+      action: 'delete',
+    });
+  }
   for (const item of built) {
     if (item.action === 'delete') {
       const entry = await vault.getByPath(item.localRelativePath);
-      if (!entry?.remotePath) {
+      if (
+        !entry?.deletedAt &&
+        !entry?.remotePath &&
+        !entry?.pendingRemoteDelete
+      ) {
         if (entry) {
           await vault.removeEntry(item.localRelativePath);
         }
+        continue;
+      }
+      // 与 pathChangeDeletes 去重
+      if (pathChangeDeletes.has(item.remotePath)) {
         continue;
       }
     }
@@ -998,7 +1051,14 @@ async function flushPushQueue(
   let pushed = 0;
   for (const item of items) {
     if (item.action === 'delete') {
-      await vault.removeEntry(item.localRelativePath);
+      const entry = await vault.getByPath(item.localRelativePath);
+      if (entry?.deletedAt) {
+        await vault.removeEntry(item.localRelativePath);
+      } else if (entry?.pendingRemoteDelete === item.remotePath) {
+        await vault.updateSyncMeta(item.localRelativePath, {
+          pendingRemoteDelete: undefined,
+        });
+      }
       pushed += 1;
       continue;
     }

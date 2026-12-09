@@ -65,6 +65,11 @@ export interface LocalAssetIndexEntry {
    * 缺省（旧索引）按 upload 处理，避免漏传正文。
    */
   contentDirty?: boolean;
+  /**
+   * 路径变更（重命名/移动）后待删除的旧远端路径。
+   * push 时与新路径 upload 一并提交；成功后清除。
+   */
+  pendingRemoteDelete?: string;
   /** REF-511 #141 */
   captureMetadata?: AssetCaptureMetadata;
 }
@@ -135,16 +140,31 @@ export interface LocalVault {
   renameFolder(fromDir: string, toDir: string): Promise<number>;
   /** 删除文件夹：软删其下文件并移除空文件夹登记（仅本地） */
   deleteFolder(relativeDir: string): Promise<number>;
-  /** 移动单个文件到目标目录（更新 relativePath，仅本地） */
+  /** 移动单个文件到目标目录（更新 relativePath；name=basename；仅本地） */
   moveFile(
     relativePath: string,
     targetDir: string,
+  ): Promise<LocalAssetIndexEntry>;
+  /**
+   * 重命名文件（改磁盘 basename）。`name` 对齐为新 basename；
+   * 已同步则记录 pendingRemoteDelete 并标 pending-push；不自动 push。
+   */
+  renameFile(
+    relativePath: string,
+    nextFileName: string,
   ): Promise<LocalAssetIndexEntry>;
   scan(): Promise<number>;
   updateSyncMeta(
     relativePath: string,
     patch: Partial<
-      Pick<LocalAssetIndexEntry, 'syncState' | 'remotePath' | 'bindingId'>
+      Pick<
+        LocalAssetIndexEntry,
+        | 'syncState'
+        | 'remotePath'
+        | 'bindingId'
+        | 'pendingRemoteDelete'
+        | 'contentDirty'
+      >
     >,
   ): Promise<LocalAssetIndexEntry>;
   /** 写入 bindings；默认按 id 合并，replace 时整表替换（REF-607 P4 sourceStore 同步） */

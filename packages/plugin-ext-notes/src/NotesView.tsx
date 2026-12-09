@@ -282,18 +282,32 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     setMessage('');
     try {
       const vault = api.app.getVault();
+      let livePath = path;
       if (contentDirty) {
-        await vault.writeContent(path, new TextEncoder().encode(body));
+        await vault.writeContent(livePath, new TextEncoder().encode(body));
       }
       if (nameDirty) {
-        await vault.updateMetadata(path, { name: nextName });
+        const currentBase = fileDisplayName(livePath);
+        const extMatch = /\.[^./]+$/.exec(currentBase);
+        const ext = extMatch?.[0] ?? '';
+        const nextFile =
+          ext && !nextName.toLowerCase().endsWith(ext.toLowerCase())
+            ? `${nextName}${ext}`
+            : nextName;
+        if (nextFile !== currentBase) {
+          const renamed = await vault.renameFile(livePath, nextFile);
+          livePath = renamed.relativePath;
+          selectedRef.current = livePath;
+          setSelected(livePath);
+        }
       }
       await api.app.loadAssets();
       setBaseline(body);
       baselineRef.current = body;
-      setTitle(nextName);
-      setNameBaseline(nextName);
-      nameBaselineRef.current = nextName;
+      const finalName = fileDisplayName(livePath);
+      setTitle(finalName);
+      setNameBaseline(finalName);
+      nameBaselineRef.current = finalName;
       await refreshTree(root);
       if (options.toast) api.app.showSuccess(t(textKey('saved')));
     } catch (err) {

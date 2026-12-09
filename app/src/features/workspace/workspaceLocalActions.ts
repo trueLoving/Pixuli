@@ -182,10 +182,18 @@ export async function moveLocalFile(
   set({ loading: true, error: null });
   try {
     const entry = await getWorkspaceVault().moveFile(relativePath, targetDir);
-    await getWorkspaceSyncEngine().enqueuePush({
+    const sync = getWorkspaceSyncEngine();
+    await sync.enqueuePush({
       type: 'upload',
       relativePath: entry.relativePath,
     });
+    if (entry.pendingRemoteDelete) {
+      await sync.enqueuePush({
+        type: 'delete',
+        relativePath: entry.pendingRemoteDelete,
+        remotePath: entry.pendingRemoteDelete,
+      });
+    }
     await get().refreshLocalAssets();
     await get().refreshSyncStatus();
     set({ loading: false, syncMessage: '已移动文件（仅本机）' });
@@ -218,6 +226,13 @@ export async function moveLocalFiles(
           type: 'upload',
           relativePath: entry.relativePath,
         });
+        if (entry.pendingRemoteDelete) {
+          await sync.enqueuePush({
+            type: 'delete',
+            relativePath: entry.pendingRemoteDelete,
+            remotePath: entry.pendingRemoteDelete,
+          });
+        }
         moved += 1;
       }
     }
@@ -316,11 +331,50 @@ export async function updateLocalMetadata(
   }
   set({ loading: true, error: null });
   try {
-    await getWorkspaceVault().updateMetadata(relativePath, patch);
-    await getWorkspaceSyncEngine().enqueuePush({
-      type: 'metadata',
-      relativePath,
-    });
+    const vault = getWorkspaceVault();
+    const sync = getWorkspaceSyncEngine();
+    let path = relativePath;
+    const entry = await vault.getByPath(path);
+    if (!entry) {
+      throw new Error(`文件不存在: ${path}`);
+    }
+
+    // 改名 = 真重命名（磁盘 basename）；与标签/描述分离
+    if (patch.name !== undefined) {
+      const currentBase = entry.relativePath.includes('/')
+        ? entry.relativePath.slice(entry.relativePath.lastIndexOf('/') + 1)
+        : entry.relativePath;
+      const nextName = patch.name.trim();
+      if (nextName && nextName !== currentBase) {
+        const renamed = await vault.renameFile(path, nextName);
+        path = renamed.relativePath;
+        await sync.enqueuePush({
+          type: 'upload',
+          relativePath: path,
+        });
+        if (renamed.pendingRemoteDelete) {
+          await sync.enqueuePush({
+            type: 'delete',
+            relativePath: renamed.pendingRemoteDelete,
+            remotePath: renamed.pendingRemoteDelete,
+          });
+        }
+      }
+    }
+
+    const metaPatch: { tags?: string[]; description?: string } = {};
+    if (patch.tags !== undefined) metaPatch.tags = patch.tags;
+    if (patch.description !== undefined) {
+      metaPatch.description = patch.description;
+    }
+    if (Object.keys(metaPatch).length > 0) {
+      await vault.updateMetadata(path, metaPatch);
+      await sync.enqueuePush({
+        type: 'metadata',
+        relativePath: path,
+      });
+    }
+
     await get().refreshLocalAssets();
     await get().refreshSyncStatus();
     set({ loading: false });
