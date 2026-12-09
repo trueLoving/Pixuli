@@ -85,23 +85,56 @@ export function normalizeActivityBarEntries(raw: unknown): ActivityBarEntry[] {
   return pinActivityBarEntries(entries);
 }
 
+function collectPluginViewIds(ids: readonly string[]): Set<string> {
+  const live = new Set<string>();
+  for (const id of ids) {
+    const key = id.trim();
+    if (!key || CATALOG_IDS.has(key)) continue;
+    live.add(key);
+  }
+  return live;
+}
+
 /**
- * 只留下内置项和当前已注册的插件视图。
+ * 展示用：只留下内置项和当前已注册的插件视图。
  * 未注册的 id 从栏上消失；新注册的视图追加在末尾。
  */
 export function resolveActivityBarEntries(
   entries: readonly ActivityBarEntry[],
   pluginViewIds: readonly string[],
 ): ActivityBarEntry[] {
-  const live = new Set<string>();
-  for (const id of pluginViewIds) {
-    const key = id.trim();
-    if (!key || CATALOG_IDS.has(key)) continue;
-    live.add(key);
-  }
+  const live = collectPluginViewIds(pluginViewIds);
   const kept = normalizeActivityBarEntries(entries).filter(
     entry => CATALOG_IDS.has(entry.id) || live.has(entry.id),
   );
+  const seen = new Set(kept.map(entry => entry.id));
+  const next = kept.slice();
+  for (const id of live) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    next.push({ id, visible: true });
+  }
+  return pinActivityBarEntries(next);
+}
+
+/**
+ * 持久化用：合并当前已注册插件视图，并保留「本会话尚未加载」的已保存插件位。
+ * 避免启动时先 retain([]) 把笔记等外部视图顺序写丢，之后再追加到末尾。
+ * 仅当某插件 id 曾在本会话注册过、现在又不在 live 里时才移除（卸载）。
+ */
+export function reconcileActivityBarEntries(
+  entries: readonly ActivityBarEntry[],
+  livePluginViewIds: readonly string[],
+  previouslyKnownPluginViewIds: readonly string[] = [],
+): ActivityBarEntry[] {
+  const live = collectPluginViewIds(livePluginViewIds);
+  const previouslyKnown = collectPluginViewIds(previouslyKnownPluginViewIds);
+  const kept = normalizeActivityBarEntries(entries).filter(entry => {
+    if (CATALOG_IDS.has(entry.id)) return true;
+    if (live.has(entry.id)) return true;
+    // 尚未在本会话出现过：当作「还没加载完」，保留存储位
+    return !previouslyKnown.has(entry.id);
+  });
   const seen = new Set(kept.map(entry => entry.id));
   const next = kept.slice();
   for (const id of live) {

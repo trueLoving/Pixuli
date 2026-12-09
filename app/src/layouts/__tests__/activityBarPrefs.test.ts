@@ -4,6 +4,7 @@ import {
   moveActivityBarEntry,
   normalizeActivityBarEntries,
   placeActivityBarEntry,
+  reconcileActivityBarEntries,
   reorderActivityBarEntry,
   resolveActivityBarEntries,
 } from '../activityBarPrefs';
@@ -47,6 +48,44 @@ describe('activity bar prefs', () => {
       { id: 'workspaces', visible: true },
       { id: 'notes', visible: true },
     ]);
+  });
+
+  it('keeps saved plugin slots before first load, then drops after uninstall', () => {
+    const stored = normalizeActivityBarEntries([
+      { id: 'settings', visible: true },
+      { id: 'ext.notes', visible: true },
+      { id: 'library', visible: true },
+    ]);
+    // 启动瞬间还没有注册任何插件视图：不要清掉已保存顺序
+    expect(
+      reconcileActivityBarEntries(stored, [], []).map(entry => entry.id),
+    ).toEqual([
+      'settings',
+      'ext.notes',
+      'library',
+      'sync',
+      'keyboard',
+      'workspaces',
+    ]);
+    // 插件加载后仍保持原位
+    expect(
+      reconcileActivityBarEntries(stored, ['ext.notes'], []).map(
+        entry => entry.id,
+      ),
+    ).toEqual([
+      'settings',
+      'ext.notes',
+      'library',
+      'sync',
+      'keyboard',
+      'workspaces',
+    ]);
+    // 本会话曾加载过、现在消失 → 卸载，移除存储位
+    expect(
+      reconcileActivityBarEntries(stored, [], ['ext.notes']).map(
+        entry => entry.id,
+      ),
+    ).toEqual(['settings', 'library', 'sync', 'keyboard', 'workspaces']);
   });
 
   it('keeps settings visible and allows hiding the library', () => {

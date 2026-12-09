@@ -4,8 +4,8 @@ import {
   normalizeActivityBarEntries,
   placeActivityBarEntry,
   readActivityBarEntries,
+  reconcileActivityBarEntries,
   reorderActivityBarEntry,
-  resolveActivityBarEntries,
   writeActivityBarEntries,
   type ActivityBarEntry,
 } from './activityBarPrefs';
@@ -45,9 +45,11 @@ function sameEntries(
 
 export const useActivityBarStore = create<ActivityBarState>((set, get) => {
   const commit = (entries: unknown) => {
-    const next = resolveActivityBarEntries(
+    const known = get().pluginViewIds;
+    const next = reconcileActivityBarEntries(
       normalizeActivityBarEntries(entries),
-      get().pluginViewIds,
+      known,
+      known,
     );
     if (sameEntries(get().entries, next)) return;
     writeActivityBarEntries(next);
@@ -62,9 +64,14 @@ export const useActivityBarStore = create<ActivityBarState>((set, get) => {
       const pluginViewIds = [
         ...new Set(ids.map(id => id.trim()).filter(Boolean)),
       ];
-      const next = resolveActivityBarEntries(get().entries, pluginViewIds);
+      const previousKnown = get().pluginViewIds;
+      const next = reconcileActivityBarEntries(
+        get().entries,
+        pluginViewIds,
+        previousKnown,
+      );
       if (
-        sameIds(get().pluginViewIds, pluginViewIds) &&
+        sameIds(previousKnown, pluginViewIds) &&
         sameEntries(get().entries, next)
       ) {
         return;

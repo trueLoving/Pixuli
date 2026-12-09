@@ -5,7 +5,10 @@ import {
 } from '@pixuli/kind-image';
 import { readAssetBytes } from '@/features/library/assetDownloadService';
 import { resolveImportTargetDir } from '@/features/workspace/workspaceLocalFs';
-import { getWorkspaceVault } from '@/features/workspace/workspaceRuntime';
+import {
+  getWorkspaceSyncEngine,
+  getWorkspaceVault,
+} from '@/features/workspace/workspaceRuntime';
 import {
   getWorkspaceAdapter,
   isWorkspaceAvailable,
@@ -49,6 +52,10 @@ export function createKindUiHostCapabilities(): KindUiHostCapabilities {
     readFile: path => getWorkspaceAdapter().readFile(path),
     writeFile: async (path, data) => {
       await getWorkspaceVault().writeContent(path, data);
+      await getWorkspaceSyncEngine().enqueuePush({
+        type: 'upload',
+        relativePath: path,
+      });
     },
     isLocalAvailable: isWorkspaceAvailable,
     readAssetBytes: (asset: AssetItem) => readAssetBytes(asset),

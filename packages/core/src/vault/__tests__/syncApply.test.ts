@@ -5,6 +5,7 @@ import {
   applySyncPull,
   buildSyncPushItems,
   downloadRemoteBytes,
+  intentFromEntry,
   resolveLocalPathForPull,
   resolvePullDisplayName,
   resolveRemotePathForPush,
@@ -15,6 +16,7 @@ import {
   isSyncableAssetName,
 } from '../syncPath';
 import type { StorageProvider } from '../../plugins/types';
+import type { LocalAssetIndexEntry } from '../types';
 
 function createMockProvider(
   overrides: Partial<StorageProvider> = {},
@@ -36,6 +38,46 @@ function createMockProvider(
     ...overrides,
   } as StorageProvider;
 }
+
+function pendingEntry(
+  overrides: Partial<LocalAssetIndexEntry> = {},
+): LocalAssetIndexEntry {
+  return {
+    id: 'id-1',
+    relativePath: 'notes/a.md',
+    name: 'a.md',
+    size: 10,
+    width: 0,
+    height: 0,
+    mimeType: 'text/markdown',
+    tags: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    bindingId: 'binding-1',
+    remotePath: 'notes/a.md',
+    syncState: 'pending-push',
+    ...overrides,
+  };
+}
+
+describe('intentFromEntry', () => {
+  it('uploads when contentDirty is true or unset on pending-push', () => {
+    expect(
+      intentFromEntry(pendingEntry({ contentDirty: true }), false, 'binding-1'),
+    ).toBe('upload');
+    expect(intentFromEntry(pendingEntry(), false, 'binding-1')).toBe('upload');
+  });
+
+  it('uses metadata only when contentDirty is explicitly false', () => {
+    expect(
+      intentFromEntry(
+        pendingEntry({ contentDirty: false }),
+        false,
+        'binding-1',
+      ),
+    ).toBe('metadata');
+  });
+});
 
 describe('syncPath', () => {
   it('excludes .pixuli paths from sync', () => {

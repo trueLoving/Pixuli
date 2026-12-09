@@ -73,6 +73,7 @@ describe('createLocalVault', () => {
     const entry = await vault.writeContent('images/note.md', next);
     expect(entry.size).toBe(next.byteLength);
     expect(entry.syncState).toBe('pending-push');
+    expect(entry.contentDirty).toBe(true);
     expect(await adapter.readFile('images/note.md')).toEqual(next);
   });
 
