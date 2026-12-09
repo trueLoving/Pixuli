@@ -1,9 +1,9 @@
 {
   "name": "@pixuli/ext-notes",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "private": true,
   "type": "module",
-  "description": "Pixuli 外部笔记插件（Desktop / Mobile；自带 Crepe，非内置）",
+  "description": "Pixuli 外部笔记插件（Desktop / Mobile；自带 Crepe + Mermaid，非内置）",
   "license": "MIT",
   "files": ["plugin", "README.md"],
   "scripts": {
@@ -15,7 +15,8 @@
   "dependencies": {
     "@milkdown/crepe": "7.23.1",
     "@milkdown/kit": "7.23.1",
-    "@milkdown/react": "7.23.1"
+    "@milkdown/react": "7.23.1",
+    "mermaid": "^11.17.2"
   },
   "devDependencies": {
     "@pixuli/core": "workspace:*",

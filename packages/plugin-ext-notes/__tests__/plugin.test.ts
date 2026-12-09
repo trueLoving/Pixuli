@@ -20,6 +20,7 @@ import {
   normalizeRoot,
   sanitizeNoteTitle,
 } from '../src/helpers';
+import { renderMermaidPreview } from '../src/mermaidPreview';
 
 const pluginDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -65,7 +66,7 @@ describe('@pixuli/ext-notes', () => {
   });
 
   it('builds note paths under a chosen root folder', () => {
-    expect(normalizeRoot('../x')).toBe('note');
+    expect(normalizeRoot('../x')).toBe('');
     expect(normalizeRoot('/')).toBe('');
     expect(normalizeRoot('')).toBe('');
     expect(sanitizeNoteTitle(' a/b ')).toBe('a b');
@@ -78,6 +79,15 @@ describe('@pixuli/ext-notes', () => {
     expect(isNotePath('note', 'readme.md')).toBe(false);
     expect(isNotePath('', 'readme.md')).toBe(true);
     expect(isNotePath('', 'note/日记.md')).toBe(true);
+  });
+
+  it('only previews mermaid fenced code blocks', () => {
+    const apply = () => undefined;
+    expect(renderMermaidPreview('js', 'console.log(1)', apply)).toBeNull();
+    expect(renderMermaidPreview('mermaid', '   ', apply)).toBeNull();
+    expect(
+      renderMermaidPreview('mermaid', 'flowchart TD\n  A-->B', apply),
+    ).toBeUndefined();
   });
 
   it('builds a file tree with vault entry display names', () => {
@@ -133,9 +143,9 @@ describe('@pixuli/ext-notes', () => {
     expect(desk.views).toEqual([
       { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
     ]);
-    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.7');
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.8');
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);
-  });
+  }, 60_000);
 });

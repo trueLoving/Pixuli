@@ -7,6 +7,7 @@ import {
 } from '@milkdown/kit/preset/commonmark';
 import { Milkdown, MilkdownProvider, useEditor } from '@milkdown/react';
 import { useEffect, useRef } from 'react';
+import { renderMermaidPreview } from './mermaidPreview';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
 
@@ -112,6 +113,11 @@ function NotesCrepeEditorInner({
         [Crepe.Feature.Placeholder]: {
           text: placeholderRef.current ?? '',
           mode: 'doc',
+        },
+        [Crepe.Feature.CodeMirror]: {
+          renderPreview: renderMermaidPreview,
+          // 仅 mermaid 有预览；有预览时默认图示，可切回源码
+          previewOnlyByDefault: true,
         },
         ...(!isPreview
           ? {
