@@ -1,11 +1,19 @@
 import type { CompactAction } from '@/features/inspector/inspectorTypes';
 import { getCopyablePublicUrl } from '@/features/library/copyLink';
-import { libraryProcessModes } from '@/features/library/libraryProcess';
 import { getAssetKind } from '@/features/library/utils/assetKind';
+import {
+  hasKindEditor,
+  hasKindProcess,
+  resolveKindEditor,
+  resolveKindProcess,
+} from '@/plugins/kindActionResolve';
 import type { AssetItem } from '@pixuli/core/types';
 import {
   Download,
   Edit,
+  Eye,
+  FilePenLine,
+  FolderInput,
   Link,
   RefreshCw,
   Share2,
@@ -13,7 +21,6 @@ import {
   SquarePen,
   Trash2,
   Wand2,
-  FolderInput,
 } from 'lucide-react';
 
 export const MOBILE_BAR_ACTION_IDS = new Set(['batch-edit', 'batch-move']);
@@ -29,7 +36,9 @@ export interface BatchSelectionActionHandlers {
 }
 
 export interface SingleSelectionActionHandlers {
+  onPreview?: () => void;
   onEdit?: () => void;
+  onEditContent?: () => void;
   onCopy: () => void;
   onShare?: () => void;
   onSendConvert?: () => void;
@@ -37,9 +46,7 @@ export interface SingleSelectionActionHandlers {
 }
 
 function processableCount(selectedAssets: AssetItem[]): number {
-  return selectedAssets.filter(
-    item => libraryProcessModes(getAssetKind(item)).length > 0,
-  ).length;
+  return selectedAssets.filter(item => hasKindProcess(item)).length;
 }
 
 export function buildBatchSelectionActions(
@@ -119,10 +126,14 @@ export function buildBatchSelectionActions(
   }
 
   if (convertInLibrary && processableAssetCount > 0) {
+    const processAsset = selectedAssets.find(item => hasKindProcess(item));
+    const process = processAsset ? resolveKindProcess(processAsset) : undefined;
     grid.push({
       id: 'convert',
-      label: t('image.inspector.actionConvert'),
-      title: t('image.inspector.sendConvert'),
+      label: t(process?.labelKey ?? 'image.inspector.actionConvert'),
+      title: t(
+        process?.titleKey ?? process?.labelKey ?? 'image.inspector.sendConvert',
+      ),
       icon: Wand2,
       disabled: processableAssetCount === 0 || !handlers.onSendConvert,
       onClick: () => {
@@ -145,7 +156,7 @@ export function buildBatchSelectionActions(
 }
 
 export function buildSingleSelectionActions(
-  kind: ReturnType<typeof getAssetKind>,
+  asset: Pick<AssetItem, 'name' | 'type'>,
   t: (key: string) => string,
   handlers: SingleSelectionActionHandlers,
   options: {
@@ -157,11 +168,26 @@ export function buildSingleSelectionActions(
     copyDisabledTitle?: string;
     /** 本地工作区里按文件类型打开处理弹窗 */
     convertInLibrary?: boolean;
+    /** 本地工作区里打开 kind.editor（如 Markdown 内容） */
+    editContentInLibrary?: boolean;
   },
 ): { grid: CompactAction[]; danger: CompactAction | null } {
   const grid: CompactAction[] = [];
+  const kind = getAssetKind(asset);
   const convertInLibrary = options.convertInLibrary === true;
-  const canProcess = libraryProcessModes(kind).length > 0;
+  const editContentInLibrary = options.editContentInLibrary === true;
+  const canProcess = hasKindProcess(asset);
+  const canEditContent = hasKindEditor(asset);
+
+  if (handlers.onPreview) {
+    grid.push({
+      id: 'preview',
+      label: t('image.inspector.actionPreview'),
+      title: t('image.inspector.previewHint'),
+      icon: Eye,
+      onClick: handlers.onPreview,
+    });
+  }
 
   if (options.canEdit && handlers.onEdit) {
     grid.push({
@@ -170,6 +196,17 @@ export function buildSingleSelectionActions(
       title: t('image.actions.edit'),
       icon: Edit,
       onClick: handlers.onEdit,
+    });
+  }
+
+  if (editContentInLibrary && canEditContent && handlers.onEditContent) {
+    const editor = resolveKindEditor(asset);
+    grid.push({
+      id: 'edit-content',
+      label: t(editor?.labelKey ?? 'common.edit'),
+      title: t(editor?.titleKey ?? editor?.labelKey ?? 'common.edit'),
+      icon: FilePenLine,
+      onClick: handlers.onEditContent,
     });
   }
 
@@ -196,10 +233,13 @@ export function buildSingleSelectionActions(
   }
 
   if (convertInLibrary && canProcess) {
+    const process = resolveKindProcess(asset);
     grid.push({
       id: 'convert',
-      label: t('image.inspector.actionConvert'),
-      title: t('image.inspector.sendConvert'),
+      label: t(process?.labelKey ?? 'image.inspector.actionConvert'),
+      title: t(
+        process?.titleKey ?? process?.labelKey ?? 'image.inspector.sendConvert',
+      ),
       icon: Wand2,
       disabled: !handlers.onSendConvert,
       onClick: () => {

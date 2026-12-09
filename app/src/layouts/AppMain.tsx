@@ -11,7 +11,7 @@ interface AppMainProps {
 export const AppMain: React.FC<AppMainProps> = ({ children }) => {
   return (
     <div className="flex-1 flex flex-col overflow-hidden min-h-0">
-      <main className="flex-1 overflow-hidden bg-white relative min-h-0">
+      <main className="flex flex-1 flex-col overflow-hidden bg-white relative min-h-0">
         {children}
       </main>
     </div>

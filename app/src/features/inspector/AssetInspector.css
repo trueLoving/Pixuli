@@ -216,8 +216,39 @@
 }
 
 .asset-inspector-preview--markdown,
-.asset-inspector-preview--text {
+.asset-inspector-preview--text,
+.asset-inspector-preview--pdf {
   overflow: hidden;
+}
+
+.asset-inspector-open-preview {
+  display: block;
+  width: 100%;
+  margin: 0 0 1rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--pix-border);
+  border-top: 0;
+  border-radius: 0 0 0.5rem 0.5rem;
+  background: var(--pix-bg-subtle, transparent);
+  color: var(--pix-violet-deep, #5b4fe0);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+}
+
+.asset-inspector-open-preview:hover,
+.asset-inspector-open-preview:focus-visible {
+  background: var(--pix-violet-soft, #ede9fe);
+  outline: none;
+}
+
+.asset-inspector-preview:has(+ .asset-inspector-open-preview) {
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 .asset-inspector-open-external {

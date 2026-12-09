@@ -6,7 +6,14 @@ import {
 } from '@/features/settings/userConfigTransfer';
 import { showError, showSuccess } from '@/ui/feedback/toast';
 
-export function SettingsUserConfigPanel({ t }: { t: (key: string) => string }) {
+export function SettingsUserConfigPanel({
+  t,
+  hideHeader = false,
+}: {
+  t: (key: string) => string;
+  /** 浮层自带标题时隐藏面板内 header */
+  hideHeader?: boolean;
+}) {
   const [includeSources, setIncludeSources] = useState(false);
 
   const handleExport = async () => {
@@ -84,14 +91,16 @@ export function SettingsUserConfigPanel({ t }: { t: (key: string) => string }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h3 className="text-sm font-semibold text-gray-900">
-          {t('settings.userConfig.title')}
-        </h3>
-        <p className="mt-1 text-xs text-gray-500">
-          {t('settings.userConfig.hint')}
-        </p>
-      </div>
+      {!hideHeader ? (
+        <div>
+          <h3 className="text-sm font-semibold text-gray-900">
+            {t('settings.userConfig.title')}
+          </h3>
+          <p className="mt-1 text-xs text-gray-500">
+            {t('settings.userConfig.hint')}
+          </p>
+        </div>
+      ) : null}
       <label className="flex items-start gap-2 text-xs text-gray-700">
         <input
           type="checkbox"

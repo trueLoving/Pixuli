@@ -1,8 +1,5 @@
-import {
-  LogActionType,
-  LogStatus,
-  useLogStore,
-} from '@/features/operation-log';
+import { LogActionType, LogStatus } from '@pixuli/core/types';
+import { recordOperationLog } from '@/plugins/recordOperationLog';
 import { getWorkspaceLibraryPort } from '@/features/library/workspaceAssetBridge';
 import {
   isLocalListMode,
@@ -59,13 +56,13 @@ export async function deleteAsset(
   set({ loading: true, error: null });
   const startTime = Date.now();
   try {
-    await storageProvider.deleteImage(fileName);
+    await storageProvider.deleteAsset(fileName);
     const duration = Date.now() - startTime;
     set({
       assets: get().assets.filter(item => item.id !== assetId),
       loading: false,
     });
-    useLogStore.getState().addLog(LogActionType.DELETE, LogStatus.SUCCESS, {
+    recordOperationLog(LogActionType.DELETE, LogStatus.SUCCESS, {
       assetId,
       assetName: fileName,
       duration,
@@ -74,7 +71,7 @@ export async function deleteAsset(
     const duration = Date.now() - startTime;
     const errorMsg = error instanceof Error ? error.message : '删除图片失败';
     set({ error: errorMsg, loading: false });
-    useLogStore.getState().addLog(LogActionType.DELETE, LogStatus.FAILED, {
+    recordOperationLog(LogActionType.DELETE, LogStatus.FAILED, {
       assetId,
       assetName: fileName,
       error: errorMsg,
@@ -113,22 +110,18 @@ export async function deleteMultipleAssets(
         }
       }
       await refreshLocalAssetList(set);
-      useLogStore
-        .getState()
-        .addLog(LogActionType.BATCH_DELETE, LogStatus.SUCCESS, {
-          details: batchLogDetails,
-          duration: Date.now() - startTime,
-        });
+      recordOperationLog(LogActionType.BATCH_DELETE, LogStatus.SUCCESS, {
+        details: batchLogDetails,
+        duration: Date.now() - startTime,
+      });
     } catch (error) {
       const errorMsg =
         error instanceof Error ? error.message : '批量删除图片失败';
       set({ loading: false, error: errorMsg });
-      useLogStore
-        .getState()
-        .addLog(LogActionType.BATCH_DELETE, LogStatus.FAILED, {
-          details: batchLogDetails,
-          error: errorMsg,
-        });
+      recordOperationLog(LogActionType.BATCH_DELETE, LogStatus.FAILED, {
+        details: batchLogDetails,
+        error: errorMsg,
+      });
     }
     return;
   }
@@ -143,31 +136,27 @@ export async function deleteMultipleAssets(
   const startTime = Date.now();
   try {
     await Promise.all(
-      fileNames.map(fileName => storageProvider.deleteImage(fileName)),
+      fileNames.map(fileName => storageProvider.deleteAsset(fileName)),
     );
     const duration = Date.now() - startTime;
     set({
       assets: get().assets.filter(img => !assetIds.includes(img.id)),
       loading: false,
     });
-    useLogStore
-      .getState()
-      .addLog(LogActionType.BATCH_DELETE, LogStatus.SUCCESS, {
-        details: batchLogDetails,
-        duration,
-      });
+    recordOperationLog(LogActionType.BATCH_DELETE, LogStatus.SUCCESS, {
+      details: batchLogDetails,
+      duration,
+    });
   } catch (error) {
     const duration = Date.now() - startTime;
     const errorMsg =
       error instanceof Error ? error.message : '批量删除图片失败';
     set({ error: errorMsg, loading: false });
-    useLogStore
-      .getState()
-      .addLog(LogActionType.BATCH_DELETE, LogStatus.FAILED, {
-        details: batchLogDetails,
-        error: errorMsg,
-        duration,
-      });
+    recordOperationLog(LogActionType.BATCH_DELETE, LogStatus.FAILED, {
+      details: batchLogDetails,
+      error: errorMsg,
+      duration,
+    });
   } finally {
     set({ loading: false });
   }
@@ -222,7 +211,7 @@ export async function updateAsset(
         tags: editData.tags ?? asset.tags,
       });
       await refreshLocalAssetList(set, { quiet: true });
-      useLogStore.getState().addLog(LogActionType.EDIT, LogStatus.SUCCESS, {
+      recordOperationLog(LogActionType.EDIT, LogStatus.SUCCESS, {
         assetId: editData.id,
         assetName: editData.name || asset.name,
         duration: Date.now() - startTime,
@@ -233,7 +222,7 @@ export async function updateAsset(
       if (!options?.quiet) {
         set({ error: errorMsg, loading: false });
       }
-      useLogStore.getState().addLog(LogActionType.EDIT, LogStatus.FAILED, {
+      recordOperationLog(LogActionType.EDIT, LogStatus.FAILED, {
         assetId: editData.id,
         assetName: asset.name,
         error: errorMsg,
@@ -254,7 +243,7 @@ export async function updateAsset(
     return false;
   }
 
-  if (!storageProvider.updateImageMetadata) {
+  if (!storageProvider.updateAssetMetadata) {
     if (!options?.quiet) {
       set({ error: '当前存储插件不支持更新元数据', loading: false });
     }
@@ -274,7 +263,7 @@ export async function updateAsset(
       updatedAt: new Date().toISOString(),
     };
 
-    await storageProvider.updateImageMetadata(metadata.name, metadata);
+    await storageProvider.updateAssetMetadata(metadata.name, metadata);
 
     const duration = Date.now() - startTime;
     set({
@@ -283,7 +272,7 @@ export async function updateAsset(
       ),
       ...(options?.quiet ? {} : { loading: false }),
     });
-    useLogStore.getState().addLog(LogActionType.EDIT, LogStatus.SUCCESS, {
+    recordOperationLog(LogActionType.EDIT, LogStatus.SUCCESS, {
       assetId: editData.id,
       assetName: metadata.name,
       duration,
@@ -311,7 +300,7 @@ export async function updateAsset(
     if (!options?.quiet) {
       set({ error: errorMsg, loading: false });
     }
-    useLogStore.getState().addLog(LogActionType.EDIT, LogStatus.FAILED, {
+    recordOperationLog(LogActionType.EDIT, LogStatus.FAILED, {
       assetId: editData.id,
       assetName: asset.name,
       error: errorMsg,
@@ -416,7 +405,7 @@ export async function batchUpdateAssetMetadata(
   await refreshLocalAssetList(set, { quiet: true }).catch(() => undefined);
   set({ loading: false });
 
-  useLogStore.getState().addLog(LogActionType.EDIT, LogStatus.SUCCESS, {
+  recordOperationLog(LogActionType.EDIT, LogStatus.SUCCESS, {
     duration: Date.now() - startTime,
     details: {
       batchMetadata: true,

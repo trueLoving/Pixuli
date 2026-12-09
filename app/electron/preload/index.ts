@@ -39,4 +39,39 @@ contextBridge.exposeInMainWorld('workspaceAPI', {
     ipcRenderer.invoke('workspace:exists', relativePath),
 });
 
+contextBridge.exposeInMainWorld('lanShareAPI', {
+  getStatus: () => ipcRenderer.invoke('lanShare:getStatus'),
+  start: (preferredPort?: number) =>
+    ipcRenderer.invoke('lanShare:start', preferredPort),
+  stop: () => ipcRenderer.invoke('lanShare:stop'),
+  rotateToken: () => ipcRenderer.invoke('lanShare:rotateToken'),
+  prepareLibrarySync: () => ipcRenderer.invoke('lanShare:prepareLibrarySync'),
+});
+
+contextBridge.exposeInMainWorld('pixuliDeepLink', {
+  onOpen: (callback: (url: string) => void) => {
+    const listener = (_event: unknown, url: string) => {
+      if (typeof url === 'string') callback(url);
+    };
+    ipcRenderer.on('pixuli:deep-link', listener);
+    return () => {
+      ipcRenderer.off('pixuli:deep-link', listener);
+    };
+  },
+  getPending: () =>
+    ipcRenderer.invoke('pixuli:getPendingDeepLink') as Promise<string | null>,
+});
+
+contextBridge.exposeInMainWorld('pluginsAPI', {
+  getRoot: () => ipcRenderer.invoke('plugins:getRoot'),
+  discover: () => ipcRenderer.invoke('plugins:discover'),
+  readText: (relativePath: string) =>
+    ipcRenderer.invoke('plugins:readText', relativePath),
+  installFromDirectory: () =>
+    ipcRenderer.invoke('plugins:installFromDirectory'),
+  installFromPackage: () => ipcRenderer.invoke('plugins:installFromPackage'),
+  uninstall: (pluginId: string) =>
+    ipcRenderer.invoke('plugins:uninstall', pluginId),
+});
+
 loading();

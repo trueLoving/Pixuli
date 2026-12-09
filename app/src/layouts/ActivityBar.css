@@ -13,11 +13,12 @@
   right: 0;
   bottom: 0;
   z-index: 30;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   align-items: stretch;
   width: 100%;
-  height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  height: auto;
+  min-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
   padding: 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   border-right: none;
@@ -26,28 +27,37 @@
   box-sizing: border-box;
 }
 
+.activity-bar-row {
+  display: grid;
+  grid-template-columns: repeat(var(--activity-bar-cols, 4), minmax(0, 1fr));
+  align-items: stretch;
+  height: 3.5rem;
+  flex-shrink: 0;
+}
+
+.activity-bar-more {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  border-bottom: 1px solid var(--pix-border);
+  animation: activity-more-in 160ms ease;
+}
+
 .activity-bar-main,
 .activity-bar-footer {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
+  min-height: 0;
   padding: 0.375rem 0;
-}
-
-.activity-bar--mobile .activity-bar-main,
-.activity-bar--mobile .activity-bar-footer {
-  display: contents;
+  overflow-y: auto;
 }
 
 .activity-bar-footer {
   margin-top: auto;
   border-top: 1px solid var(--pix-border);
-}
-
-.activity-bar--mobile .activity-bar-footer {
-  margin-top: 0;
-  border-top: none;
 }
 
 .activity-bar-item {
@@ -109,6 +119,13 @@
   line-height: 1.15;
 }
 
+.activity-bar--mobile .activity-bar-more .activity-bar-item {
+  flex: 0 0 calc(100% / var(--activity-bar-cols, 4));
+  width: calc(100% / var(--activity-bar-cols, 4));
+  height: 3.5rem;
+  min-height: 3.5rem;
+}
+
 .activity-bar-item svg,
 .activity-bar-icon {
   width: 1.375rem;
@@ -163,6 +180,20 @@
   height: 3px;
   border-radius: 0 0 2px 2px;
   transform: translateX(-50%);
+}
+
+.activity-bar--mobile .activity-bar-item--more-open {
+  color: var(--pix-violet-deep, #5b4fe0);
+}
+
+.activity-more-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 /* 设置：保持中性，即使可点按也不抢同步青/选中紫 */
@@ -257,8 +288,20 @@
   }
 }
 
+@keyframes activity-more-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .activity-bar-spin {
+  .activity-bar-spin,
+  .activity-bar-more {
     animation: none;
   }
 }

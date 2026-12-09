@@ -1,0 +1,30 @@
+{
+  "name": "@pixuli/ext-notes",
+  "version": "0.3.8",
+  "private": true,
+  "type": "module",
+  "description": "Pixuli 外部笔记插件（Desktop / Mobile；自带 Crepe + Mermaid，非内置）",
+  "license": "MIT",
+  "files": ["plugin", "README.md"],
+  "scripts": {
+    "build:plugin": "node ./scripts/build-plugin.mjs",
+    "test": "pnpm build:plugin && vitest run",
+    "test:watch": "vitest",
+    "pack:plugin": "pnpm build:plugin && node ../../app/tooling/scripts/pack-pixuli-plugin.mjs ./plugin"
+  },
+  "dependencies": {
+    "@milkdown/crepe": "7.23.1",
+    "@milkdown/kit": "7.23.1",
+    "@milkdown/react": "7.23.1",
+    "mermaid": "^11.17.2"
+  },
+  "devDependencies": {
+    "@pixuli/core": "workspace:*",
+    "@types/react": "^19.1.0",
+    "esbuild": "^0.25.0",
+    "jsdom": "^25.0.1",
+    "react": "^19.1.0",
+    "typescript": "^5.0.0",
+    "vitest": "^2.1.8"
+  }
+}

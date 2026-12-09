@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { parentLibraryFolderPath } from '@/features/library/libraryNavigation';
+import { useWorkspaceSwitcherStore } from '@/features/workspace/workspaceSwitcherStore';
 import { useUIStore } from '../stores/uiStore';
 import { isNativeMobile } from '@/platforms/platform';
 
@@ -46,9 +47,17 @@ export function useCapacitorBackButton(): void {
 
       handle = await App.addListener('backButton', ({ canGoBack }) => {
         const ui = useUIStore.getState();
-
+        const switcher = useWorkspaceSwitcherStore.getState();
+        if (switcher.open) {
+          switcher.cancel();
+          return;
+        }
         if (ui.showKeyboardHelp) {
           ui.closeKeyboardHelp();
+          return;
+        }
+        if (ui.showUserConfigBackup) {
+          ui.closeUserConfigBackup();
           return;
         }
         if (ui.showSyncDirectionModal) {
@@ -64,6 +73,10 @@ export function useCapacitorBackButton(): void {
           return;
         }
         if (dismissDomOverlay()) return;
+        if (document.querySelector('.activity-more-sheet')) {
+          window.dispatchEvent(new CustomEvent('pixuli:closeActivityMore'));
+          return;
+        }
         if (
           document.querySelector(
             '.library-path-sheet, .library-folder-sheet, .library-folder-menu',

@@ -12,8 +12,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getBrandCopyForElectronLocale } from '../../src/i18n/brandCopy';
 import { setApp } from './app';
+import {
+  deliverDeepLink,
+  extractDeepLinkFromArgv,
+  registerPixuliProtocolClient,
+  setDeepLinkMainWindow,
+  takePendingDeepLink,
+} from './deepLink';
 import { resolvePreloadScript } from './resolvePreload';
 import { registerServiceHandlers } from './services';
+import { stopLanShareIfRunning } from './services/lanShareService';
+import {
+  registerPluginProtocolHandler,
+  registerPluginProtocolScheme,
+} from './services/pluginsService';
 import { createTray, updateTrayMenu, destroyTray } from './tray';
 
 const require = createRequire(import.meta.url);
@@ -54,6 +66,14 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+registerPixuliProtocolClient();
+registerPluginProtocolScheme();
+
+const coldStartDeepLink = extractDeepLinkFromArgv(process.argv);
+if (coldStartDeepLink) {
+  deliverDeepLink(coldStartDeepLink);
+}
+
 let win: BrowserWindow | null = null;
 let appIsQuitting = false;
 const preload = resolvePreloadScript();
@@ -70,14 +90,15 @@ function setupContentSecurityPolicy() {
   // 开发模式的 CSP（允许 Vite dev server 和 HMR）
   // 注意：'unsafe-eval' 只在开发模式下需要，用于 Vite HMR
   // Electron 会在开发模式下显示警告，但这是预期的行为
+  // blob:：外部插件入口经 Blob URL 动态 import（Desk/Mobile Loader）
   const devCSP =
-    "default-src 'self'; " +
-    "script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:* ws://localhost:*; " +
+    "default-src 'self' pixuli-plugin:; " +
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: data: http://localhost:* ws://localhost:* pixuli-plugin:; " +
     "style-src 'self' 'unsafe-inline'; " +
     "img-src 'self' data: blob: https: http:; " +
     "media-src 'self' blob: https: http:; " +
     "font-src 'self' data:; " +
-    "connect-src 'self' blob: http://localhost:* ws://localhost:* wss://* https://* http://*; " +
+    "connect-src 'self' blob: http://localhost:* ws://localhost:* wss://* https://* http://* pixuli-plugin:; " +
     "frame-src 'self'; " +
     "object-src 'none'; " +
     "base-uri 'self'; " +
@@ -85,13 +106,13 @@ function setupContentSecurityPolicy() {
 
   // 生产模式的 CSP（更严格，移除 unsafe-eval）
   const prodCSP =
-    "default-src 'self'; " +
-    "script-src 'self'; " +
+    "default-src 'self' pixuli-plugin:; " +
+    "script-src 'self' blob: data: pixuli-plugin:; " +
     "style-src 'self' 'unsafe-inline'; " +
     "img-src 'self' data: blob: https: http:; " +
     "media-src 'self' blob: https: http:; " +
     "font-src 'self' data:; " +
-    "connect-src 'self' blob: https: http://*; " +
+    "connect-src 'self' blob: https: http://* pixuli-plugin:; " +
     "frame-src 'self'; " +
     "object-src 'none'; " +
     "base-uri 'self'; " +
@@ -205,12 +226,25 @@ async function createWindow() {
     if (url.startsWith('https:')) shell.openExternal(url);
     return { action: 'deny' };
   });
+
+  setDeepLinkMainWindow(win);
+  win.on('closed', () => {
+    setDeepLinkMainWindow(null);
+  });
 }
 
 app.whenReady().then(() => {
   setupContentSecurityPolicy();
-  createWindow();
+  registerPluginProtocolHandler();
+  void createWindow();
 });
+
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  deliverDeepLink(url);
+});
+
+ipcMain.handle('pixuli:getPendingDeepLink', () => takePendingDeepLink());
 
 app.on('window-all-closed', () => {
   // macOS 上即使所有窗口都关闭，应用也继续运行
@@ -225,7 +259,12 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('second-instance', () => {
+app.on('second-instance', (_event, argv) => {
+  const deepLink = extractDeepLinkFromArgv(argv);
+  if (deepLink) {
+    deliverDeepLink(deepLink);
+    return;
+  }
   if (win) {
     // Focus on the main window if the user tried to open another
     if (win.isMinimized()) win.restore();
@@ -243,9 +282,10 @@ app.on('activate', () => {
   }
 });
 
-// 应用退出前清理托盘
+// 应用退出前清理托盘与局域网共享
 app.on('before-quit', () => {
   appIsQuitting = true;
+  void stopLanShareIfRunning();
   destroyTray();
 });
 

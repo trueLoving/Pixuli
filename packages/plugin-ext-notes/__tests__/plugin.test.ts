@@ -1,0 +1,151 @@
+/** @vitest-environment jsdom */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  createEmptyPluginUiHost,
+  createPluginRuntime,
+  parseDiskPluginManifest,
+} from '@pixuli/core/plugin-runtime';
+import { createKindPluginRegistry } from '@pixuli/core/kinds';
+import { createStoragePluginRegistry } from '@pixuli/core/plugins';
+import {
+  assetDisplayName,
+  buildFileTree,
+  fileDisplayName,
+  isNotePath,
+  noteFileNameFromTitle,
+  noteFilePath,
+  normalizeRoot,
+  sanitizeNoteTitle,
+} from '../src/helpers';
+import { renderMermaidPreview } from '../src/mermaidPreview';
+
+const pluginDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../plugin',
+);
+
+function runtimeFor(platform: 'web' | 'desktop' | 'mobile') {
+  const views: { id: string; labelKey: string }[] = [];
+  const ui = createEmptyPluginUiHost();
+  ui.registerActivityView = contribution => {
+    views.push({
+      id: String(contribution.id),
+      labelKey: String(contribution.labelKey),
+    });
+  };
+  ui.unregisterActivityView = id => {
+    const before = views.length;
+    const next = views.filter(view => view.id !== id);
+    views.splice(0, views.length, ...next);
+    return next.length !== before;
+  };
+  const runtime = createPluginRuntime({
+    storage: createStoragePluginRegistry(),
+    kinds: createKindPluginRegistry(),
+    ui,
+    platform,
+  });
+  return { runtime, views };
+}
+
+describe('@pixuli/ext-notes', () => {
+  it('disk manifest is an installable desktop and mobile feature', () => {
+    const raw = JSON.parse(
+      fs.readFileSync(path.join(pluginDir, 'manifest.json'), 'utf8'),
+    );
+    const manifest = parseDiskPluginManifest(raw);
+    expect(manifest).toMatchObject({
+      id: 'ext.notes',
+      main: 'main.mjs',
+      capabilities: ['feature'],
+      platforms: ['desktop', 'mobile'],
+    });
+  });
+
+  it('builds note paths under a chosen root folder', () => {
+    expect(normalizeRoot('../x')).toBe('');
+    expect(normalizeRoot('/')).toBe('');
+    expect(normalizeRoot('')).toBe('');
+    expect(sanitizeNoteTitle(' a/b ')).toBe('a b');
+    expect(noteFilePath('note', '日记', [])).toBe('note/日记.md');
+    expect(noteFilePath('note', '日记', ['note/日记.md'])).toBe(
+      'note/日记-2.md',
+    );
+    expect(noteFilePath('', '日记', [])).toBe('日记.md');
+    expect(isNotePath('note', 'note/日记.md')).toBe(true);
+    expect(isNotePath('note', 'readme.md')).toBe(false);
+    expect(isNotePath('', 'readme.md')).toBe(true);
+    expect(isNotePath('', 'note/日记.md')).toBe(true);
+  });
+
+  it('only previews mermaid fenced code blocks', () => {
+    const apply = () => undefined;
+    expect(renderMermaidPreview('js', 'console.log(1)', apply)).toBeNull();
+    expect(renderMermaidPreview('mermaid', '   ', apply)).toBeNull();
+    expect(
+      renderMermaidPreview('mermaid', 'flowchart TD\n  A-->B', apply),
+    ).toBeUndefined();
+  });
+
+  it('builds a file tree with vault entry display names', () => {
+    expect(fileDisplayName('note/1796692354754-README.md')).toBe(
+      '1796692354754-README.md',
+    );
+    expect(assetDisplayName('note/1796692354754-README.md', 'README.md')).toBe(
+      'README.md',
+    );
+    expect(noteFileNameFromTitle('日记.md')).toBe('日记.md');
+    expect(noteFileNameFromTitle('日记')).toBe('日记.md');
+    const tree = buildFileTree(
+      'note',
+      ['note/1796692354754-README.md', 'note/sub/b.md'],
+      ['note', 'note/sub'],
+      {
+        'note/1796692354754-README.md': 'README.md',
+        'note/sub/b.md': 'b.md',
+      },
+    );
+    expect(tree.path).toBe('note');
+    expect(tree.children?.map(child => child.name)).toEqual([
+      'sub',
+      'README.md',
+    ]);
+    const sub = tree.children?.find(child => child.name === 'sub');
+    expect(sub?.children?.map(child => child.name)).toEqual(['b.md']);
+  });
+
+  it('registers an activity view on desktop and stays unloaded on web', async () => {
+    const mainPath = path.join(pluginDir, 'main.mjs');
+    expect(fs.existsSync(mainPath)).toBe(true);
+    const React = await import('react');
+    (globalThis as typeof globalThis & { PixuliReact?: unknown }).PixuliReact =
+      React.default ?? React;
+
+    const mod = await import(/* @vite-ignore */ pathToFileURL(mainPath).href);
+
+    const web = runtimeFor('web');
+    web.runtime.registerExternal(mod.createRuntimePlugin);
+    await expect(web.runtime.load('ext.notes')).resolves.toMatchObject({
+      id: 'ext.notes',
+      ok: false,
+    });
+    expect(web.views).toEqual([]);
+
+    const desk = runtimeFor('desktop');
+    desk.runtime.registerExternal(mod.createRuntimePlugin);
+    await expect(desk.runtime.load('ext.notes')).resolves.toEqual({
+      id: 'ext.notes',
+      ok: true,
+    });
+    expect(desk.views).toEqual([
+      { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
+    ]);
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.8');
+
+    await desk.runtime.unload('ext.notes');
+    expect(desk.views).toEqual([]);
+  }, 60_000);
+});

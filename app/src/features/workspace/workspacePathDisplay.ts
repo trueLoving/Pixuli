@@ -7,7 +7,8 @@ export function isVirtualWorkspaceRoot(rootPath: string): boolean {
   return (
     rootPath.startsWith('opfs://') ||
     rootPath.startsWith('fsa://') ||
-    rootPath.startsWith('mobile://')
+    rootPath.startsWith('mobile://') ||
+    rootPath.startsWith('mobile-saf://')
   );
 }
 
@@ -36,6 +37,10 @@ export async function resolveWorkspaceRootDisplayPath(
     return resolveFsaAbsolutePath(workspaceId);
   }
 
+  if (rootPath.startsWith('mobile-saf://')) {
+    return persistedAbsolutePath?.trim() || null;
+  }
+
   return null;
 }
 
@@ -50,6 +55,9 @@ export function formatWorkspacePathHint(
   }
   if (rootPath.startsWith('mobile://')) {
     return t('workspace.mobileStorage');
+  }
+  if (rootPath.startsWith('mobile-saf://')) {
+    return rootDisplayPath?.trim() || t('workspace.safStorage');
   }
   if (rootPath.startsWith('opfs://')) {
     return t('workspace.webStorage');

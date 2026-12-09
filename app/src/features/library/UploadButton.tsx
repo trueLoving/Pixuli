@@ -3,8 +3,6 @@ import React, { forwardRef, useImperativeHandle, useState } from 'react';
 import { defaultTranslate } from '@/i18n/locales';
 import type {
   BatchUploadProgress,
-  ImageCompressionOptions,
-  ImageCropOptions,
   AssetUploadData,
   MultiAssetUploadData,
 } from '@pixuli/core/types';
@@ -23,14 +21,6 @@ export interface UploadButtonProps {
   batchUploadProgress?: BatchUploadProgress | null;
   /** 翻译函数 */
   t?: (key: string) => string;
-  /** 是否启用裁剪 */
-  enableCrop?: boolean;
-  /** 裁剪选项 */
-  cropOptions?: ImageCropOptions;
-  /** 是否启用压缩 */
-  enableCompression?: boolean;
-  /** 压缩选项 */
-  compressionOptions?: ImageCompressionOptions;
   /** 自定义 CSS 类名 */
   className?: string;
   /** Capacitor 原生选图 */
@@ -53,10 +43,6 @@ const UploadButton = forwardRef<UploadButtonHandle, UploadButtonProps>(
       onUploadMultipleAssets,
       batchUploadProgress,
       t,
-      enableCrop = false,
-      cropOptions,
-      enableCompression = false,
-      compressionOptions,
       className = '',
       nativePickers,
       defaultFolder,
@@ -129,10 +115,6 @@ const UploadButton = forwardRef<UploadButtonHandle, UploadButtonProps>(
             loading={false}
             batchUploadProgress={batchUploadProgress}
             t={t}
-            enableCrop={enableCrop}
-            cropOptions={cropOptions}
-            enableCompression={enableCompression}
-            compressionOptions={compressionOptions}
             nativePickers={nativePickers}
             defaultFolder={defaultFolder}
             initialFiles={seedFiles ?? undefined}

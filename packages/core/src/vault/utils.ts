@@ -1,4 +1,11 @@
+import { guessMimeType } from '../utils/mime';
 import type { LocalAssetIndexEntry } from './types';
+
+export {
+  guessMimeType,
+  isRasterImagePath,
+  isImageFilePath,
+} from '../utils/mime';
 
 const TEXT_ENCODER = new TextEncoder();
 
@@ -17,23 +24,41 @@ export function basename(relativePath: string): string {
   return parts[parts.length - 1] || relativePath;
 }
 
-export function guessMimeType(name: string): string {
-  const lower = name.toLowerCase();
-  if (lower.endsWith('.png')) return 'image/png';
-  if (lower.endsWith('.webp')) return 'image/webp';
-  if (lower.endsWith('.gif')) return 'image/gif';
-  if (lower.endsWith('.svg')) return 'image/svg+xml';
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
-  if (lower.endsWith('.pdf')) return 'application/pdf';
-  if (lower.endsWith('.mp4')) return 'video/mp4';
-  if (lower.endsWith('.webm')) return 'video/webm';
-  if (lower.endsWith('.mov')) return 'video/quicktime';
-  if (lower.endsWith('.mkv')) return 'video/x-matroska';
-  if (lower.endsWith('.avi')) return 'video/x-msvideo';
-  if (lower.endsWith('.txt')) return 'text/plain';
-  if (lower.endsWith('.md')) return 'text/markdown';
-  if (lower.endsWith('.json')) return 'application/json';
-  return 'application/octet-stream';
+export function parentDir(relativePath: string): string {
+  const normalized = relativePath.replace(/\\/g, '/').replace(/\/+$/, '');
+  const slash = normalized.lastIndexOf('/');
+  return slash === -1 ? '' : normalized.slice(0, slash);
+}
+
+export function sanitizeFileName(name: string): string {
+  return name
+    .replace(/[/\\?%*:|"<>]/g, '_')
+    .replace(/^\.+/, '')
+    .trim();
+}
+
+/** 同目录下生成不冲突的相对路径（`name.ext` / `name-2.ext`） */
+export function allocateUniqueRelativePath(
+  dir: string,
+  fileName: string,
+  taken: Set<string>,
+): string {
+  const safe = sanitizeFileName(fileName) || 'file';
+  const join = (name: string) => (dir ? `${dir}/${name}` : name);
+  const first = join(safe);
+  if (!taken.has(first)) {
+    return first;
+  }
+  const dot = safe.lastIndexOf('.');
+  const stem = dot > 0 ? safe.slice(0, dot) : safe;
+  const ext = dot > 0 ? safe.slice(dot) : '';
+  let index = 2;
+  let candidate = join(`${stem}-${index}${ext}`);
+  while (taken.has(candidate)) {
+    index += 1;
+    candidate = join(`${stem}-${index}${ext}`);
+  }
+  return candidate;
 }
 
 export function nowIso(): string {
@@ -75,11 +100,7 @@ export function createIndexEntry(
   };
 }
 
-export function isImageFilePath(relativePath: string): boolean {
-  return /\.(jpe?g|png|gif|webp|svg)$/i.test(relativePath);
-}
-
-/** 工作区可入库的文件（图 / PDF / 视频 / 其它），忽略点文件。 */
+/** 工作区可入库的文件（忽略点文件）；类型由 Kind / MIME 另判。 */
 export function isIngestibleFilePath(relativePath: string): boolean {
   const name = basename(relativePath);
   if (!name || name.startsWith('.')) {

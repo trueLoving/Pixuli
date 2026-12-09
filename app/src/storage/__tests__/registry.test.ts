@@ -5,11 +5,11 @@ import {
 } from '../registry';
 
 describe('storage registry (REF-310 / W3)', () => {
-  it('应注册 github 与 gitee 内置插件', () => {
+  it('默认注册 github；gitee builtin 默认关闭故未进 registry', () => {
     const ids = listStoragePluginManifests().map(m => m.id);
     expect(ids).toContain('github');
-    expect(ids).toContain('gitee');
+    expect(ids).not.toContain('gitee');
     expect(isStoragePluginRegistered('github')).toBe(true);
-    expect(isStoragePluginRegistered('gitee')).toBe(true);
+    expect(isStoragePluginRegistered('gitee')).toBe(false);
   });
 });

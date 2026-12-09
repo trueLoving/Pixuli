@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { SettingsSyncPanel } from './SettingsSyncPanel';
 import { exportJsonFile } from '@/features/settings/exportJsonFile';
 import { useSourceStore } from '@/features/settings/sourceStore';
+import { pluginRuntime } from '@/plugins/runtime';
 import { useUIStore } from '@/stores/uiStore';
 
 vi.mock('@/features/settings/exportJsonFile', () => ({
@@ -58,7 +59,7 @@ function sourceCard(name: string): HTMLElement {
 }
 
 describe('SettingsSyncPanel edit', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     useSourceStore.setState({
       sources: [githubSource, giteeSource],
       selectedSourceId: 'gh-1',
@@ -69,6 +70,8 @@ describe('SettingsSyncPanel edit', () => {
       editingSourceRepoConfig: null,
       settingsSyncAddOpen: false,
     });
+    // 面板依赖已启用的 storage 插件；Gitee builtin 默认关，测试源需要先启用
+    await pluginRuntime.setEnabled('gitee', true);
   });
 
   it('opens another source when its edit icon is clicked during an edit', () => {

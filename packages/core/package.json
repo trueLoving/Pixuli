@@ -10,12 +10,15 @@
     "./plugins": "./src/plugins/index.ts",
     "./plugins/host": "./src/plugins/hostIntegration.ts",
     "./plugins/registry": "./src/plugins/registry.ts",
+    "./kinds": "./src/kinds/index.ts",
+    "./plugin-runtime": "./src/plugin-runtime/index.ts",
     "./platform": "./src/platform/index.ts",
     "./utils": "./src/utils/index.ts",
     "./locales": "./src/locales/index.ts",
     "./operation-log": "./src/operation-log/index.ts",
     "./sources": "./src/sources/index.ts",
     "./user-config": "./src/user-config/index.ts",
+    "./workspace-session": "./src/workspace-session/index.ts",
     "./vault": "./src/vault/index.ts"
   },
   "scripts": {

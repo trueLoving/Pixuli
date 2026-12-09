@@ -1,4 +1,4 @@
-import { Folder, ListChecks, Search, X } from 'lucide-react';
+import { Archive, Folder, ListChecks, Search, X } from 'lucide-react';
 import React, { RefObject } from 'react';
 import UploadButton from './UploadButton';
 import type { UploadButtonHandle } from './UploadButton';
@@ -26,6 +26,9 @@ export interface AssetLibraryToolbarProps {
   uploadButtonRef: RefObject<UploadButtonHandle | null>;
   multiSelectMode?: boolean;
   onToggleSelectMode?: () => void;
+  /** Feature 插件 toolbar command（如转移包导入） */
+  onImportTransfer?: () => void;
+  importTransferLabelKey?: string;
 }
 
 export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
@@ -44,6 +47,8 @@ export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
   uploadButtonRef,
   multiSelectMode = false,
   onToggleSelectMode,
+  onImportTransfer,
+  importTransferLabelKey = 'plugin.feature.lan-share.importTitle',
 }) => {
   const activeQuery = search?.searchQuery?.trim() ?? '';
   const searchActive = activeQuery.length > 0;
@@ -111,9 +116,21 @@ export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
             onClick={onToggleSelectMode}
             aria-pressed={multiSelectMode}
             aria-label={t('image.library.selectMode')}
-            title={t('image.library.selectMode')}
+            title={`${t('image.library.selectMode')} (M · Esc)`}
           >
             <ListChecks size={18} aria-hidden />
+          </button>
+        ) : null}
+
+        {onImportTransfer ? (
+          <button
+            type="button"
+            className="asset-library-icon-btn"
+            onClick={onImportTransfer}
+            aria-label={t(importTransferLabelKey)}
+            title={t(importTransferLabelKey)}
+          >
+            <Archive size={18} aria-hidden />
           </button>
         ) : null}
 

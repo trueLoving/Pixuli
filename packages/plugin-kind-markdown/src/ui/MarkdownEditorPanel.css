@@ -1,0 +1,309 @@
+.markdown-editor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.markdown-editor-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(52rem, 96vw);
+  height: min(88vh, 54rem);
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: var(--pix-bg, #fff);
+  color: var(--pix-fg, #111827);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+}
+
+.markdown-editor-overlay.is-fullscreen {
+  padding: 0;
+}
+
+.markdown-editor-panel.is-fullscreen {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+}
+
+.markdown-editor-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 0.55rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.markdown-editor-header-actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.markdown-editor-header-save {
+  min-height: 2rem;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+
+.markdown-editor-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.markdown-editor-filename {
+  margin: 0.2rem 0 0;
+  font-size: 0.8125rem;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: min(40rem, 70vw);
+}
+
+.markdown-editor-dirty {
+  color: #b45309;
+}
+
+.markdown-editor-icon-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.markdown-editor-icon-btn:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.markdown-editor-icon-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.markdown-editor-icon {
+  display: block;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+html.dark .markdown-editor-icon-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.markdown-editor-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0.65rem 1rem 0;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  border-radius: 0.55rem;
+  overflow: hidden;
+  background: var(--pix-bg, #fff);
+}
+
+.markdown-crepe-host {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.markdown-crepe-host .milkdown {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.markdown-crepe-host .milkdown .ProseMirror {
+  flex: 1;
+  min-height: 100%;
+  padding: 1.1rem 1.25rem 2rem;
+  outline: none;
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.markdown-crepe-host .milkdown .ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+/* 常驻快速工具栏：桌面 sticky 顶栏 */
+.markdown-crepe-host--editor .milkdown-top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  flex-shrink: 0;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+  background: color-mix(in srgb, var(--pix-bg, #fff) 92%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.markdown-crepe-host--editor .milkdown-top-bar .top-bar-item {
+  width: 2.25rem;
+  height: 2.25rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+}
+
+.markdown-crepe-host--editor .milkdown-top-bar .top-bar-item svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+html.dark .markdown-crepe-host--editor .milkdown-top-bar {
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, #0b1220 92%, transparent);
+}
+
+.markdown-editor-status,
+.markdown-editor-hint,
+.markdown-editor-error {
+  margin: 0;
+  padding: 0.75rem 1rem 0;
+  font-size: 0.875rem;
+}
+
+.markdown-editor-status,
+.markdown-editor-hint {
+  color: #6b7280;
+}
+
+.markdown-editor-error {
+  color: #b91c1c;
+}
+
+.markdown-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem 1rem;
+}
+
+.markdown-editor-btn {
+  border-radius: 0.45rem;
+  border: 1px solid transparent;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.markdown-editor-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.markdown-editor-btn--ghost {
+  background: transparent;
+  border-color: rgba(15, 23, 42, 0.14);
+  color: inherit;
+}
+
+.markdown-editor-btn--primary {
+  background: #111827;
+  color: #fff;
+}
+
+html.dark .markdown-editor-panel {
+  background: #111827;
+  color: #f3f4f6;
+}
+
+html.dark .markdown-editor-header,
+html.dark .markdown-editor-body {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+html.dark .markdown-editor-filename,
+html.dark .markdown-editor-status,
+html.dark .markdown-editor-hint {
+  color: #9ca3af;
+}
+
+html.dark .markdown-editor-body {
+  background: #0b1220;
+}
+
+html.dark .markdown-editor-btn--primary {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+@media (max-width: 767px) {
+  .markdown-editor-overlay {
+    padding: 0;
+  }
+
+  .markdown-editor-panel {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+  }
+
+  .markdown-editor-header {
+    padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  }
+
+  /* Obsidian 移动端式：快速工具栏贴编辑区底部（含安全区） */
+  .markdown-crepe-host--editor .milkdown {
+    flex-direction: column;
+  }
+
+  .markdown-crepe-host--editor .milkdown > *:not(.milkdown-top-bar) {
+    order: 1;
+  }
+
+  .markdown-crepe-host--editor .milkdown-top-bar {
+    order: 2;
+    position: sticky;
+    top: auto;
+    bottom: 0;
+    border-bottom: none;
+    border-top: 1px solid rgba(15, 23, 42, 0.1);
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+    min-height: 3rem;
+    justify-content: center;
+  }
+
+  .markdown-crepe-host--editor .milkdown .ProseMirror {
+    padding-bottom: 1.5rem;
+  }
+
+  .markdown-crepe-host--editor .milkdown-top-bar .top-bar-item {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .markdown-crepe-host--editor .milkdown-top-bar .top-bar-item svg {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+
+  html.dark .markdown-crepe-host--editor .milkdown-top-bar {
+    border-top-color: rgba(255, 255, 255, 0.12);
+  }
+}

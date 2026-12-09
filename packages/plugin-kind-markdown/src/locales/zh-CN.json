@@ -1,0 +1,17 @@
+{
+  "loading": "正在加载 Markdown…",
+  "loadFailed": "无法加载 Markdown 内容",
+  "actionEditContent": "编辑正文",
+  "actionEditContentHint": "原地编辑 Markdown（仅本机，不自动同步）",
+  "editorTitle": "编辑 Markdown",
+  "enterFullscreen": "全屏",
+  "exitFullscreen": "退出全屏",
+  "unsaved": "未保存",
+  "saving": "正在保存…",
+  "saveSuccess": "已保存到本机",
+  "saveFailed": "保存失败",
+  "discardConfirm": "有未保存的修改，确定关闭？",
+  "previewEmpty": "（空文档）",
+  "inspectorHint": "打开预览或编辑正文查看内容",
+  "localOnly": "需要本地工作区路径才能保存"
+}

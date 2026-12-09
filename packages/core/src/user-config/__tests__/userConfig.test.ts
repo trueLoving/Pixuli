@@ -54,6 +54,23 @@ describe('user-config envelope', () => {
     expect(parsed?.skippedBlocks).toEqual(['libraryUi']);
   });
 
+  it('keeps activity bar order inside preferences', () => {
+    const payload = buildUserConfigExport({
+      preferences: {
+        activityBar: [
+          { id: 'settings', visible: true },
+          { id: 'library', visible: true },
+          { id: 'sync', visible: false },
+        ],
+      },
+    });
+    expect(parseUserConfigImport(payload)?.preferences?.activityBar).toEqual([
+      { id: 'settings', visible: true },
+      { id: 'library', visible: true },
+      { id: 'sync', visible: false },
+    ]);
+  });
+
   it('imports legacy pixuli-settings as sources only', () => {
     const parsed = parseUserConfigImport({
       version: '1.0',

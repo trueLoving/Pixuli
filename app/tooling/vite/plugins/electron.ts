@@ -9,11 +9,26 @@ export interface ElectronPluginOptions {
   isBuild: boolean;
 }
 
+/**
+ * Electron main/preload 的 external 列表。
+ * `@pixuli/*` 的 exports 直指 `.ts`，必须打进 bundle，否则 Node 无法加载。
+ */
+function createElectronExternals(pkg: PixuliPackageJson) {
+  const deps = Object.keys(
+    'dependencies' in pkg ? (pkg.dependencies ?? {}) : {},
+  );
+  return (id: string) => {
+    if (id === '@pixuli' || id.startsWith('@pixuli/')) return false;
+    return deps.some(dep => id === dep || id.startsWith(`${dep}/`));
+  };
+}
+
 export function createElectronPlugins({
   pkg,
   sourcemap,
   isBuild,
 }: ElectronPluginOptions) {
+  const external = createElectronExternals(pkg);
   return [
     electron({
       main: {
@@ -31,9 +46,7 @@ export function createElectronPlugins({
             minify: isBuild,
             outDir: 'dist-electron/main',
             rollupOptions: {
-              external: Object.keys(
-                'dependencies' in pkg ? pkg.dependencies : {},
-              ),
+              external,
             },
           },
         },
@@ -52,9 +65,7 @@ export function createElectronPlugins({
             minify: isBuild,
             outDir: 'dist-electron/preload',
             rollupOptions: {
-              external: Object.keys(
-                'dependencies' in pkg ? pkg.dependencies : {},
-              ),
+              external,
               output: {
                 format: 'es',
                 entryFileNames: 'index.mjs',

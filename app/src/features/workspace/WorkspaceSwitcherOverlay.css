@@ -1,0 +1,337 @@
+/* 全屏切换器：样式自包含，隔离全局 button 规则，保证 Web / Desktop 一致 */
+
+.workspace-switcher-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  animation: workspace-switcher-fade-in 160ms ease-out;
+}
+
+.workspace-switcher-veil {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 15, 23, 0.42);
+  backdrop-filter: blur(22px) saturate(1.15);
+  -webkit-backdrop-filter: blur(22px) saturate(1.15);
+}
+
+.workspace-switcher-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  width: 100%;
+  padding: clamp(1.25rem, 4vh, 2.5rem) clamp(1rem, 4vw, 3rem)
+    clamp(1.5rem, 5vh, 3rem);
+  outline: none;
+  background: transparent;
+}
+
+.workspace-switcher-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: clamp(1rem, 3vh, 2rem);
+  text-align: center;
+}
+
+.workspace-switcher-title {
+  margin: 0;
+  font-size: clamp(0.95rem, 1.6vw, 1.15rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+}
+
+.workspace-switcher-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.62);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+}
+
+.workspace-switcher-windows {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-content: center;
+  gap: clamp(1rem, 2.5vw, 2rem);
+  min-height: 0;
+  width: 100%;
+}
+
+.workspace-switcher-stage.is-few .workspace-switcher-windows {
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 40vw), 20rem));
+}
+
+.workspace-switcher-stage.is-grid-2 .workspace-switcher-windows {
+  grid-template-columns: repeat(2, minmax(14rem, 18rem));
+}
+
+.workspace-switcher-stage.is-grid-3 .workspace-switcher-windows {
+  grid-template-columns: repeat(3, minmax(12rem, 15.5rem));
+}
+
+.workspace-switcher-stage.is-grid-4 .workspace-switcher-windows {
+  grid-template-columns: repeat(4, minmax(10rem, 13.5rem));
+}
+
+/* 覆盖 index.css 全局 button（圆角/padding/hover 边框），Web·Desk 同口径 */
+.workspace-switcher-window,
+.workspace-switcher-window:hover,
+.workspace-switcher-window:focus,
+.workspace-switcher-window:focus-visible,
+.workspace-switcher-window:active {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0 none transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: left;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  outline: none;
+  transform: scale(0.96);
+  opacity: 0.82;
+  transition:
+    transform 160ms ease,
+    opacity 160ms ease;
+  filter: none;
+}
+
+.workspace-switcher-window.is-active,
+.workspace-switcher-window.is-active:hover,
+.workspace-switcher-window.is-active:focus,
+.workspace-switcher-window.is-active:focus-visible {
+  transform: scale(1.04);
+  opacity: 1;
+  outline: none;
+  box-shadow: none;
+  border: 0 none transparent;
+}
+
+.workspace-switcher-window-frame {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #1c1f26;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.32);
+  transition: box-shadow 160ms ease;
+}
+
+.workspace-switcher-window.is-active .workspace-switcher-window-frame {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.72),
+    0 0 0 6px rgba(91, 140, 255, 0.4),
+    0 28px 56px rgba(0, 0, 0, 0.4);
+}
+
+.workspace-switcher-window-chrome {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  box-sizing: border-box;
+  height: 1.7rem;
+  min-height: 1.7rem;
+  padding: 0 0.65rem;
+  border: 0;
+  border-radius: 0;
+  background: #23262e;
+}
+
+.workspace-switcher-traffic {
+  display: inline-flex;
+  gap: 0.28rem;
+  flex-shrink: 0;
+}
+
+.workspace-switcher-traffic i {
+  display: block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  font-style: normal;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.workspace-switcher-traffic i:nth-child(1) {
+  background: #ff5f57;
+}
+.workspace-switcher-traffic i:nth-child(2) {
+  background: #febc2e;
+}
+.workspace-switcher-traffic i:nth-child(3) {
+  background: #28c840;
+}
+
+.workspace-switcher-window-chrome-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.workspace-switcher-window-body {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #f4f6fa;
+}
+
+.workspace-switcher-window-preview {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  gap: 0.55rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.7rem;
+  background: linear-gradient(160deg, #e8eef8 0%, #d9e2f1 100%);
+}
+
+.workspace-switcher-window-preview-bar {
+  display: block;
+  flex-shrink: 0;
+  height: 0.45rem;
+  width: 42%;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.28);
+}
+
+.workspace-switcher-window-preview-grid {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 0.4rem;
+  min-height: 0;
+}
+
+.workspace-switcher-window-preview-grid span {
+  display: block;
+  min-height: 0;
+  border-radius: 0.35rem;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.18);
+}
+
+.workspace-switcher-window-preview-grid span:first-child {
+  grid-row: 1 / span 2;
+  background: rgba(203, 213, 225, 0.72);
+}
+
+.workspace-switcher-window-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 0.25rem;
+  text-align: center;
+}
+
+.workspace-switcher-window-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
+}
+
+.workspace-switcher-window-path {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.workspace-switcher-window-badge {
+  margin-top: 0.15rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(91, 140, 255, 0.5);
+}
+
+@keyframes workspace-switcher-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .workspace-switcher-stage.is-few .workspace-switcher-windows,
+  .workspace-switcher-stage.is-grid-2 .workspace-switcher-windows,
+  .workspace-switcher-stage.is-grid-3 .workspace-switcher-windows,
+  .workspace-switcher-stage.is-grid-4 .workspace-switcher-windows {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    overflow: auto;
+  }
+
+  .workspace-switcher-window,
+  .workspace-switcher-window:hover,
+  .workspace-switcher-window:focus,
+  .workspace-switcher-window:focus-visible,
+  .workspace-switcher-window.is-active,
+  .workspace-switcher-window.is-active:hover,
+  .workspace-switcher-window.is-active:focus,
+  .workspace-switcher-window.is-active:focus-visible {
+    transform: none;
+  }
+}

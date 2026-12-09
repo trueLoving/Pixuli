@@ -9,6 +9,7 @@ import {
 const asset = {
   id: '1',
   name: 'a.jpg',
+  type: 'image/jpeg',
   localPath: 'images/a.jpg',
   url: '',
   githubUrl: '',
@@ -24,6 +25,14 @@ const pdf = {
   id: '2',
   name: 'doc.pdf',
   type: 'application/pdf',
+} as AssetItem;
+
+const markdown = {
+  ...asset,
+  id: '3',
+  name: 'notes.md',
+  type: 'text/markdown',
+  localPath: 'notes.md',
 } as AssetItem;
 
 describe('buildBatchSelectionActions move', () => {
@@ -142,7 +151,7 @@ describe('buildSingleSelectionActions process', () => {
 
   it('hides process outside the local library', () => {
     const actions = buildSingleSelectionActions(
-      'image',
+      asset,
       t,
       {
         onCopy: vi.fn(),
@@ -162,7 +171,7 @@ describe('buildSingleSelectionActions process', () => {
   it('shows process for an image in the local library', () => {
     const onSendConvert = vi.fn();
     const actions = buildSingleSelectionActions(
-      'image',
+      asset,
       t,
       {
         onCopy: vi.fn(),
@@ -184,7 +193,7 @@ describe('buildSingleSelectionActions process', () => {
 
   it('hides process for a pdf', () => {
     const actions = buildSingleSelectionActions(
-      'pdf',
+      pdf,
       t,
       {
         onCopy: vi.fn(),
@@ -204,7 +213,7 @@ describe('buildSingleSelectionActions process', () => {
   it('keeps copy clickable when no public url', () => {
     const onCopy = vi.fn();
     const actions = buildSingleSelectionActions(
-      'image',
+      asset,
       t,
       { onCopy, onDelete: vi.fn() },
       {
@@ -220,5 +229,68 @@ describe('buildSingleSelectionActions process', () => {
     expect(copy?.title).toBe('image.copyLink.needSync');
     copy?.onClick();
     expect(onCopy).toHaveBeenCalled();
+  });
+
+  it('puts preview first when onPreview is provided', () => {
+    const onPreview = vi.fn();
+    const actions = buildSingleSelectionActions(
+      asset,
+      t,
+      { onPreview, onCopy: vi.fn(), onDelete: vi.fn() },
+      {
+        canEdit: false,
+        canShare: false,
+        canDelete: true,
+      },
+    );
+    expect(actions.grid[0]?.id).toBe('preview');
+    actions.grid[0]?.onClick();
+    expect(onPreview).toHaveBeenCalled();
+  });
+
+  it('shows content editor for markdown in the local library', () => {
+    const onEditContent = vi.fn();
+    const actions = buildSingleSelectionActions(
+      markdown,
+      t,
+      {
+        onCopy: vi.fn(),
+        onEditContent,
+        onDelete: vi.fn(),
+      },
+      {
+        canEdit: false,
+        canShare: false,
+        canDelete: true,
+        editContentInLibrary: true,
+      },
+    );
+    const editContent = actions.grid.find(
+      action => action.id === 'edit-content',
+    );
+    expect(editContent).toBeTruthy();
+    editContent?.onClick();
+    expect(onEditContent).toHaveBeenCalled();
+  });
+
+  it('hides content editor outside the local library', () => {
+    const actions = buildSingleSelectionActions(
+      markdown,
+      t,
+      {
+        onCopy: vi.fn(),
+        onEditContent: vi.fn(),
+        onDelete: vi.fn(),
+      },
+      {
+        canEdit: false,
+        canShare: false,
+        canDelete: true,
+        editContentInLibrary: false,
+      },
+    );
+    expect(actions.grid.some(action => action.id === 'edit-content')).toBe(
+      false,
+    );
   });
 });

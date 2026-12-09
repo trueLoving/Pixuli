@@ -60,6 +60,7 @@ interface AssetInspectorProps {
   onShareAsset?: (asset: AssetItem) => Promise<void>;
   onSync?: () => void;
   onSendConvert?: () => void;
+  onEditContent?: () => void;
   onBatchEdit?: () => void;
   onBatchDownload?: () => void;
   onCopyLinks?: () => void;
@@ -74,7 +75,7 @@ interface AssetInspectorProps {
   metadataReview?: MetadataReviewSession | null;
   t: (key: string) => string;
   variant?: 'dock' | 'sheet';
-  /** 桌面双击 / Enter 打开预览 */
+  /** 双击 / Enter / sheet「预览」打开全屏预览 */
   openPreviewRequest?: { id: string; nonce: number } | null;
   /** 预览关闭或选中项变化后由父级清空 request，避免 remount 后再次弹出 */
   onPreviewRequestClear?: () => void;
@@ -83,6 +84,8 @@ interface AssetInspectorProps {
   onEditRequestClear?: () => void;
   /** 本地工作区里按文件类型打开处理弹窗 */
   convertInLibrary?: boolean;
+  /** 本地工作区里打开 kind.editor（如 Markdown） */
+  editContentInLibrary?: boolean;
 }
 
 export const AssetInspector: React.FC<AssetInspectorProps> = ({
@@ -97,6 +100,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
   onShareAsset,
   onSync,
   onSendConvert,
+  onEditContent,
   onBatchEdit,
   onBatchDownload,
   onCopyLinks,
@@ -113,6 +117,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
   openEditRequest = null,
   onEditRequestClear,
   convertInLibrary = false,
+  editContentInLibrary = false,
 }) => {
   const [showEdit, setShowEdit] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -124,6 +129,13 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
   }, [onPreviewRequestClear]);
 
   const closeEdit = useCallback(() => {
+    // 先移走焦点，再卸弹层：否则 keydown.target 可能仍是已卸载 input，库 ↑↓ 被跳过
+    if (
+      typeof document !== 'undefined' &&
+      document.activeElement instanceof HTMLElement
+    ) {
+      document.activeElement.blur();
+    }
     setShowEdit(false);
     onEditRequestClear?.();
   }, [onEditRequestClear]);
@@ -365,12 +377,20 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
     onClose();
   }, [onClose, onDeleteAsset, onDeleteMultipleAssets, selectedAssets, t]);
 
+  const openPreview = useCallback(() => {
+    if (!activeAsset) return;
+    setPreviewAsset(activeAsset);
+    setShowEdit(false);
+    setShowPreview(true);
+  }, [activeAsset]);
+
   const singleActions = useMemo(
     () =>
       buildSingleSelectionActions(
-        kind,
+        activeAsset ?? { name: '', type: '' },
         t,
         {
+          onPreview: openPreview,
           onEdit: onUpdateAsset
             ? () => {
                 closePreview();
@@ -389,6 +409,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
               }
             : undefined,
           onSendConvert,
+          onEditContent,
           onDelete: () => {
             void handleDelete();
           },
@@ -403,22 +424,24 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
               ? t('image.copyLink.needConnection')
               : t('image.copyLink.needSync'),
           convertInLibrary,
+          editContentInLibrary,
         },
       ),
     [
       activeAsset,
-      activeAsset,
       closePreview,
       convertInLibrary,
+      editContentInLibrary,
       handleCopy,
       handleDelete,
       handleShare,
       hasRemoteConnection,
-      kind,
       onDeleteAsset,
+      onEditContent,
       onSendConvert,
       onShareAsset,
       onUpdateAsset,
+      openPreview,
       t,
     ],
   );
@@ -473,6 +496,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
       onExcludeFromSync={
         localActive ? () => void handleExcludeFromSync() : undefined
       }
+      onOpenPreview={openPreview}
     />
   ) : selectedFolderPath ? (
     <AssetInspectorFolderSummary

@@ -2,8 +2,10 @@ import React from 'react';
 import { WorkspaceFolderTree } from '@/features/workspace/WorkspaceFolderTree';
 import { useWideViewport } from '@/hooks/useMobileViewport';
 import { ActivityBar } from '@/layouts/ActivityBar';
+import { useActivityViews } from '@/plugins/useActivityViews';
 import { useUIStore } from '@/stores/uiStore';
 import { AppMain } from './AppMain';
+import { WorkspaceSessionTabBar } from './WorkspaceSessionTabBar';
 import './WorkspaceShell.css';
 
 interface WorkspaceShellProps {
@@ -19,6 +21,9 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const workspaceExplorerOpen = useUIStore(
     state => state.workspaceExplorerOpen,
   );
+  const currentView = useUIStore(state => state.currentView);
+  const activityViews = useActivityViews();
+  const pluginView = activityViews.find(view => view.id === currentView);
   const workspaceExplorerCollapsed = useUIStore(
     state => state.workspaceExplorerCollapsed,
   );
@@ -27,15 +32,16 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   );
 
   const overlayExplorer = !isWide;
-  const showExplorer = isWide
-    ? !workspaceExplorerCollapsed
-    : workspaceExplorerOpen;
+  const showExplorer =
+    !pluginView &&
+    (isWide ? !workspaceExplorerCollapsed : workspaceExplorerOpen);
+  const View = pluginView?.component;
 
   return (
     <div className="workspace-shell">
       <ActivityBar t={t} />
       {showExplorer ? <WorkspaceFolderTree overlay={overlayExplorer} /> : null}
-      {overlayExplorer && workspaceExplorerOpen ? (
+      {overlayExplorer && showExplorer ? (
         <button
           type="button"
           className="workspace-explorer-backdrop"
@@ -44,7 +50,18 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         />
       ) : null}
       <div className="workspace-shell-main">
-        <AppMain>{children}</AppMain>
+        {View ? (
+          <AppMain>
+            <div className="activity-view-host">
+              <View t={t} />
+            </div>
+          </AppMain>
+        ) : (
+          <>
+            <WorkspaceSessionTabBar t={t} />
+            <AppMain>{children}</AppMain>
+          </>
+        )}
       </div>
     </div>
   );

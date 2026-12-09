@@ -18,16 +18,19 @@ import { AssetInspector } from '../inspector/AssetInspector';
 import { AssetLibrary } from './AssetLibrary';
 import { AssetLibraryBatchEditModal } from './AssetLibraryBatchEditModal';
 import { AssetLibraryBatchMoveModal } from './AssetLibraryBatchMoveModal';
-import { AssetLibraryConvertModal } from './AssetLibraryConvertModal';
-import { convertLibraryAssets, cropLibraryAsset } from './convertLibraryAssets';
-import type { ImageConvertRequest, ImageCropRect } from './imageConvertTarget';
 import { downloadAssetsAsZip } from '@/features/library/assetDownloadService';
 import { copyAssetPublicLinks } from '@/features/library/copyAssetLink';
 import { requestWorkspaceSync } from '@/features/workspace/syncFeedback';
 import { buildBatchSelectionActions } from '@/features/library/selectionActions';
-import { libraryProcessModes } from '@/features/library/libraryProcess';
-import { getAssetKind } from '@/features/library/utils/assetKind';
 import { shouldResetOnFolderChange } from '@/features/library/utils/folderScopeReset';
+import { KindEditorHost } from '@/features/inspector/KindEditorHost';
+import { KindProcessHost } from '@/features/inspector/KindProcessHost';
+import {
+  hasKindEditor,
+  hasKindProcess,
+  resolveKindEditor,
+  resolveKindProcess,
+} from '@/plugins/kindActionResolve';
 import {
   showError,
   showErrorWithAction,
@@ -44,6 +47,9 @@ import {
   useNativeShareAsset,
 } from '@/features/library/useNativeAssetActions';
 import { useAssetStore } from '@/features/library/assetStore';
+import { registerWorkspaceSessionSwitchListener } from '@/features/library/workspaceAssetBridge';
+import { uiRegistry } from '@/plugins/uiRegistry';
+import { listStoragePluginManifests } from '@/storage/registry';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useSourceStore } from '@/features/settings/sourceStore';
@@ -154,6 +160,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
   const [convertTargets, setConvertTargets] = useState<AssetItem[] | null>(
     null,
   );
+  const [editorTarget, setEditorTarget] = useState<AssetItem | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const selectedAssets = useMemo(
@@ -189,6 +196,15 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       setEditRequest(null);
     }
   }, [editRequest, selectedIds]);
+
+  useEffect(() => {
+    if (
+      editorTarget &&
+      (selectedIds.length !== 1 || selectedIds[0] !== editorTarget.id)
+    ) {
+      setEditorTarget(null);
+    }
+  }, [editorTarget, selectedIds]);
   const showDockedInspector =
     !isMobile && !inspectorCollapsed && (isWide || hasSelection);
   const showSheetInspector =
@@ -274,6 +290,13 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     setSelectedIds([]);
     setSelectedItems([]);
     setMultiSelectMode(false);
+    setPreviewRequest(null);
+    setEditRequest(null);
+    setEditorTarget(null);
+    setConvertTargets(null);
+    setBatchEditOpen(false);
+    setBatchMoveOpen(false);
+    setMoveOverride(null);
   }, []);
 
   const selectedFolderPath = useUIStore(state => state.selectedFolderPath);
@@ -285,6 +308,12 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     }
     folderPathForSelectionRef.current = selectedFolderPath;
   }, [handleClearSelection, selectedFolderPath]);
+
+  useEffect(() => {
+    return registerWorkspaceSessionSwitchListener(() => {
+      handleClearSelection();
+    });
+  }, [handleClearSelection]);
 
   const handleBatchDelete = useCallback(async () => {
     if (selectedAssets.length === 0) return;
@@ -402,69 +431,62 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
 
   const handleSendConvert = useCallback(() => {
     if (!localActive) return;
-    const assets = selectedAssets.filter(
-      item => libraryProcessModes(getAssetKind(item)).length > 0,
-    );
+    const assets = selectedAssets.filter(item => hasKindProcess(item));
     if (assets.length === 0) return;
     setConvertTargets(assets);
   }, [localActive, selectedAssets]);
 
-  const handleConvertSubmit = useCallback(
-    async (request: ImageConvertRequest) => {
-      const targets = convertTargets ?? [];
-      if (targets.length === 0) return;
-      const loadingToast = showLoading(t('image.library.convertSaving'));
-      try {
-        const result = await convertLibraryAssets(targets, request);
-        await loadAssets();
-        setConvertTargets(null);
-        if (result.saved === 0) {
-          updateLoadingToError(loadingToast, t('image.library.convertFailed'));
-          return;
-        }
-        if (result.failed.length > 0) {
-          updateLoadingToSuccess(
-            loadingToast,
-            t('image.library.convertPartial')
-              .replace('{saved}', String(result.saved))
-              .replace('{failed}', String(result.failed.length)),
-          );
-          return;
-        }
-        updateLoadingToSuccess(
-          loadingToast,
-          t('image.library.convertSuccess').replace(
-            '{count}',
-            String(result.saved),
-          ),
-        );
-      } catch {
-        updateLoadingToError(loadingToast, t('image.library.convertFailed'));
-      }
+  const handleEditContent = useCallback(() => {
+    if (!localActive || !selectedAsset || !hasKindEditor(selectedAsset)) return;
+    setEditorTarget(selectedAsset);
+  }, [localActive, selectedAsset]);
+
+  const handleEditorSaved = useCallback(
+    async (_result: { path: string }) => {
+      await loadAssets();
+      const messageKey =
+        (editorTarget
+          ? resolveKindEditor(editorTarget)?.savedMessageKey
+          : null) ?? 'common.save';
+      showSuccess(t(messageKey));
     },
-    [convertTargets, loadAssets, t],
+    [editorTarget, loadAssets, t],
   );
 
-  const handleCropSubmit = useCallback(
-    async (item: AssetItem, crop: ImageCropRect) => {
-      const loadingToast = showLoading(t('image.library.cropSaving'));
-      try {
-        const result = await cropLibraryAsset(item, crop);
-        await loadAssets();
-        updateLoadingToSuccess(
-          loadingToast,
-          t('image.library.convertSuccess').replace(
-            '{count}',
-            String(result.saved),
+  const handleProcessApplied = useCallback(
+    async (result: { paths: string[]; failed?: string[] }) => {
+      await loadAssets();
+      const failed = result.failed ?? [];
+      const process = convertTargets?.[0]
+        ? resolveKindProcess(convertTargets[0])
+        : undefined;
+      const keys = process?.resultKeys;
+      if (result.paths.length === 0) {
+        showError(
+          t(
+            failed.length > 0
+              ? (keys?.emptyFailed ?? keys?.failed ?? 'common.error')
+              : (keys?.failed ?? 'common.error'),
           ),
         );
-        return result;
-      } catch {
-        updateLoadingToError(loadingToast, t('image.library.cropFailed'));
-        return { saved: 0 };
+        return;
       }
+      if (failed.length > 0) {
+        showSuccess(
+          t(keys?.partial ?? 'common.save')
+            .replace('{saved}', String(result.paths.length))
+            .replace('{failed}', String(failed.length)),
+        );
+        return;
+      }
+      showSuccess(
+        t(keys?.success ?? 'common.save').replace(
+          '{count}',
+          String(result.paths.length),
+        ),
+      );
     },
-    [loadAssets, t],
+    [convertTargets, loadAssets, t],
   );
 
   const notifyCopyLinkResult = useCallback(
@@ -604,12 +626,14 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     return (
       <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
         <EmptyState
-          onAddGitHub={() => {
-            useUIStore.getState().openSettingsModalForAddSource('github');
-          }}
-          onAddGitee={() => {
-            useUIStore.getState().openSettingsModalForAddSource('gitee');
-          }}
+          providers={listStoragePluginManifests()
+            .filter(m => uiRegistry.resolveConnectionFields(m.id))
+            .map(m => ({
+              pluginId: m.id,
+              name: m.name,
+              onAdd: () =>
+                useUIStore.getState().openSettingsModalForAddSource(m.id),
+            }))}
           t={t}
         />
       </div>
@@ -636,6 +660,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       onSendConvert={() => {
         handleSendConvert();
       }}
+      onEditContent={handleEditContent}
       onBatchEdit={
         selectedAssets.length > 0 ? () => setBatchEditOpen(true) : undefined
       }
@@ -657,6 +682,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       openEditRequest={editRequest}
       onEditRequestClear={() => setEditRequest(null)}
       convertInLibrary={localActive}
+      editContentInLibrary={localActive}
     />
   );
 
@@ -738,13 +764,24 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
         }}
         onSubmit={handleBatchMoveSubmit}
       />
-      <AssetLibraryConvertModal
-        isOpen={convertTargets !== null}
-        items={convertTargets ?? []}
+      <KindProcessHost
+        assets={convertTargets ?? []}
+        open={convertTargets !== null}
         t={t}
         onClose={() => setConvertTargets(null)}
-        onConvert={handleConvertSubmit}
-        onCrop={handleCropSubmit}
+        onApplied={result => {
+          void handleProcessApplied(result);
+        }}
+      />
+      <KindEditorHost
+        asset={editorTarget}
+        src={editorTarget?.url || null}
+        open={editorTarget !== null}
+        t={t}
+        onClose={() => setEditorTarget(null)}
+        onSaved={result => {
+          void handleEditorSaved(result);
+        }}
       />
     </div>
   );

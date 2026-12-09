@@ -1,0 +1,8 @@
+{
+  "id": "ext.notes",
+  "name": "笔记",
+  "version": "0.3.8",
+  "main": "main.mjs",
+  "capabilities": ["feature"],
+  "platforms": ["desktop", "mobile"]
+}

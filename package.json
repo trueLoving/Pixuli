@@ -13,6 +13,7 @@
     "build:desktop": "pnpm -F pixuli-app build:desktop",
     "build:android": "pnpm -F pixuli-app build:android:release",
     "build:android:debug": "pnpm -F pixuli-app build:android:debug",
+    "pack:plugin": "node app/tooling/scripts/pack-pixuli-plugin.mjs",
     "test": "vitest run",
     "benchmark": "vitest run --config benchmark/vitest.config.ts",
     "lint": "eslint packages/core",

@@ -1,0 +1,7 @@
+{
+  "id": "ext.example-kind",
+  "name": "Example Kind",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["kind"]
+}

@@ -1,4 +1,10 @@
-import { FolderOpen, FolderSync, ScanSearch } from 'lucide-react';
+import {
+  FolderOpen,
+  FolderPlus,
+  FolderSync,
+  ScanSearch,
+  Trash2,
+} from 'lucide-react';
 import React from 'react';
 import { useI18n } from '@/i18n/useI18n';
 import {
@@ -13,7 +19,9 @@ import { useSourceStore } from '@/features/settings/sourceStore';
 import { useUIStore } from '@/stores/uiStore';
 import { WorkspaceReconnectCard } from '@/features/workspace/WorkspaceReconnectCard';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
+import { useWorkspaceSessionStore } from '@/features/workspace/workspaceSessionStore';
 import { formatWorkspaceTitle } from '@/features/workspace/workspacePathDisplay';
+import type { WorkspaceManageSection } from '@/features/workspace/workspaceManageTypes';
 import { formatSyncOutcome } from './syncOutcome';
 
 function formatSyncTime(
@@ -30,7 +38,13 @@ function formatSyncTime(
   }
 }
 
-export const WorkspaceManagePanel: React.FC = () => {
+interface WorkspaceManagePanelProps {
+  section: WorkspaceManageSection;
+}
+
+export const WorkspaceManagePanel: React.FC<WorkspaceManagePanelProps> = ({
+  section,
+}) => {
   const { t } = useI18n();
   const {
     displayName,
@@ -57,8 +71,19 @@ export const WorkspaceManagePanel: React.FC = () => {
   const localActive = isLocalActive();
   const isWebWorkspace = isWebWorkspaceActive();
   const isMobileWorkspace = isMobileWorkspaceActive();
-  const canPickFolder = isWebWorkspace && isFileSystemAccessSupported();
+  const canPickFolder =
+    (!isWebWorkspace && !isMobileWorkspace) ||
+    (isWebWorkspace && isFileSystemAccessSupported()) ||
+    isMobileWorkspace;
   const canCreateOpfs = isWebWorkspace && isOpfsSupported();
+  const sessions = useWorkspaceSessionStore(state => state.sessions);
+  const activeSessionId = useWorkspaceSessionStore(
+    state => state.activeSessionId,
+  );
+  const switching = useWorkspaceSessionStore(state => state.switching);
+  const switchTo = useWorkspaceSessionStore(state => state.switchTo);
+  const closeSession = useWorkspaceSessionStore(state => state.closeSession);
+  const openNewSession = useWorkspaceSessionStore(state => state.openNew);
   const setupError =
     reconnect || !error
       ? null
@@ -74,30 +99,80 @@ export const WorkspaceManagePanel: React.FC = () => {
     );
   }
 
-  const handlePick = async (backend?: 'opfs' | 'fsa') => {
-    // 开库选夹前关掉设置，避免系统对话框背后仍是「工作区」设置页
+  const closeOverlaysForPicker = () => {
     useUIStore.getState().closeSettingsModal();
     useUIStore.getState().closeWorkspaceModal();
-    const ok = await pickWorkspace(backend ? { backend } : undefined);
+  };
+
+  const folderPickBackend = isWebWorkspace
+    ? ('fsa' as const)
+    : isMobileWorkspace
+      ? ('saf' as const)
+      : undefined;
+
+  const handlePickLocalWorkspace = async () => {
+    closeOverlaysForPicker();
+    const ok = await openNewSession(
+      folderPickBackend ? { backend: folderPickBackend } : undefined,
+    );
     if (ok) {
       await loadAssets();
     }
   };
 
-  const handleSwitchWorkspace = async (backend?: 'opfs' | 'fsa') => {
-    useUIStore.getState().closeSettingsModal();
-    useUIStore.getState().closeWorkspaceModal();
-    const ok = await pickWorkspace(backend ? { backend } : undefined);
+  const handleCreateBrowserWorkspace = async () => {
+    closeOverlaysForPicker();
+    const ok = await openNewSession({ backend: 'opfs' });
     if (ok) {
       await loadAssets();
     }
+  };
+
+  const handleCreateMobileWorkspace = async () => {
+    closeOverlaysForPicker();
+    const ok = await openNewSession();
+    if (ok) {
+      await loadAssets();
+    }
+  };
+
+  const handleReplaceCurrentFolder = async () => {
+    closeOverlaysForPicker();
+    const ok = await pickWorkspace(
+      folderPickBackend ? { backend: folderPickBackend } : undefined,
+    );
+    if (ok) {
+      await loadAssets();
+    }
+  };
+
+  const handleOpenSaved = async (sessionId: string) => {
+    if (sessionId === activeSessionId && localActive) {
+      useUIStore.getState().closeWorkspaceModal();
+      return;
+    }
+    const ok = await switchTo(sessionId);
+    if (ok) {
+      useUIStore.getState().closeWorkspaceModal();
+      await loadAssets();
+    }
+  };
+
+  const handleRemoveSaved = (sessionId: string, title: string) => {
+    if (
+      !window.confirm(
+        t('workspace.removeSavedConfirm').replace('{{name}}', title),
+      )
+    ) {
+      return;
+    }
+    void closeSession(sessionId).then(() => loadAssets());
   };
 
   const handleClearWorkspace = () => {
     if (!window.confirm(t('workspace.clearConfirm'))) {
       return;
     }
-    // 先关弹窗，再清工作区，避免欢迎页叠着设置「工作区」页
     const ui = useUIStore.getState();
     ui.setSelectedFolderPath('');
     ui.closeWorkspaceModal();
@@ -105,92 +180,164 @@ export const WorkspaceManagePanel: React.FC = () => {
     void clearWorkspace().then(() => loadAssets());
   };
 
-  if (!localActive) {
+  const localWorkspaceActions = (
+    <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
+      {isMobileWorkspace ? (
+        <>
+          <button
+            type="button"
+            onClick={() => void handleCreateMobileWorkspace()}
+            disabled={loading || switching}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
+          >
+            <FolderPlus size={16} />
+            {loading
+              ? t('workspace.picking')
+              : t('workspace.createMobileWorkspace')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handlePickLocalWorkspace()}
+            disabled={loading || switching}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-secondary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
+          >
+            <FolderOpen size={16} />
+            {loading ? t('workspace.picking') : t('workspace.connectFolder')}
+          </button>
+        </>
+      ) : null}
+
+      {canPickFolder && !isMobileWorkspace ? (
+        <>
+          <button
+            type="button"
+            onClick={() => void handlePickLocalWorkspace()}
+            disabled={loading || switching}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
+          >
+            <FolderOpen size={16} />
+            {loading ? t('workspace.picking') : t('workspace.openWorkspace')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handlePickLocalWorkspace()}
+            disabled={loading || switching}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-secondary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
+          >
+            <FolderPlus size={16} />
+            {loading
+              ? t('workspace.picking')
+              : t('workspace.createLocalWorkspace')}
+          </button>
+        </>
+      ) : null}
+
+      {canCreateOpfs && !canPickFolder ? (
+        <button
+          type="button"
+          onClick={() => void handleCreateBrowserWorkspace()}
+          disabled={loading || switching}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
+        >
+          <FolderPlus size={16} />
+          {loading ? t('workspace.picking') : t('workspace.createWorkspace')}
+        </button>
+      ) : null}
+    </div>
+  );
+
+  const browserWorkspaceOption =
+    canCreateOpfs && canPickFolder ? (
+      <details className="mt-4 rounded-lg border border-gray-200 bg-white px-4 py-3">
+        <summary className="cursor-pointer text-sm font-medium text-gray-800">
+          {t('workspace.browserWorkspaceOption')}
+        </summary>
+        <p className="mt-2 text-xs text-gray-500">
+          {t('workspace.browserWorkspaceHint')}
+        </p>
+        <button
+          type="button"
+          onClick={() => void handleCreateBrowserWorkspace()}
+          disabled={loading || switching}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800 hover:bg-gray-100 disabled:opacity-50"
+        >
+          <FolderPlus size={16} />
+          {loading ? t('workspace.picking') : t('workspace.createWorkspace')}
+        </button>
+      </details>
+    ) : null;
+
+  const savedList =
+    sessions.length === 0 ? null : (
+      <ul className="mt-3 divide-y divide-gray-100 rounded-lg border border-gray-200">
+        {sessions.map(session => {
+          const isCurrent = session.id === activeSessionId && localActive;
+          return (
+            <li key={session.id} className="flex items-center gap-2 px-3 py-2">
+              <button
+                type="button"
+                className={`min-w-0 flex-1 truncate text-left text-sm hover:underline ${
+                  isCurrent ? 'font-medium text-gray-900' : 'text-gray-900'
+                }`}
+                disabled={switching || busy || isCurrent}
+                title={session.rootPath}
+                onClick={() => void handleOpenSaved(session.id)}
+              >
+                {session.title || t('workspace.unnamed')}
+                {isCurrent ? (
+                  <span className="ml-2 text-xs font-normal text-gray-500">
+                    {t('workspace.currentBadge')}
+                  </span>
+                ) : null}
+              </button>
+              {!isCurrent ? (
+                <button
+                  type="button"
+                  className="inline-flex rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-red-600"
+                  disabled={switching || busy}
+                  aria-label={t('workspace.removeSaved').replace(
+                    '{{name}}',
+                    session.title || t('workspace.unnamed'),
+                  )}
+                  onClick={() =>
+                    handleRemoveSaved(
+                      session.id,
+                      session.title || t('workspace.unnamed'),
+                    )
+                  }
+                >
+                  <Trash2 size={14} />
+                </button>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    );
+
+  if (section === 'current') {
+    if (!localActive) {
+      return (
+        <div className="space-y-3">
+          {reconnect ? <WorkspaceReconnectCard /> : null}
+          <p className="text-sm text-gray-500">
+            {t('workspace.currentEmptyHint')}
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div className="space-y-4">
-        {reconnect ? <WorkspaceReconnectCard /> : null}
         <div>
           <h3 className="text-sm font-semibold text-gray-900">
-            {t('workspace.setupTitle')}
+            {t('workspace.currentSectionTitle')}
           </h3>
           <p className="mt-1 text-xs text-gray-500">
-            {reconnect
-              ? t('workspace.reconnectOrPickOther')
-              : isMobileWorkspace
-                ? t('workspace.setupHintMobile')
-                : isWebWorkspace
-                  ? t('workspace.setupHintWebLocal')
-                  : t('workspace.setupHint')}
+            {t('workspace.currentSectionHint')}
           </p>
         </div>
-        <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
-          {isMobileWorkspace && (
-            <button
-              type="button"
-              onClick={() => void handlePick()}
-              disabled={loading}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
-            >
-              <FolderOpen size={16} />
-              {loading
-                ? t('workspace.picking')
-                : t('workspace.createMobileWorkspace')}
-            </button>
-          )}
-          {canPickFolder && (
-            <button
-              type="button"
-              onClick={() => void handlePick('fsa')}
-              disabled={loading}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
-            >
-              <FolderSync size={16} />
-              {loading ? t('workspace.picking') : t('workspace.connectFolder')}
-            </button>
-          )}
-          {canCreateOpfs && (
-            <button
-              type="button"
-              onClick={() => void handlePick('opfs')}
-              disabled={loading}
-              className={`inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 py-2 text-sm disabled:opacity-60 md:w-auto ${
-                canPickFolder ? 'pix-btn-secondary' : 'pix-btn-primary'
-              }`}
-            >
-              <FolderOpen size={16} />
-              {loading
-                ? t('workspace.picking')
-                : t('workspace.createWorkspace')}
-            </button>
-          )}
-          {!isWebWorkspace && !isMobileWorkspace && (
-            <button
-              type="button"
-              onClick={() => void handlePick()}
-              disabled={loading}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
-            >
-              <FolderOpen size={16} />
-              {loading ? t('workspace.picking') : t('workspace.pickFolder')}
-            </button>
-          )}
-        </div>
-        {setupError && (
-          <p className="text-sm text-red-600" role="alert">
-            {setupError}
-          </p>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-8">
-      <section>
-        <h3 className="text-sm font-semibold text-gray-900">
-          {t('settings.workspaceCurrentTitle')}
-        </h3>
-        <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+        <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
           <p
             className="truncate text-sm font-medium text-gray-900"
             title={formatWorkspaceTitle(
@@ -223,34 +370,15 @@ export const WorkspaceManagePanel: React.FC = () => {
             )}
           </div>
         </div>
-        <details className="mt-4 rounded-lg border border-gray-200 bg-white px-4 py-3">
-          <summary className="cursor-pointer text-sm font-medium text-gray-800">
-            {t('workspace.advancedTitle')}
-          </summary>
-          <p className="mt-2 text-xs text-gray-500">
-            {t('workspace.rescanFolderHint')}
-          </p>
-          <button
-            type="button"
-            onClick={() => void scanWorkspace()}
-            disabled={busy}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-800 hover:bg-gray-100 disabled:opacity-50"
-          >
-            <ScanSearch size={16} />
-            {t('workspace.rescanFolder')}
-          </button>
-        </details>
         {syncOutcome &&
           (syncOutcome.kind === 'success' || syncOutcome.kind === 'info') && (
-            <p className="mt-2 text-xs text-green-700">
+            <p className="text-xs text-green-700">
               {formatSyncOutcome(t, syncOutcome)}
             </p>
           )}
-        {syncMessage && (
-          <p className="mt-2 text-xs text-green-700">{syncMessage}</p>
-        )}
+        {syncMessage && <p className="text-xs text-green-700">{syncMessage}</p>}
         {(error || (syncOutcome?.kind === 'error' && !error)) && (
-          <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-red-600">
               {error ??
                 (syncOutcome
@@ -267,66 +395,31 @@ export const WorkspaceManagePanel: React.FC = () => {
           </div>
         )}
         {!hasRemote && (
-          <p className="mt-2 text-xs text-amber-700">
+          <p className="text-xs text-amber-700">
             {t('settings.workspaceNoRemoteHint')}
           </p>
         )}
-      </section>
-
-      <section>
-        <h3 className="text-sm font-semibold text-gray-900">
-          {t('workspace.manageTitle')}
-        </h3>
-        <p className="mt-1 text-xs text-gray-500">
-          {t('workspace.manageHint')}
-        </p>
-        <div className="mt-3 flex flex-col gap-2 md:flex-row md:flex-wrap">
-          {canPickFolder && (
+        <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
+          {canPickFolder ? (
             <button
               type="button"
-              onClick={() => void handleSwitchWorkspace('fsa')}
+              onClick={() => void handleReplaceCurrentFolder()}
               disabled={busy}
               className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 hover:bg-gray-100 disabled:opacity-50 md:min-h-0 md:w-auto md:py-1.5"
             >
               <FolderSync size={16} />
               {loading ? t('workspace.picking') : t('workspace.switchFolder')}
             </button>
-          )}
-          {canCreateOpfs && (
-            <button
-              type="button"
-              onClick={() => void handleSwitchWorkspace('opfs')}
-              disabled={busy}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 hover:bg-gray-100 disabled:opacity-50 md:min-h-0 md:w-auto md:py-1.5"
-            >
-              <FolderOpen size={16} />
-              {loading ? t('workspace.picking') : t('workspace.switchOpfs')}
-            </button>
-          )}
-          {isMobileWorkspace && (
-            <button
-              type="button"
-              onClick={() => void handleSwitchWorkspace()}
-              disabled={busy}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 hover:bg-gray-100 disabled:opacity-50 md:min-h-0 md:w-auto md:py-1.5"
-            >
-              <FolderOpen size={16} />
-              {loading
-                ? t('workspace.picking')
-                : t('workspace.switchMobileWorkspace')}
-            </button>
-          )}
-          {!isWebWorkspace && !isMobileWorkspace && (
-            <button
-              type="button"
-              onClick={() => void handleSwitchWorkspace()}
-              disabled={busy}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 hover:bg-gray-100 disabled:opacity-50 md:min-h-0 md:w-auto md:py-1.5"
-            >
-              <FolderOpen size={16} />
-              {loading ? t('workspace.picking') : t('workspace.switchFolder')}
-            </button>
-          )}
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void scanWorkspace()}
+            disabled={busy}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 hover:bg-gray-100 disabled:opacity-50 md:min-h-0 md:w-auto md:py-1.5"
+          >
+            <ScanSearch size={16} />
+            {t('workspace.rescanFolder')}
+          </button>
           <button
             type="button"
             onClick={handleClearWorkspace}
@@ -336,7 +429,50 @@ export const WorkspaceManagePanel: React.FC = () => {
             {t('workspace.clearWorkspace')}
           </button>
         </div>
-      </section>
+        <p className="text-xs text-gray-500">
+          {t('workspace.currentActionsHint')}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {reconnect && !localActive ? <WorkspaceReconnectCard /> : null}
+      <div>
+        <h3 className="text-sm font-semibold text-gray-900">
+          {t('workspace.localWorkspacesTitle')}
+        </h3>
+        <p className="mt-1 text-xs text-gray-500">
+          {reconnect && !localActive
+            ? t('workspace.reconnectOrPickOther')
+            : localActive
+              ? t('workspace.localWorkspacesHintActive')
+              : isMobileWorkspace
+                ? t('workspace.setupHintMobile')
+                : isWebWorkspace
+                  ? t('workspace.localWorkspacesHintWeb')
+                  : t('workspace.localWorkspacesHint')}
+        </p>
+      </div>
+      {localWorkspaceActions}
+      {browserWorkspaceOption}
+      {sessions.length > 0 ? (
+        <div>
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+            {t('workspace.savedWorkspaces')}
+          </h4>
+          <p className="mt-1 text-xs text-gray-500">
+            {t('workspace.savedWorkspacesHint')}
+          </p>
+          {savedList}
+        </div>
+      ) : null}
+      {setupError && !localActive ? (
+        <p className="text-sm text-red-600" role="alert">
+          {setupError}
+        </p>
+      ) : null}
     </div>
   );
 };

@@ -1,0 +1,38 @@
+{
+  "name": "@pixuli/storage-github",
+  "version": "1.0.0",
+  "description": "Pixuli GitHub storage plugin",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./register": "./src/register.ts",
+    "./manifest": "./src/manifest.ts",
+    "./runtime": "./src/runtimePlugin.ts",
+    "./ui": "./src/ui/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@pixuli/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "lucide-react": ">=0.400.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "jsdom": "^25.0.1",
+    "lucide-react": "^0.556.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.0.0",
+    "vitest": "^2.1.8"
+  }
+}

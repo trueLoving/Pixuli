@@ -33,9 +33,9 @@ function createStubProvider(manifest: StoragePluginManifest): StorageProvider {
   return {
     manifest,
     configure: vi.fn(),
-    listImages: vi.fn().mockResolvedValue([]),
-    uploadImage: vi.fn(),
-    deleteImage: vi.fn(),
+    listAssets: vi.fn().mockResolvedValue([]),
+    uploadAsset: vi.fn(),
+    deleteAsset: vi.fn(),
     getRawUrl: vi.fn().mockReturnValue(''),
   };
 }
@@ -79,5 +79,13 @@ describe('DefaultStoragePluginRegistry', () => {
     expect(() => registry.create('missing', ctx)).toThrow(
       'Storage plugin not registered: missing',
     );
+  });
+
+  it('unregisters a plugin', () => {
+    const registry = createStoragePluginRegistry();
+    registry.register(githubManifest, () => createStubProvider(githubManifest));
+    expect(registry.unregister('github')).toBe(true);
+    expect(registry.getManifest('github')).toBeUndefined();
+    expect(registry.unregister('github')).toBe(false);
   });
 });

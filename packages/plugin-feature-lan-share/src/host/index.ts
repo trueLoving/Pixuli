@@ -1,0 +1,1 @@
+export { renderLanShareBrowserPage } from './browserPage';

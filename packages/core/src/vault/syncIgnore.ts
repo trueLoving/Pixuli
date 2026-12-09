@@ -103,6 +103,10 @@ export async function readSyncIgnorePatterns(
   adapter: WorkspaceAdapter,
 ): Promise<string[]> {
   try {
+    // 新工作区通常尚无此文件；先 exists，避免桌面端 IPC readFile ENOENT 刷控制台
+    if (!(await adapter.exists(WORKSPACE_PATHS.syncIgnore))) {
+      return [];
+    }
     const raw = await adapter.readFile(WORKSPACE_PATHS.syncIgnore);
     const parsed = decodeJson<SyncIgnoreFile>(raw);
     if (!parsed || !Array.isArray(parsed.patterns)) {

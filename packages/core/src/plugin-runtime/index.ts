@@ -1,0 +1,41 @@
+export type {
+  PluginApi,
+  PluginApiInput,
+  PluginCapabilityKind,
+  PluginLoadResult,
+  PluginOrigin,
+  PluginRuntime,
+  PluginStateRecord,
+  PluginStateStore,
+  RuntimePlugin,
+  RuntimePluginFactory,
+  RuntimePluginManifest,
+} from './types';
+export type { DiskPluginManifest } from './manifestFile';
+export { parseDiskPluginManifest } from './manifestFile';
+export type {
+  PluginKindCapabilities,
+  PluginUiHost,
+  PluginUiMatchInput,
+  PluginUiPlacement,
+} from './uiHost';
+export { createEmptyPluginUiHost } from './uiHost';
+export type {
+  PluginLocaleContribution,
+  PluginLocaleResourceTree,
+  PluginLocaleResources,
+} from './locales';
+export { nestPluginLocaleMessages, pluginLocaleKey } from './locales';
+
+export type { PluginEventBus, PluginEventHandler } from './events';
+export { PLUGIN_EVENT, createPluginEventBus } from './events';
+export type { PluginHostApi, PluginHostService } from './host';
+export { createPluginHostApi } from './host';
+export type {
+  PluginAppApi,
+  PluginPlatform,
+  PluginWorkspaceSnapshot,
+} from './app';
+export { createEmptyPluginAppApi, isManifestAvailableOnPlatform } from './app';
+export { MemoryPluginStateStore } from './memoryStateStore';
+export { createPluginRuntime, DefaultPluginRuntime } from './runtime';

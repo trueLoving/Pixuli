@@ -1,0 +1,5 @@
+{
+  "loading": "Loading PDF…",
+  "loadFailed": "Failed to load PDF preview",
+  "pageOf": "Page {page} / {total}"
+}

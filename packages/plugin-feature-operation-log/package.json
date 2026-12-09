@@ -1,0 +1,38 @@
+{
+  "name": "@pixuli/feature-operation-log",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pixuli Feature：操作日志（旁路可观测）",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./runtime": "./src/runtimePlugin.ts",
+    "./ui": "./src/ui/index.ts",
+    "./store": "./src/logStore.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@pixuli/core": "workspace:*",
+    "zustand": "^4.4.1"
+  },
+  "peerDependencies": {
+    "lucide-react": ">=0.400.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "jsdom": "^25.0.1",
+    "lucide-react": "^0.556.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.0.0",
+    "vitest": "^2.1.8"
+  }
+}

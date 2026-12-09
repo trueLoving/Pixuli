@@ -11,17 +11,15 @@ L2  ui/                      薄 primitives / brand（@/ui）
 L3  layouts/ + platforms/ + boot/ + router/   壳层与路由
 ```
 
-| 路径                     | 职责                                                                             |
-| ------------------------ | -------------------------------------------------------------------------------- |
-| `features/library`       | 资源库 SSOT：`LibraryRoute`、`useLibraryRoute`、`LibraryWorkbench`、`imageStore` |
-| `features/tools`         | 图片处理引擎：`imageProcessor`（Canvas）                                         |
-| `features/settings`      | 设置、源管理 hooks、配置 Modal、`sourceStore`                                    |
-| `features/workspace`     | 本地工作区、folderTree、`workspaceStore`                                         |
-| `features/operation-log` | 操作日志 UI + store + service（域内聚）                                          |
-| `stores/`                | **跨 feature** 壳层全局 Zustand                                                  |
-| `router/`                | `/library` 主路由、`LibraryRoute` lazy 加载、legacy redirect                     |
-| `i18n/`                  | 文案 SSOT；壳层标语见 `brand.json` + `brandCopy.ts`                              |
-| `ui/`                    | 禁止放复合业务 UI                                                                |
+| 路径                 | 职责                                                                             |
+| -------------------- | -------------------------------------------------------------------------------- |
+| `features/library`   | 资源库 SSOT：`LibraryRoute`、`useLibraryRoute`、`LibraryWorkbench`、`imageStore` |
+| `features/settings`  | 设置、源管理 hooks、配置 Modal、`sourceStore`                                    |
+| `features/workspace` | 本地工作区、folderTree、`workspaceStore`                                         |
+| `stores/`            | **跨 feature** 壳层全局 Zustand                                                  |
+| `router/`            | `/library` 主路由、`LibraryRoute` lazy 加载、legacy redirect                     |
+| `i18n/`              | 文案 SSOT；壳层标语见 `brand.json` + `brandCopy.ts`                              |
+| `ui/`                | 禁止放复合业务 UI                                                                |
 
 ## 路由
 
@@ -57,7 +55,7 @@ L3  layouts/ + platforms/ + boot/ + router/   壳层与路由
 ## 文案
 
 - 域 JSON：`i18n/locales/{zh-CN,en-US}/*.json`
-- 启动前可读：`brand.json` → `i18n/brandCopy.ts`（preloading / PWA / Electron）
+- 启动前可读：`brand.json` → `i18n/brandCopy.ts`（preloading / Electron）
 - 工具文案：`tools.compress.*` / `tools.convert.*`（非 `*Page`）
 
 ## 常用命令

@@ -7,13 +7,14 @@
 
 ## 1. 原则
 
-| 项       | 约定                                                        |
-| -------- | ----------------------------------------------------------- |
-| 三端     | Web + Desktop + Capacitor Android，共用 `app`               |
-| 存储     | `StorageProvider` + `@pixuli/provider-*`；**无官方 Server** |
-| 本地优先 | LocalVault 为 SSOT；同步显式触发                            |
-| 包边界   | `core` / `provider-*` **禁止**依赖 `app/src/ui`             |
-| 语言     | 业务默认 TypeScript                                         |
+| 项       | 约定                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| 三端     | Web + Desktop + Capacitor Android，共用 `app`                                                  |
+| 存储     | `StorageProvider` + `@pixuli/storage-*`；**无官方 Server**                                     |
+| 文件类型 | `KindHandler` + `@pixuli/kind-*`（与存储正交）                                                 |
+| 本地优先 | LocalVault 为 SSOT；同步显式触发                                                               |
+| 包边界   | `core` / `storage-*` / `kind-*` / `feature-*` **禁止**依赖 `app/src/ui`；kind 预览可经包 `/ui` |
+| 语言     | 业务默认 TypeScript                                                                            |
 
 ---
 
@@ -25,19 +26,21 @@
         ▼
 ┌────────────── app ──────────────┐
 │ layouts · features · stores · ui │
-│ platforms/* · storage/registry   │
-└────────┬────────────┬───────────┘
-         ▼            ▼
-  @pixuli/core   @pixuli/provider-*
-  Vault · Sync   github / gitee
-  plugins        （仅依赖 core）
+│ platforms/* · storage/ · kinds/  │
+└────┬──────────┬──────────┬──────┘
+     ▼          ▼          ▼
+ @pixuli/core  storage-*  kind-*  feature-*
+ Vault·Sync    github/gitee  pdf…
+ plugins/kinds （core）     引擎+/ui
 ```
 
-| 层          | 职责                                             |
-| ----------- | ------------------------------------------------ |
-| app         | 路由、状态、壳、工作区适配、注册 provider、UI    |
-| core        | 类型、Registry、LocalVault / Sync 契约、平台抽象 |
-| provider-\* | 云 API、sync、`buildPublicUrl`；无 React         |
+| 层         | 职责                                                      |
+| ---------- | --------------------------------------------------------- |
+| app        | 路由、状态、壳、工作区适配、注册 storage/kind/feature、UI |
+| core       | 类型、Registry、LocalVault / Sync / Kind 契约、平台抽象   |
+| storage-\* | 云 API、sync、`buildPublicUrl`；无 React                  |
+| kind-\*    | 文件类型（识别、预览；可选 editor/process `/ui`）         |
+| feature-\* | 可选增强（如局域网）；经 settings/command/overlay 贡献    |
 
 UI 分层：L1 `features/`+`stores/` · L2 薄 `src/ui` · L3
 `layouts/`+`platforms/`+`boot/`。
@@ -65,25 +68,41 @@ Token 与连接配置仅存客户端。
 
 ---
 
-## 4. 存储插件
+## 4. 插件运行时与能力注册
 
-- 注册：`app/src/storage/registry.ts` → `registerGitHubProvider` /
-  `registerGiteeProvider`（各包 `/register`）。
-- 创建：`storageRegistry.create(pluginId, ctx)` →
-  `createConfiguredStorageProvider`。
-- 契约：`@pixuli/core/plugins`（`StorageProvider`、`StoragePluginRegistry`、manifest
-  / capabilities）。
-- 包 `exports` 直指 `src`；Vite / vitest 直接编译，不必先 `build:packages`。
+- **Runtime**：`@pixuli/core/plugin-runtime`；app 入口
+  [`app/src/plugins/runtime.ts`](../app/src/plugins/runtime.ts)（Builtin
+  `startSync`，状态 `localStorage`）。
+- **UI 槽位**：[`app/src/plugins/uiRegistry.ts`](../app/src/plugins/uiRegistry.ts)
+  （preview / thumbnail / connectionFields /
+  sourceIcon）；壳组件按贡献渲染，禁止按 pluginId 写死分支。见
+  [plugins-runtime.md](./plugins-runtime.md)。
+- **Storage**：`storageRegistry`（经 Runtime onload 注册）→
+  `storageRegistry.create(pluginId, ctx)` /
+  `createConfiguredStorageProvider`。契约 `@pixuli/core/plugins`（配置为不透明
+  `StorageProviderConfig`）；GitHub/Gitee 配置与 API 类型在 `@pixuli/storage-*`
+  的 `types.ts`。authoring 见
+  [`.cursor/skills/storage-provider`](../.cursor/skills/storage-provider/SKILL.md)。
+- **Kind**：`kindRegistry`（经 Runtime）；契约
+  `@pixuli/core/kinds`。Kind 包：`@pixuli/kind-pdf` / `kind-markdown` /
+  `kind-text` / `kind-video` / `kind-image`（`/runtime` + `/ui`；文档类经
+  `PluginApi.ui.getKindCapabilities()` 注入 `readFile`；image process 经
+  `readAssetBytes` / `saveProcessedAsset`）。
+- 包 `exports` 直指 `src`；不必先 `build:packages`。
 
-实现细节以源码与
-[`.cursor/skills/storage-provider`](../.cursor/skills/storage-provider/SKILL.md)
-为准。远期 Obsidian 式通用插件见 Issue
-[#126](https://github.com/trueLoving/Pixuli/issues/126)。
+远期 Obsidian 式扩展见 [#126](https://github.com/trueLoving/Pixuli/issues/126)。
 
 ---
 
 ## 5. 本地工作区与同步（摘要）
 
+- **工作区会话**：`@pixuli/core/workspace-session` + App
+  `workspaceSessionStore`；持久化
+  `pixuli.workspace-sessions.v1`（与 v1 单根双写）。**新建 / 打开 / 切换工作区**经「管理工作区」弹窗。每会话独立
+  `rootPath` / `boundSourceIds`；语言·主题等壳层偏好全局共享。
+- **同库多视图页签**：`workspaceViewStore`（`pixuli.workspace-views.v1`，按
+  `workspaceId` 分桶）+
+  `WorkspaceSessionTabBar`（Desk/宽屏）。页签只切换浏览路径，不换库。运行时仍单Vault。**SceneProfile 过滤尚未接线**。
 - 远端配置 `path` =
   **configRoot**；工作区相对路径与远端（相对 configRoot）**1:1**。
 - `.pixuli/` **永不同步**；各目录 `.metadata/manifest.json`
@@ -106,9 +125,46 @@ Token 与连接配置仅存客户端。
 
 ## 7. 图片处理
 
-- 入口：资源库处理弹窗（非独立工具路由）。
-- 实现：Canvas（`app/src/features/tools/imageProcessor`）；产物写回 Vault。
-- 旧压缩/转换 Overlay 与设置总开关已移除。
+- 入口：库内 `kind.process`（`@pixuli/kind-image` → `KindProcessHost`）。
+- 实现：Canvas（包内 `compressImage` / `imageProcessor` /
+  `processEngine`）；产物经 `saveProcessedAsset`
+  旁路写回 Vault（仅本机，不入同步队列，不覆盖原件）。
+- **上传流不做处理**：选文件 → 确认 → 直接入库；裁剪/压缩等走 process。
+- 位图处理类型与 Canvas 工具均在 `@pixuli/kind-image`；core **不含**
+  Kind 处理逻辑。
+- Kind `manifest.ingest` 声明 upload accept；App 按已注册 Kind 与平台能力取交。
+- core 资产中立面：`StorageProvider.listAssets/uploadAsset/...`、共享
+  `utils/mime`（MIME / 默认同步扩展名）、`AssetCaptureMetadata`（sidecar）、
+  `PlatformAdapter.getImageDimensions`（栅格宽高探测，失败为 0×0）。
+- 对比 `kind.editor`：编辑是原地改内容（如 Markdown），不产新文件。
+
+---
+
+## 7.1 局域网只读共享（Feature 插件）
+
+- 包：`@pixuli/feature-lan-share`（`feature.lan-share`；`platforms: ['desktop','mobile']`）
+- 逻辑 / UI / 浏览器页在包内；经 `PluginApi.app` 使用通用壳能力（无 App 侧 LAN
+  bridge）
+- Main：`electron/main/services/lanShareService.ts` 薄 IPC + Node `http`（绑定
+  `0.0.0.0`），复用包内 helpers / Vault 视图 / `renderLanShareBrowserPage`
+- 导出：`POST /api/export`、`POST /api/export/library` → zip + ticket；IPC
+  `lanShare:prepareLibrarySync` 生成 `pixuli://…&s=replace&sync=1` 深链
+- 导入：包内 `importTransferPackage` + overlay
+  `TransferImportHost`（工具栏 command / 设置 / 深链 / 拖放）
+- Preload：`lanShareAPI`、`pixuliDeepLink`；设置分区 / toolbar command /
+  overlay 由插件贡献，App 只按 registry 挂载
+- 安全：口令；拒绝 `..`；不暴露 `.pixuli` / `.git` / `.metadata`
+  目录浏览；票据 TTL
+- 退出应用或插件 `onunload` 时停止服务
+
+---
+
+## 7.2 操作日志（Feature 插件）
+
+- 包：`@pixuli/feature-operation-log`（`feature.operation-log`；全平台；默认开）
+- 契约仍在 `@pixuli/core/operation-log`；UI / store / localStorage 适配在插件包
+- App 库突变经 `PLUGIN_EVENT.operationLogAdd` emit；插件关闭则无订阅、不记录
+- 设置分区经 `registerSettingsSection`；版本页不再嵌日志区块
 
 ---
 

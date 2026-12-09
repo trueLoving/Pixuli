@@ -13,7 +13,7 @@
 | 资源库工作区 / 上传 / EmptyState / SearchContext | `features/library`（`LibraryWorkbench`）     |
 | 编辑 / 预览 Modal                                | `features/inspector`                         |
 | GitHub/Gitee 配置、版本信息、源管理 hooks        | `features/settings`                          |
-| 图片处理引擎 `imageProcessor`                    | `features/tools`                             |
+| 图片处理（`kind.process`）                       | `@pixuli/kind-image`                         |
 | 工作区 / folderTree                              | `features/workspace`                         |
 | 启动 splash                                      | `boot/loading`（文案来自 `i18n/brand.json`） |
 | 侧栏呈现 / 容器                                  | `layouts/sidebar` · `layouts/AppSidebar`     |
@@ -26,7 +26,7 @@ domain。
 ## 边界
 
 - 可依赖 `@pixuli/core`（类型、工具）
-- **禁止**依赖 `@pixuli/provider-*` 与 `src/storage/providers`（ESLint）
+- **禁止**依赖 `@pixuli/storage-*` 与 `src/storage/providers`（ESLint）
 - **core / provider 禁止**依赖本目录
 
 应用级快捷键绑定（依赖 i18n）在 `hooks/keyboardShortcuts.ts`，不在本目录。

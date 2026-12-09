@@ -93,7 +93,7 @@ async function findExistingForPullItem(
   );
 }
 
-/** 远端 manifest 未单独存展示名时，listImages 会回退为 basename（含 timestamp 前缀） */
+/** 远端 manifest 未单独存展示名时，listAssets 会回退为 basename（含 timestamp 前缀） */
 export function resolvePullDisplayName(
   meta: Partial<AssetItem>,
   existing: LocalAssetIndexEntry | null | undefined,
@@ -323,7 +323,7 @@ function normalizeSyncPath(path: string): string {
 /**
  * 普通同步只推当前仓库还没有的本地变更。
  * 已同步只对 `entry.bindingId === bindingId` 成立；换仓库后整批上传。
- * 只改过说明/标签、且仍是当前仓库的条目走 metadata，不重传字节。
+ * 仅元数据变更（`contentDirty === false`）走 metadata；内容变更或未标明脏类型走 upload。
  */
 export function intentFromEntry(
   entry: LocalAssetIndexEntry,
@@ -347,15 +347,13 @@ export function intentFromEntry(
     if (
       entry.syncState === 'pending-push' &&
       !overwriteRemote &&
-      entry.bindingId === bindingId
+      entry.bindingId === bindingId &&
+      entry.remotePath &&
+      normalizeSyncPath(entry.remotePath) ===
+        normalizeSyncPath(entry.relativePath)
     ) {
-      if (
-        entry.remotePath &&
-        normalizeSyncPath(entry.remotePath) ===
-          normalizeSyncPath(entry.relativePath)
-      ) {
-        return 'metadata';
-      }
+      // 显式仅元数据脏 → metadata；内容脏或缺省（旧索引）→ upload
+      return entry.contentDirty === false ? 'metadata' : 'upload';
     }
     return 'upload';
   }
@@ -398,7 +396,8 @@ export function buildSyncPushItems(
       if (intent === 'delete' || entry.deletedAt) {
         return {
           localRelativePath: relativePath,
-          remotePath,
+          // 软删：删当前路径；若仍挂着未推送的旧远端，优先删旧远端
+          remotePath: entry.pendingRemoteDelete || remotePath,
           action: 'delete' as const,
         };
       }

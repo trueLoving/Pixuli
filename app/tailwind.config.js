@@ -7,7 +7,14 @@ const gray = Object.fromEntries(
 );
 
 export default {
-  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
+  content: [
+    './index.html',
+    './src/**/*.{js,ts,jsx,tsx}',
+    // Feature / Kind / Storage 插件 UI 也用 Tailwind 类；限定 src，避免扫到 node_modules
+    '../packages/plugin-feature-*/src/**/*.{js,ts,jsx,tsx}',
+    '../packages/plugin-kind-*/src/**/*.{js,ts,jsx,tsx}',
+    '../packages/plugin-storage-*/src/**/*.{js,ts,jsx,tsx}',
+  ],
   darkMode: 'class',
   theme: {
     extend: {

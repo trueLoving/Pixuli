@@ -5,9 +5,12 @@
     "usageTips": {
       "title": "Usage Tips",
       "tip1": "Shortcuts won't work in input fields, text areas and other editable elements",
-      "tip2": "Press F5 to open this help anytime",
-      "tip3": "Press Esc to close the current modal",
-      "tip4": "⌘K / Ctrl+K opens or re-edits search; ⌘⇧K / Ctrl+Shift+K clears the query"
+      "tip2": "Press F5 to open this help; ↑↓ scrolls the list",
+      "tip3": "Press Esc to close help and return to the library",
+      "tip4": "⌘K / Ctrl+K opens or re-edits search; ⌘⇧K / Ctrl+Shift+K clears the query",
+      "tip5": "Edit dialog: Esc cancels; Enter or ⌘↵ / Ctrl+Enter saves locally",
+      "tip6": "Press M to enter multi-select; ↑↓ moves focus, Space toggles, Esc exits",
+      "tip7": "⌘⌥W / Ctrl+Alt+W opens workspace switcher; arrows select, Enter confirms; ⌘1–9 jumps"
     },
     "categories": {
       "general": "General",
@@ -20,7 +23,7 @@
     },
     "shortcuts": {
       "closeModal": "Close current modal",
-      "openOperationLog": "Open version info (includes operation log)",
+      "openOperationLog": "Open operation log",
       "showHelp": "Show keyboard shortcuts help",
       "refresh": "Refresh resource list",
       "openConfig": "Open settings",
@@ -28,12 +31,16 @@
       "clearSearch": "Clear search query",
       "toggleFolderPanel": "Show/hide folder outline",
       "toggleInspector": "Show/hide Inspector",
+      "switchWorkspace": "Open workspace switcher",
       "toggleView": "Toggle view mode",
       "openCompression": "Open image compression tool",
       "openFormatConversion": "Open image format conversion",
       "openAIAnalysis": "Open AI image analysis",
-      "selectUp": "Select previous resource",
-      "selectDown": "Select next resource",
+      "selectUp": "Select previous resource (move focus in multi-select)",
+      "selectDown": "Select next resource (move focus in multi-select)",
+      "enterMultiSelect": "Enter multi-select mode",
+      "toggleMultiFocus": "Multi-select: toggle focused row",
+      "exitMultiSelect": "Exit multi-select mode",
       "selectLeft": "Select left resource",
       "selectRight": "Select right resource",
       "openSelected": "Open selected resource",

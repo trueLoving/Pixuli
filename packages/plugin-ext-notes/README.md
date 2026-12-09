@@ -1,0 +1,35 @@
+# 笔记（外部插件）
+
+可安装的笔记插件，不是内置插件。只在 **Desktop** 和 **Mobile**
+加载；Web 不安装、也不启用。
+
+Markdown 编辑使用本插件**自己安装的 Crepe**（与 kind-markdown 同风格、同源交互），不 import 其它插件包。打包时 Crepe
+/ Mermaid 打进单文件 `plugin/main.mjs`；React 仍用宿主的 `PixuliReact`。
+
+## 交互
+
+- 可选择工作区里的笔记根目录（默认 `/` 工作区根）
+- 左侧文件树高度撑满，只展示该目录下的 Markdown
+- 右侧 Crepe 实时编辑（列表/任务快速工具栏，移动端底栏）
+- ` ```mermaid ` 代码块语法渲染（默认图示，可切回源码）
+- 自动保存；⌘/Ctrl+S；窄屏先树后编
+
+## 开发
+
+```bash
+pnpm -F @pixuli/ext-notes build:plugin   # → plugin/main.mjs
+pnpm -F @pixuli/ext-notes pack:plugin    # → dist/*.pixuli-plugin
+```
+
+设置 → 插件 → **导入插件包** 或 **从文件夹安装**
+`plugin/`。改完需重新打包/安装并重启。
+
+## 目录
+
+```text
+src/                 # 源码（含 Crepe）
+scripts/build-plugin.mjs
+plugin/
+  manifest.json
+  main.mjs           # 构建产物（安装用）
+```

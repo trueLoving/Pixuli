@@ -1,19 +1,24 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   filterAssetsByKind,
   filterAssetsByKinds,
   getAssetKind,
 } from '../assetKind';
+import { startPluginRuntime } from '@/plugins/runtime';
 
 describe('getAssetKind', () => {
-  it('classifies pdf by mime or extension', () => {
+  beforeAll(() => {
+    startPluginRuntime();
+  });
+
+  it('classifies pdf via kind-pdf plugin when registered', () => {
     expect(getAssetKind({ name: 'a.pdf', type: '' })).toBe('pdf');
     expect(getAssetKind({ name: 'a.bin', type: 'application/pdf' })).toBe(
       'pdf',
     );
   });
 
-  it('classifies video by mime or extension', () => {
+  it('classifies video via kind-video plugin when registered', () => {
     expect(getAssetKind({ name: 'clip.mp4', type: '' })).toBe('video');
     expect(getAssetKind({ name: 'clip', type: 'video/webm' })).toBe('video');
   });
@@ -24,7 +29,7 @@ describe('getAssetKind', () => {
     ).toBe('other');
   });
 
-  it('classifies markdown by mime or extension', () => {
+  it('classifies markdown via kind-markdown plugin when registered', () => {
     expect(getAssetKind({ name: 'readme.md', type: '' })).toBe('markdown');
     expect(getAssetKind({ name: 'guide.markdown', type: '' })).toBe('markdown');
     expect(getAssetKind({ name: 'doc.bin', type: 'text/markdown' })).toBe(
@@ -32,19 +37,24 @@ describe('getAssetKind', () => {
     );
   });
 
-  it('classifies plain text by mime or extension', () => {
+  it('classifies plain text via kind-text plugin when registered', () => {
     expect(getAssetKind({ name: 'notes.txt', type: '' })).toBe('text');
     expect(getAssetKind({ name: 'log.bin', type: 'text/plain' })).toBe('text');
   });
 
-  it('classifies images by mime or extension', () => {
+  it('classifies images via kind-image plugin when registered', () => {
     expect(getAssetKind({ name: 'photo.jpg', type: 'image/jpeg' })).toBe(
       'image',
     );
+    expect(getAssetKind({ name: 'icon.webp', type: '' })).toBe('image');
   });
 });
 
 describe('filterAssetsByKind', () => {
+  beforeAll(() => {
+    startPluginRuntime();
+  });
+
   const items = [
     { name: 'a.jpg', type: 'image/jpeg' },
     { name: 'b.pdf', type: '' },

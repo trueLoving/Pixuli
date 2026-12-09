@@ -56,6 +56,27 @@ describe('createLocalVault', () => {
     expect(persisted.entries).toHaveLength(1);
   });
 
+  it('writeContent updates bytes, size and pending-push', async () => {
+    const adapter = new MemoryWorkspaceAdapter();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+
+    const file = new File([new TextEncoder().encode('# hi')], 'note.md', {
+      type: 'text/markdown',
+    });
+    await vault.importFile(file, 'images/note.md', {
+      mimeType: 'text/markdown',
+    });
+    await vault.updateSyncMeta('images/note.md', { syncState: 'synced' });
+
+    const next = new TextEncoder().encode('# edited');
+    const entry = await vault.writeContent('images/note.md', next);
+    expect(entry.size).toBe(next.byteLength);
+    expect(entry.syncState).toBe('pending-push');
+    expect(entry.contentDirty).toBe(true);
+    expect(await adapter.readFile('images/note.md')).toEqual(next);
+  });
+
   it('updateMetadata and softDelete update index', async () => {
     const adapter = new MemoryWorkspaceAdapter();
     const vault = createLocalVault(adapter);
@@ -291,7 +312,7 @@ describe('createLocalVault', () => {
     expect(await vault.list()).toHaveLength(0);
   });
 
-  it('moveFile keeps display name when path has upload timestamp prefix', async () => {
+  it('moveFile aligns name to basename (D2.11)', async () => {
     const adapter = new MemoryWorkspaceAdapter();
     const vault = createLocalVault(adapter);
     await vault.open();
@@ -316,11 +337,38 @@ describe('createLocalVault', () => {
     expect(moved.relativePath).toBe(
       'images/1794097253903-Academic Reading.pdf',
     );
-    expect(moved.name).toBe('Academic Reading');
+    expect(moved.name).toBe('1794097253903-Academic Reading.pdf');
 
     const listed = await vault.getByPath(
       'images/1794097253903-Academic Reading.pdf',
     );
-    expect(listed?.name).toBe('Academic Reading');
+    expect(listed?.name).toBe('1794097253903-Academic Reading.pdf');
+  });
+
+  it('renameFile updates path, name, and pendingRemoteDelete', async () => {
+    const adapter = new MemoryWorkspaceAdapter();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+
+    await vault.importFile(new Uint8Array([1, 2, 3]), 'notes/draft.md', {
+      name: 'draft.md',
+      mimeType: 'text/markdown',
+      syncState: 'synced',
+      remotePath: 'notes/draft.md',
+      bindingId: 'binding-1',
+    });
+
+    const renamed = await vault.renameFile('notes/draft.md', 'published.md');
+    expect(renamed.relativePath).toBe('notes/published.md');
+    expect(renamed.name).toBe('published.md');
+    expect(renamed.pendingRemoteDelete).toBe('notes/draft.md');
+    expect(renamed.remotePath).toBeUndefined();
+    expect(renamed.syncState).toBe('pending-push');
+    expect(await adapter.exists('notes/published.md')).toBe(true);
+    expect(await adapter.exists('notes/draft.md')).toBe(false);
+
+    const again = await vault.renameFile('notes/published.md', 'final-name.md');
+    expect(again.relativePath).toBe('notes/final-name.md');
+    expect(again.pendingRemoteDelete).toBe('notes/draft.md');
   });
 });

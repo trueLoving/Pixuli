@@ -10,13 +10,35 @@ import type {
 } from './types';
 import { matchesListPathPrefix } from './listFilter';
 import {
+  allocateUniqueRelativePath,
   basename,
   createIndexEntry,
   decodeJson,
   encodeJson,
   isIngestibleFilePath,
   nowIso,
+  parentDir,
+  sanitizeFileName,
 } from './utils';
+
+/** 路径变更后记下待删远端路径；已有 pendingRemoteDelete 不覆盖（链式改名）。 */
+function rememberRemoteDelete(
+  entry: LocalAssetIndexEntry,
+  oldPath: string,
+): void {
+  const hadRemote =
+    Boolean(entry.remotePath) ||
+    entry.syncState === 'synced' ||
+    entry.syncState === 'pending-push' ||
+    entry.syncState === 'conflict';
+  if (!hadRemote) {
+    return;
+  }
+  if (!entry.pendingRemoteDelete) {
+    entry.pendingRemoteDelete = entry.remotePath || oldPath;
+  }
+  delete entry.remotePath;
+}
 
 type IndexFile = {
   schemaVersion: number;
@@ -230,6 +252,26 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
         !options?.skipPendingPush
       ) {
         entry.syncState = 'pending-push';
+        // 不降级已有内容脏标记；仅元数据变更时显式标 false
+        if (entry.contentDirty !== true) {
+          entry.contentDirty = false;
+        }
+      }
+      await persistIndex();
+      return { ...entry };
+    },
+
+    async writeContent(relativePath, data) {
+      const entry = index.find(item => item.relativePath === relativePath);
+      if (!entry || entry.deletedAt) {
+        throw new Error(`Image not found: ${relativePath}`);
+      }
+      await adapter.writeFile(relativePath, data);
+      entry.size = data.byteLength;
+      entry.updatedAt = nowIso();
+      entry.contentDirty = true;
+      if (entry.syncState === 'synced' || entry.syncState === 'conflict') {
+        entry.syncState = 'pending-push';
       }
       await persistIndex();
       return { ...entry };
@@ -301,17 +343,17 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
           entry.relativePath === from ||
           entry.relativePath.startsWith(fromPrefix)
         ) {
+          const oldPath = entry.relativePath;
           const nextPath =
-            entry.relativePath === from
-              ? to
-              : `${to}/${entry.relativePath.slice(fromPrefix.length)}`;
-          if (await adapter.exists(entry.relativePath)) {
-            const data = await adapter.readFile(entry.relativePath);
+            oldPath === from ? to : `${to}/${oldPath.slice(fromPrefix.length)}`;
+          if (await adapter.exists(oldPath)) {
+            const data = await adapter.readFile(oldPath);
             await adapter.writeFile(nextPath, data);
-            await adapter.deleteFile(entry.relativePath);
+            await adapter.deleteFile(oldPath);
           }
+          rememberRemoteDelete(entry, oldPath);
           entry.relativePath = nextPath;
-          // 保留展示名：磁盘路径可能含上传时间戳前缀
+          entry.name = basename(nextPath);
           entry.updatedAt = nowIso();
           entry.syncState = 'pending-push';
           moved += 1;
@@ -368,8 +410,15 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
       }
       const dir = normalizeDir(targetDir);
       const fileName = basename(entry.relativePath);
-      const nextPath = joinPath(dir, fileName);
+      const taken = new Set(
+        index
+          .filter(item => !item.deletedAt && item.relativePath !== relativePath)
+          .map(item => item.relativePath),
+      );
+      const nextPath = allocateUniqueRelativePath(dir, fileName, taken);
       if (nextPath === entry.relativePath) {
+        entry.name = basename(entry.relativePath);
+        await persistIndex();
         return { ...entry };
       }
       if (await adapter.exists(entry.relativePath)) {
@@ -377,10 +426,60 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
         await adapter.writeFile(nextPath, data);
         await adapter.deleteFile(entry.relativePath);
       }
+      rememberRemoteDelete(entry, relativePath);
       entry.relativePath = nextPath;
-      // 保留展示名：磁盘文件名可能是「时间戳-原名」，与 name 字段不必一致
+      entry.name = basename(nextPath);
       entry.updatedAt = nowIso();
-      entry.syncState = 'pending-push';
+      if (
+        entry.syncState === 'synced' ||
+        entry.syncState === 'conflict' ||
+        entry.syncState === 'pending-push'
+      ) {
+        entry.syncState = 'pending-push';
+      }
+      await persistIndex();
+      return { ...entry };
+    },
+
+    async renameFile(relativePath, nextFileName) {
+      const entry = index.find(item => item.relativePath === relativePath);
+      if (!entry || entry.deletedAt) {
+        throw new Error(`Image not found: ${relativePath}`);
+      }
+      const safeName = sanitizeFileName(nextFileName);
+      if (!safeName) {
+        throw new Error('Invalid file name');
+      }
+      const dir = parentDir(relativePath);
+      const taken = new Set(
+        index
+          .filter(item => !item.deletedAt && item.relativePath !== relativePath)
+          .map(item => item.relativePath),
+      );
+      const nextPath = allocateUniqueRelativePath(dir, safeName, taken);
+      if (nextPath === relativePath) {
+        entry.name = basename(relativePath);
+        entry.updatedAt = nowIso();
+        await persistIndex();
+        return { ...entry };
+      }
+      if (await adapter.exists(relativePath)) {
+        const data = await adapter.readFile(relativePath);
+        await adapter.writeFile(nextPath, data);
+        await adapter.deleteFile(relativePath);
+      }
+      rememberRemoteDelete(entry, relativePath);
+      entry.relativePath = nextPath;
+      entry.name = basename(nextPath);
+      entry.updatedAt = nowIso();
+      if (
+        entry.syncState === 'synced' ||
+        entry.syncState === 'conflict' ||
+        entry.syncState === 'pending-push' ||
+        entry.pendingRemoteDelete
+      ) {
+        entry.syncState = 'pending-push';
+      }
       await persistIndex();
       return { ...entry };
     },
@@ -419,7 +518,26 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
       if (!entry || entry.deletedAt) {
         throw new Error(`Image not found: ${relativePath}`);
       }
-      Object.assign(entry, patch, { updatedAt: nowIso() });
+      const { pendingRemoteDelete, contentDirty, ...rest } = patch;
+      Object.assign(entry, rest, { updatedAt: nowIso() });
+      if (pendingRemoteDelete !== undefined) {
+        if (pendingRemoteDelete) {
+          entry.pendingRemoteDelete = pendingRemoteDelete;
+        } else {
+          delete entry.pendingRemoteDelete;
+        }
+      }
+      if (contentDirty !== undefined) {
+        if (contentDirty) {
+          entry.contentDirty = true;
+        } else {
+          delete entry.contentDirty;
+        }
+      }
+      if (entry.syncState === 'synced') {
+        delete entry.contentDirty;
+        delete entry.pendingRemoteDelete;
+      }
       await persistIndex();
       return { ...entry };
     },

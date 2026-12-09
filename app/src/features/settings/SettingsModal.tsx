@@ -5,10 +5,10 @@ import {
   Archive,
   ChevronLeft,
   ChevronRight,
-  FolderOpen,
   History,
   Info,
   Palette,
+  Puzzle,
   RefreshCw,
   Settings,
   X,
@@ -16,13 +16,16 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
+import { getPlatform } from '@/platforms/platform';
 import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
+import { startPluginRuntime } from '@/plugins/runtime';
+import { uiRegistry } from '@/plugins/uiRegistry';
 import { SettingsCheckpointPanel } from './SettingsCheckpointPanel';
+import { SettingsPluginsPanel } from './SettingsPluginsPanel';
 import { SettingsPreferencesPanel } from './SettingsPreferencesPanel';
 import { SettingsSyncPanel } from './SettingsSyncPanel';
 import { SettingsUserConfigPanel } from './SettingsUserConfigPanel';
 import { SettingsVersionPanel } from './SettingsVersionPanel';
-import { SettingsWorkspacePanel } from './SettingsWorkspacePanel';
 import type { SettingsSection } from './settingsTypes';
 
 interface SettingsModalProps {
@@ -38,14 +41,14 @@ const GENERAL_ITEMS: Array<{
   icon: React.ReactNode;
 }> = [
   {
-    id: 'workspace',
-    labelKey: 'settings.menuWorkspace',
-    icon: <FolderOpen size={18} />,
-  },
-  {
     id: 'language',
     labelKey: 'settings.menuPreferences',
     icon: <Palette size={18} />,
+  },
+  {
+    id: 'userConfig',
+    labelKey: 'settings.userConfig.title',
+    icon: <Archive size={18} />,
   },
   {
     id: 'version',
@@ -53,9 +56,9 @@ const GENERAL_ITEMS: Array<{
     icon: <Info size={18} />,
   },
   {
-    id: 'userConfig',
-    labelKey: 'settings.menuUserConfig',
-    icon: <Archive size={18} />,
+    id: 'plugins',
+    labelKey: 'settings.menuPlugins',
+    icon: <Puzzle size={18} />,
   },
 ];
 
@@ -77,9 +80,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
-    // 无本地工作区时不展示「工作区」设置（开库已由欢迎页负责）
     const nextSection =
-      !workspaceLocalActive && settingsSection === 'workspace'
+      settingsSection === 'workspace' ||
+      (settingsSection === 'checkpoint' && !workspaceLocalActive)
         ? 'language'
         : settingsSection;
     setActiveSection(nextSection);
@@ -102,7 +105,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen || workspaceLocalActive) return;
-    if (activeSection === 'workspace' || activeSection === 'checkpoint') {
+    if (activeSection === 'checkpoint') {
       setActiveSection('language');
     }
   }, [isOpen, workspaceLocalActive, activeSection]);
@@ -113,9 +116,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!isOpen) return null;
 
-  const generalItems = workspaceLocalActive
-    ? GENERAL_ITEMS
-    : GENERAL_ITEMS.filter(item => item.id !== 'workspace');
+  startPluginRuntime();
+  const platform = getPlatform();
+  const featureSections = uiRegistry
+    .listSettingsSections()
+    .filter(
+      section =>
+        !section.platforms ||
+        section.platforms.length === 0 ||
+        section.platforms.includes(platform),
+    );
 
   const groups: Array<{
     labelKey: string;
@@ -125,7 +135,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       icon: React.ReactNode;
     }>;
   }> = [
-    { labelKey: 'settings.groupGeneral', items: generalItems },
+    { labelKey: 'settings.groupGeneral', items: GENERAL_ITEMS },
     {
       labelKey: 'settings.groupSync',
       items: [
@@ -146,6 +156,26 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       ],
     },
   ];
+
+  if (featureSections.length > 0) {
+    const byGroup = new Map<string, typeof featureSections>();
+    for (const section of featureSections) {
+      const key = section.groupKey ?? 'settings.groupExtensions';
+      const list = byGroup.get(key) ?? [];
+      list.push(section);
+      byGroup.set(key, list);
+    }
+    for (const [labelKey, sections] of byGroup) {
+      groups.push({
+        labelKey,
+        items: sections.map(section => ({
+          id: section.id,
+          labelKey: section.labelKey,
+          icon: section.icon ?? <Puzzle size={18} />,
+        })),
+      });
+    }
+  }
 
   const navSection =
     activeSection === 'appearance' ? 'language' : activeSection;
@@ -181,16 +211,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   const sectionBody = (
     <>
-      {activeSection === 'workspace' && <SettingsWorkspacePanel />}
       {(activeSection === 'language' || activeSection === 'appearance') && (
         <SettingsPreferencesPanel t={t} />
       )}
       {activeSection === 'version' && (
         <SettingsVersionPanel t={t} versionInfo={versionInfo} />
       )}
+      {activeSection === 'plugins' && <SettingsPluginsPanel t={t} />}
       {activeSection === 'userConfig' && <SettingsUserConfigPanel t={t} />}
       {activeSection === 'sync' && <SettingsSyncPanel t={t} />}
       {activeSection === 'checkpoint' && <SettingsCheckpointPanel t={t} />}
+      {featureSections.map(section => {
+        if (activeSection !== section.id) return null;
+        const Panel = section.component;
+        return <Panel key={section.id} t={t} />;
+      })}
     </>
   );
 

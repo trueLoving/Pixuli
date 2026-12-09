@@ -1,0 +1,5 @@
+{
+  "loading": "正在加载 PDF…",
+  "loadFailed": "无法加载 PDF 预览",
+  "pageOf": "第 {page} / {total} 页"
+}

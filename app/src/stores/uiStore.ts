@@ -3,11 +3,8 @@
  * 管理全局 UI 状态，如模态框、侧边栏、全屏模式等
  */
 
-import {
-  getRepoConfigFromSource,
-  resolveSourceDisplay,
-} from '@pixuli/core/sources';
-import type { GitHubConfig } from '@pixuli/core/types';
+import { getRepoConfigFromSource } from '@pixuli/core/sources';
+import type { GitHubConfig } from '@pixuli/storage-github';
 import type { ConnectionPurpose } from '@/features/source-type/connectionPurpose';
 import type { SettingsSection } from '@/features/settings/settingsTypes';
 import {
@@ -24,6 +21,8 @@ import { isStoragePluginRegistered } from '../storage/registry';
 import { useAssetStore } from '@/features/library/assetStore';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { syncRepoConfigToAssetStore } from '@/features/settings/syncSourceRepoToAssetStore';
+import { OPERATION_LOG_SETTINGS_SECTION_ID } from '@pixuli/feature-operation-log';
+import { uiRegistry } from '@/plugins/uiRegistry';
 import { create } from 'zustand';
 
 export type EditingSourceRepoConfig = Pick<
@@ -39,12 +38,14 @@ interface UIState {
   showWorkspaceModal: boolean;
   /** 键盘快捷键帮助浮层 */
   showKeyboardHelp: boolean;
+  /** 个人配置备份浮层 */
+  showUserConfigBackup: boolean;
   /** 设置弹窗左侧默认选中的分区 */
   settingsSection: SettingsSection;
   /** 打开设置弹窗后自动展开内联「添加远端」选择器 */
   settingsSyncAddOpen: boolean;
   /** 空态等入口预选的服务（打开添加向导时带入） */
-  settingsSyncPrefillPluginId: 'github' | 'gitee' | null;
+  settingsSyncPrefillPluginId: string | null;
   /** 新建连接时暂存向导用途 */
   pendingConnectionPurpose: ConnectionPurpose | null;
 
@@ -128,7 +129,9 @@ interface UIState {
   openKeyboardHelp: () => void;
   closeKeyboardHelp: () => void;
   toggleKeyboardHelp: () => void;
-  openSettingsModalForAddSource: (pluginId?: 'github' | 'gitee') => void;
+  openUserConfigBackup: () => void;
+  closeUserConfigBackup: () => void;
+  openSettingsModalForAddSource: (pluginId?: string) => void;
   clearSettingsSyncAddOpen: () => void;
   beginNewSource: (pluginId: string, purpose?: ConnectionPurpose) => void;
   /** 向导保存前写入 plugin 与用途，不打开分云大表单 */
@@ -138,7 +141,7 @@ interface UIState {
 export const useUIStore = create<UIState>(set => ({
   showSettingsModal: false,
   showSyncDirectionModal: false,
-  settingsSection: 'workspace',
+  settingsSection: 'language',
   settingsSyncAddOpen: false,
   settingsSyncPrefillPluginId: null,
   pendingConnectionPurpose: null,
@@ -158,6 +161,7 @@ export const useUIStore = create<UIState>(set => ({
   inspectorCollapsed: false,
   showWorkspaceModal: false,
   showKeyboardHelp: false,
+  showUserConfigBackup: false,
 
   setShowSettingsModal: (show: boolean) => set({ showSettingsModal: show }),
   setShowWorkspaceModal: (show: boolean) => set({ showWorkspaceModal: show }),
@@ -237,7 +241,6 @@ export const useUIStore = create<UIState>(set => ({
       settingsSection: 'sync',
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
-      activeMenu: 'settings',
     });
     return true;
   },
@@ -257,23 +260,26 @@ export const useUIStore = create<UIState>(set => ({
       settingsSection: 'version',
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
-      activeMenu: 'settings',
     }),
-  openOperationLog: () =>
+  openOperationLog: () => {
+    const sectionAvailable = uiRegistry
+      .listSettingsSections()
+      .some(section => section.id === OPERATION_LOG_SETTINGS_SECTION_ID);
     set({
       showSettingsModal: true,
-      settingsSection: 'version',
+      settingsSection: sectionAvailable
+        ? OPERATION_LOG_SETTINGS_SECTION_ID
+        : 'plugins',
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
-      activeMenu: 'settings',
-    }),
+    });
+  },
   openSettingsModal: (section = 'language') =>
     set({
       showSettingsModal: true,
       settingsSection: section,
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
-      activeMenu: 'settings',
     }),
   closeSettingsModal: () =>
     set({
@@ -292,7 +298,9 @@ export const useUIStore = create<UIState>(set => ({
   closeKeyboardHelp: () => set({ showKeyboardHelp: false }),
   toggleKeyboardHelp: () =>
     set(state => ({ showKeyboardHelp: !state.showKeyboardHelp })),
-  openSettingsModalForAddSource: (pluginId?: 'github' | 'gitee') =>
+  openUserConfigBackup: () => set({ showUserConfigBackup: true }),
+  closeUserConfigBackup: () => set({ showUserConfigBackup: false }),
+  openSettingsModalForAddSource: (pluginId?: string) =>
     set({
       showSettingsModal: true,
       settingsSection: 'sync',
@@ -301,7 +309,6 @@ export const useUIStore = create<UIState>(set => ({
       editingSourceId: null,
       editingSourcePluginId: null,
       editingSourceRepoConfig: null,
-      activeMenu: 'settings',
     }),
   clearSettingsSyncAddOpen: () =>
     set({
@@ -310,7 +317,7 @@ export const useUIStore = create<UIState>(set => ({
     }),
   prepareNewSource: (pluginId: string, purpose?: ConnectionPurpose) => {
     useAssetStore.setState({
-      storageType: resolveSourceDisplay(pluginId).legacyType,
+      storageType: pluginId,
     });
     set({
       editingSourceId: null,
@@ -320,11 +327,7 @@ export const useUIStore = create<UIState>(set => ({
     });
   },
   beginNewSource: (pluginId: string, purpose?: ConnectionPurpose) => {
-    useUIStore
-      .getState()
-      .openSettingsModalForAddSource(
-        pluginId === 'gitee' || pluginId === 'github' ? pluginId : undefined,
-      );
+    useUIStore.getState().openSettingsModalForAddSource(pluginId);
     if (purpose) {
       set({ pendingConnectionPurpose: purpose });
     }

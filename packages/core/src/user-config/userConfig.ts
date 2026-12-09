@@ -13,6 +13,7 @@ import {
   USER_CONFIG_SCHEMA_VERSION,
   type BuildUserConfigParams,
   type ParsedUserConfig,
+  type UserConfigActivityBarItem,
   type UserConfigPayload,
   type UserConfigPreferencesBlock,
   type UserConfigTheme,
@@ -46,7 +47,30 @@ function parsePreferencesBlock(
   if (isTheme(record.theme)) {
     out.theme = record.theme;
   }
+  const activityBar = parseActivityBar(record.activityBar);
+  if (activityBar) out.activityBar = activityBar;
   return Object.keys(out).length > 0 ? out : null;
+}
+
+function parseActivityBar(
+  raw: unknown,
+): UserConfigActivityBarItem[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const items: UserConfigActivityBarItem[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const id = (entry as { id?: unknown }).id;
+    const visible = (entry as { visible?: unknown }).visible;
+    if (typeof id !== 'string' || !id.trim() || typeof visible !== 'boolean') {
+      continue;
+    }
+    const key = id.trim();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ id: key, visible });
+  }
+  return items.length > 0 ? items : undefined;
 }
 
 function parseSourcesBlock(raw: unknown): ParsedUserConfig['sources'] {

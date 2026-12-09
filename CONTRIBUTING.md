@@ -31,7 +31,7 @@ pnpm ci
 
 ## 边界
 
-- `@pixuli/core` 与 `provider-*` 禁止依赖 `app/src/ui`
+- `@pixuli/core` 与 `storage-*` / `kind-*` / `feature-*` 禁止依赖 `app/src/ui`
 - 存储只经插件契约；应用不直接堆 Git API 细节
 - AI 助手上下文：[AGENTS.md](./AGENTS.md)
 

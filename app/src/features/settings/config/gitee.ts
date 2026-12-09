@@ -1,4 +1,4 @@
-import type { GiteeConfig } from '@pixuli/core/types';
+import type { GiteeConfig } from '@pixuli/storage-gitee';
 
 const GITEE_CONFIG_KEY = 'pixuli-gitee-config';
 

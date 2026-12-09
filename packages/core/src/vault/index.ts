@@ -8,7 +8,11 @@ export { matchesListPathPrefix } from './listFilter';
 export { MemoryWorkspaceAdapter } from './memoryAdapter';
 export { createLocalVault } from './localVault';
 export { createSyncEngine, providerSupportsSync } from './syncEngine';
-export { commitSyncPush, listRepoImageBlobs } from './gitDataBatch';
+export {
+  commitSyncPush,
+  listRepoAssetBlobs,
+  listRepoImageBlobs,
+} from './gitDataBatch';
 export type { CreateSyncEngineOptions, SyncEngineBinding } from './syncEngine';
 export {
   deleteLatestSyncCheckpoint,
@@ -22,12 +26,16 @@ export type {
   SyncCheckpointMeta,
 } from './syncCheckpoint';
 export {
+  allocateUniqueRelativePath,
   basename,
   createIndexEntry,
   decodeJson,
   encodeJson,
+  parentDir,
+  sanitizeFileName,
   stablePathId,
   guessMimeType,
   isIngestibleFilePath,
+  isRasterImagePath,
   isImageFilePath,
 } from './utils';
