@@ -177,6 +177,54 @@ describe('createSyncEngine', () => {
     ).toBeUndefined();
   });
 
+  it('run push deletes old remote path and uploads after renameFile', async () => {
+    const { engine, vault, syncPush } = await createTestContext();
+    await vault.importFile(new Uint8Array([1, 2, 3]), 'notes/old.md', {
+      name: 'old.md',
+      mimeType: 'text/markdown',
+      syncState: 'synced',
+      remotePath: 'notes/old.md',
+      bindingId: 'binding-1',
+    });
+    await vault.renameFile('notes/old.md', 'new.md');
+    await engine.enqueuePush({
+      type: 'upload',
+      relativePath: 'notes/new.md',
+    });
+    await engine.enqueuePush({
+      type: 'delete',
+      relativePath: 'notes/old.md',
+      remotePath: 'notes/old.md',
+    });
+
+    const result = await engine.run({ direction: 'push' });
+    expect(result.errors).toHaveLength(0);
+    expect(result.pushed).toBe(2);
+    const pushedItems = syncPush.mock.calls[0]?.[0] as Array<{
+      action: string;
+      remotePath: string;
+      localRelativePath: string;
+    }>;
+    expect(pushedItems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          action: 'delete',
+          remotePath: 'notes/old.md',
+          localRelativePath: 'notes/new.md',
+        }),
+        expect.objectContaining({
+          action: 'upload',
+          remotePath: 'notes/new.md',
+          localRelativePath: 'notes/new.md',
+        }),
+      ]),
+    );
+    const entry = await vault.getByPath('notes/new.md');
+    expect(entry?.syncState).toBe('synced');
+    expect(entry?.remotePath).toBe('notes/new.md');
+    expect(entry?.pendingRemoteDelete).toBeUndefined();
+  });
+
   it('run push uploads bytes after writeContent without enqueue', async () => {
     const { engine, vault, syncPush } = await createTestContext();
     await vault.importFile(new Uint8Array([1, 2, 3]), 'notes/a.md', {
@@ -354,7 +402,7 @@ describe('createSyncEngine', () => {
     await vault.importFile(new Uint8Array([1]), 'images/old.png', {
       name: 'old.png',
       syncState: 'synced',
-      remotePath: 'old.png',
+      remotePath: 'images/old.png',
       bindingId: 'binding-1',
     });
     await vault.softDelete('images/old.png');
@@ -367,7 +415,10 @@ describe('createSyncEngine', () => {
       remotePath: string;
     }>;
     expect(pushedItems).toEqual([
-      expect.objectContaining({ action: 'delete', remotePath: 'old.png' }),
+      expect.objectContaining({
+        action: 'delete',
+        remotePath: 'images/old.png',
+      }),
     ]);
     expect(await vault.list({ includeDeleted: true })).toHaveLength(0);
   });

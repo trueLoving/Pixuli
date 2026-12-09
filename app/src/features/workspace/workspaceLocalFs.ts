@@ -1,7 +1,8 @@
 import { DefaultPlatformAdapter } from '@pixuli/core/platform';
 import type { AssetUploadData } from '@pixuli/core/types';
 import { getUploadFileName } from '@pixuli/core/types';
-import { guessMimeType, type LocalVault } from '@pixuli/core/vault';
+import { basename, guessMimeType, type LocalVault } from '@pixuli/core/vault';
+import { uniqueRelativePath } from '@pixuli/kind-image';
 import {
   getWorkspaceSyncEngine,
   getWorkspaceVault,
@@ -34,9 +35,12 @@ export async function importAssetToLocalVault(
     uploadData.targetFolder !== undefined
       ? importDirForSelectedFolder(uploadData.targetFolder)
       : await resolveImportTargetDir();
-  const stamped = `${Date.now()}-${fileName}`;
-  const targetPath = targetDir ? `${targetDir}/${stamped}` : stamped;
   const vault = getWorkspaceVault();
+  const existing = await vault.list({ includeDeleted: true });
+  const taken = new Set(existing.map(entry => entry.relativePath));
+  // 可读文件名 + 撞名后缀（D2.11）；不再使用时间戳前缀
+  const targetPath = uniqueRelativePath(targetDir, fileName, taken);
+  const displayName = basename(targetPath);
   const mimeType =
     typeof uploadData.file === 'string'
       ? guessMimeType(fileName)
@@ -57,7 +61,7 @@ export async function importAssetToLocalVault(
   }
 
   await vault.importFile(uploadData.file, targetPath, {
-    name: uploadData.name ?? fileName,
+    name: displayName,
     tags: uploadData.tags ?? [],
     description: uploadData.description,
     mimeType,
@@ -108,6 +112,13 @@ export async function enqueuePendingPushForFolder(
         type: 'upload',
         relativePath: entry.relativePath,
       });
+      if (entry.pendingRemoteDelete) {
+        await sync.enqueuePush({
+          type: 'delete',
+          relativePath: entry.pendingRemoteDelete,
+          remotePath: entry.pendingRemoteDelete,
+        });
+      }
     }
   }
 }

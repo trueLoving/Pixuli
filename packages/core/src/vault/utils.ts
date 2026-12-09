@@ -24,6 +24,43 @@ export function basename(relativePath: string): string {
   return parts[parts.length - 1] || relativePath;
 }
 
+export function parentDir(relativePath: string): string {
+  const normalized = relativePath.replace(/\\/g, '/').replace(/\/+$/, '');
+  const slash = normalized.lastIndexOf('/');
+  return slash === -1 ? '' : normalized.slice(0, slash);
+}
+
+export function sanitizeFileName(name: string): string {
+  return name
+    .replace(/[/\\?%*:|"<>]/g, '_')
+    .replace(/^\.+/, '')
+    .trim();
+}
+
+/** 同目录下生成不冲突的相对路径（`name.ext` / `name-2.ext`） */
+export function allocateUniqueRelativePath(
+  dir: string,
+  fileName: string,
+  taken: Set<string>,
+): string {
+  const safe = sanitizeFileName(fileName) || 'file';
+  const join = (name: string) => (dir ? `${dir}/${name}` : name);
+  const first = join(safe);
+  if (!taken.has(first)) {
+    return first;
+  }
+  const dot = safe.lastIndexOf('.');
+  const stem = dot > 0 ? safe.slice(0, dot) : safe;
+  const ext = dot > 0 ? safe.slice(dot) : '';
+  let index = 2;
+  let candidate = join(`${stem}-${index}${ext}`);
+  while (taken.has(candidate)) {
+    index += 1;
+    candidate = join(`${stem}-${index}${ext}`);
+  }
+  return candidate;
+}
+
 export function nowIso(): string {
   return new Date().toISOString();
 }
