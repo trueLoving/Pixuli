@@ -1,6 +1,7 @@
 export const PLUGIN_ID = 'ext.notes';
 export const VIEW_ID = 'ext.notes';
-export const DEFAULT_ROOT = 'note';
+/** 默认笔记根：工作区根（空字符串；输入框展示为 `/`） */
+export const DEFAULT_ROOT = '';
 /** 工作区根目录在输入框中的展示写法 */
 export const WORKSPACE_ROOT_LABEL = '/';
 export const STYLE_ID = 'ext-notes-style';
@@ -26,7 +27,7 @@ export function sanitizeNoteTitle(raw: unknown): string {
 /**
  * 规范化笔记根目录。
  * - `''` / `/` → 工作区根（空字符串）
- * - 非法（含 `.` / `..`）→ 回退默认 `note`
+ * - 非法（含 `.` / `..`）→ 回退默认工作区根
  */
 export function normalizeRoot(raw: unknown): string {
   const trimmed = String(raw ?? '')

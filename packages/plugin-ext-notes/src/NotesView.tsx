@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { NotesCrepeEditor } from './NotesCrepeEditor';
 import {
   AUTOSAVE_MS,
-  DEFAULT_ROOT,
   STYLE_ID,
   WORKSPACE_ROOT_LABEL,
   assetDisplayName,
@@ -44,6 +43,47 @@ function removeStyle(): void {
     .forEach(node => node.remove());
 }
 
+function FolderIcon({ open }: { open: boolean }): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      {open ? (
+        <path
+          fill="currentColor"
+          d="M1.5 3.5A1.5 1.5 0 0 1 3 2h3.172a1.5 1.5 0 0 1 1.06.44L8.5 3.72H13A1.5 1.5 0 0 1 14.5 5.22v.28H1.5v-2zM1.5 6.5h13v6A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5v-6z"
+        />
+      ) : (
+        <path
+          fill="currentColor"
+          d="M1.5 3.5A1.5 1.5 0 0 1 3 2h3.172a1.5 1.5 0 0 1 1.06.44L8.5 3.72H13A1.5 1.5 0 0 1 14.5 5.22v7.28A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5v-9z"
+        />
+      )}
+    </svg>
+  );
+}
+
+function FileIcon(): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M3.5 1.5A1.5 1.5 0 0 1 5 0h4.293L13.5 4.207V13.5A1.5 1.5 0 0 1 12 15H5a1.5 1.5 0 0 1-1.5-1.5v-12zM9 1.5V4h2.5L9 1.5z"
+      />
+    </svg>
+  );
+}
+
 function TreeNode({
   node,
   depth,
@@ -61,17 +101,26 @@ function TreeNode({
   onOpen: (path: string) => void;
   t: (key: string) => string;
 }): ReactElement {
-  const pad = { paddingLeft: `${0.75 + depth * 0.85}rem` };
+  const pad = { paddingLeft: `${0.55 + depth * 0.75}rem` };
   if (node.type === 'file') {
+    const active = node.path === selected;
     return (
       <li>
         <button
           type="button"
-          className="ext-notes-tree-row"
+          className={[
+            'ext-notes-tree-row',
+            'ext-notes-tree-row--file',
+            active ? 'ext-notes-tree-row--active' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
           style={pad}
-          aria-current={node.path === selected ? 'true' : undefined}
+          aria-current={active ? 'true' : undefined}
           onClick={() => onOpen(node.path)}
         >
+          <span className="ext-notes-tree-toggle" aria-hidden="true" />
+          <FileIcon />
           <span className="ext-notes-tree-label">{node.name}</span>
         </button>
       </li>
@@ -80,19 +129,28 @@ function TreeNode({
   const open = expanded.has(node.path);
   return (
     <li>
-      <div className="ext-notes-tree-row" style={pad}>
-        <button
-          type="button"
-          className="ext-notes-tree-toggle"
-          aria-label={open ? t(textKey('collapse')) : t(textKey('expand'))}
-          onClick={() => onToggle(node.path)}
-        >
-          {open ? '▾' : '▸'}
-        </button>
+      <button
+        type="button"
+        className="ext-notes-tree-row ext-notes-tree-row--dir"
+        style={pad}
+        aria-expanded={open}
+        aria-label={open ? t(textKey('collapse')) : t(textKey('expand'))}
+        onClick={() => onToggle(node.path)}
+      >
+        <span
+          className={[
+            'ext-notes-tree-chevron',
+            open ? 'ext-notes-tree-chevron--open' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          aria-hidden="true"
+        />
+        <FolderIcon open={open} />
         <span className="ext-notes-tree-label">{node.name}</span>
-      </div>
+      </button>
       {open ? (
-        <ul>
+        <ul className="ext-notes-tree-children">
           {(node.children || []).map(child => (
             <TreeNode
               key={child.path}
@@ -418,7 +476,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               list="ext-notes-folder-options"
               value={rootDraft}
               aria-label={t(textKey('folderHint'))}
-              placeholder={`${DEFAULT_ROOT} 或 ${WORKSPACE_ROOT_LABEL}`}
+              placeholder={WORKSPACE_ROOT_LABEL}
               onChange={event => setRootDraft(event.target.value)}
               onKeyDown={event => {
                 if (event.key === 'Enter') {

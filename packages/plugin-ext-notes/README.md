@@ -3,14 +3,15 @@
 可安装的笔记插件，不是内置插件。只在 **Desktop** 和 **Mobile**
 加载；Web 不安装、也不启用。
 
-Markdown 编辑使用本插件**自己安装的 Crepe**（与 kind-markdown 同风格、同源交互），不 import 其它插件包。打包时 Crepe 打进单文件
-`plugin/main.mjs`；React 仍用宿主的 `PixuliReact`。
+Markdown 编辑使用本插件**自己安装的 Crepe**（与 kind-markdown 同风格、同源交互），不 import 其它插件包。打包时 Crepe
+/ Mermaid 打进单文件 `plugin/main.mjs`；React 仍用宿主的 `PixuliReact`。
 
 ## 交互
 
-- 可选择工作区里的笔记根目录（默认 `note`；填 `/` 为工作区根）
+- 可选择工作区里的笔记根目录（默认 `/` 工作区根）
 - 左侧文件树高度撑满，只展示该目录下的 Markdown
 - 右侧 Crepe 实时编辑（列表/任务快速工具栏，移动端底栏）
+- ` ```mermaid ` 代码块语法渲染（默认图示，可切回源码）
 - 自动保存；⌘/Ctrl+S；窄屏先树后编
 
 ## 开发
