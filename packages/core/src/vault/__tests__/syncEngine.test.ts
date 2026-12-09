@@ -172,6 +172,39 @@ describe('createSyncEngine', () => {
     ]);
     expect(pushedItems[0]?.file).toBeUndefined();
     expect((await vault.getByPath('images/a.jpg'))?.syncState).toBe('synced');
+    expect(
+      (await vault.getByPath('images/a.jpg'))?.contentDirty,
+    ).toBeUndefined();
+  });
+
+  it('run push uploads bytes after writeContent without enqueue', async () => {
+    const { engine, vault, syncPush } = await createTestContext();
+    await vault.importFile(new Uint8Array([1, 2, 3]), 'notes/a.md', {
+      name: 'a.md',
+      mimeType: 'text/markdown',
+      syncState: 'synced',
+      remotePath: 'notes/a.md',
+      bindingId: 'binding-1',
+    });
+    const next = new TextEncoder().encode('# edited body');
+    await vault.writeContent('notes/a.md', next);
+
+    const result = await engine.run({ direction: 'push' });
+    expect(result.errors).toHaveLength(0);
+    expect(result.pushed).toBe(1);
+    const pushedItems = syncPush.mock.calls[0]?.[0] as Array<{
+      action: string;
+      file?: Uint8Array;
+    }>;
+    expect(pushedItems).toEqual([
+      expect.objectContaining({
+        action: 'upload',
+        file: next,
+      }),
+    ]);
+    const entry = await vault.getByPath('notes/a.md');
+    expect(entry?.syncState).toBe('synced');
+    expect(entry?.contentDirty).toBeUndefined();
   });
 
   it('run push collapses repeated edits of one file into a single upload', async () => {

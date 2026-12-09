@@ -59,6 +59,12 @@ export interface LocalAssetIndexEntry {
   bindingId?: string;
   remotePath?: string;
   syncState?: LocalAssetSyncState;
+  /**
+   * 相对上次成功同步，文件字节是否已变。
+   * `true`：push 必须 upload；`false`：仅元数据变更可走 metadata；
+   * 缺省（旧索引）按 upload 处理，避免漏传正文。
+   */
+  contentDirty?: boolean;
   /** REF-511 #141 */
   captureMetadata?: AssetCaptureMetadata;
 }
@@ -112,7 +118,7 @@ export interface LocalVault {
   ): Promise<LocalAssetIndexEntry>;
   /**
    * 原地改写文件内容（如 Markdown editor）；更新 size / updatedAt；
-   * 已同步则标 pending-push；不自动 push。
+   * 标记 contentDirty；已同步则标 pending-push；不自动 push。
    */
   writeContent(
     relativePath: string,

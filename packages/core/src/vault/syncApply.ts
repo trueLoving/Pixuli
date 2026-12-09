@@ -323,7 +323,7 @@ function normalizeSyncPath(path: string): string {
 /**
  * 普通同步只推当前仓库还没有的本地变更。
  * 已同步只对 `entry.bindingId === bindingId` 成立；换仓库后整批上传。
- * 只改过说明/标签、且仍是当前仓库的条目走 metadata，不重传字节。
+ * 仅元数据变更（`contentDirty === false`）走 metadata；内容变更或未标明脏类型走 upload。
  */
 export function intentFromEntry(
   entry: LocalAssetIndexEntry,
@@ -347,15 +347,13 @@ export function intentFromEntry(
     if (
       entry.syncState === 'pending-push' &&
       !overwriteRemote &&
-      entry.bindingId === bindingId
+      entry.bindingId === bindingId &&
+      entry.remotePath &&
+      normalizeSyncPath(entry.remotePath) ===
+        normalizeSyncPath(entry.relativePath)
     ) {
-      if (
-        entry.remotePath &&
-        normalizeSyncPath(entry.remotePath) ===
-          normalizeSyncPath(entry.relativePath)
-      ) {
-        return 'metadata';
-      }
+      // 显式仅元数据脏 → metadata；内容脏或缺省（旧索引）→ upload
+      return entry.contentDirty === false ? 'metadata' : 'upload';
     }
     return 'upload';
   }

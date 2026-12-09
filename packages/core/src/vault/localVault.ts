@@ -230,6 +230,10 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
         !options?.skipPendingPush
       ) {
         entry.syncState = 'pending-push';
+        // 不降级已有内容脏标记；仅元数据变更时显式标 false
+        if (entry.contentDirty !== true) {
+          entry.contentDirty = false;
+        }
       }
       await persistIndex();
       return { ...entry };
@@ -243,6 +247,7 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
       await adapter.writeFile(relativePath, data);
       entry.size = data.byteLength;
       entry.updatedAt = nowIso();
+      entry.contentDirty = true;
       if (entry.syncState === 'synced' || entry.syncState === 'conflict') {
         entry.syncState = 'pending-push';
       }
@@ -435,6 +440,9 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
         throw new Error(`Image not found: ${relativePath}`);
       }
       Object.assign(entry, patch, { updatedAt: nowIso() });
+      if (entry.syncState === 'synced') {
+        delete entry.contentDirty;
+      }
       await persistIndex();
       return { ...entry };
     },
