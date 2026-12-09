@@ -29,7 +29,8 @@ export const WorkspaceMigrationWizard: React.FC<
   const [pullAfter, setPullAfter] = useState(false);
   const isWebWorkspace = isWebWorkspaceActive();
   const isMobileWorkspace = isMobileWorkspaceActive();
-  const canPickFolder = isWebWorkspace && isFileSystemAccessSupported();
+  const canPickFolder =
+    (isWebWorkspace && isFileSystemAccessSupported()) || isMobileWorkspace;
   const canCreateOpfs = isWebWorkspace && isOpfsSupported();
   const displayError =
     reconnect || !error
@@ -43,7 +44,7 @@ export const WorkspaceMigrationWizard: React.FC<
     onComplete?.();
   };
 
-  const handlePickLocal = async (backend?: 'opfs' | 'fsa') => {
+  const handlePickLocal = async (backend?: 'opfs' | 'fsa' | 'saf') => {
     useUIStore.getState().closeSettingsModal();
     useUIStore.getState().closeWorkspaceModal();
     const ok = await pickWorkspace(backend ? { backend } : undefined);
@@ -113,19 +114,32 @@ export const WorkspaceMigrationWizard: React.FC<
               </label>
               <div className="mt-3 flex flex-col gap-2">
                 {isMobileWorkspace && (
-                  <button
-                    type="button"
-                    onClick={() => void handlePickLocal()}
-                    disabled={loading}
-                    className="inline-flex w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2.5 text-sm disabled:opacity-60"
-                  >
-                    <FolderOpen size={16} />
-                    {loading
-                      ? t('workspace.picking')
-                      : t('workspace.createMobileWorkspace')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handlePickLocal()}
+                      disabled={loading}
+                      className="inline-flex w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2.5 text-sm disabled:opacity-60"
+                    >
+                      <FolderOpen size={16} />
+                      {loading
+                        ? t('workspace.picking')
+                        : t('workspace.createMobileWorkspace')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handlePickLocal('saf')}
+                      disabled={loading}
+                      className="inline-flex w-full items-center justify-center gap-2 pix-btn-secondary px-4 py-2.5 text-sm disabled:opacity-60"
+                    >
+                      <FolderSync size={16} />
+                      {loading
+                        ? t('workspace.picking')
+                        : t('workspace.connectFolder')}
+                    </button>
+                  </>
                 )}
-                {canPickFolder && (
+                {canPickFolder && isWebWorkspace && (
                   <button
                     type="button"
                     onClick={() => void handlePickLocal('fsa')}

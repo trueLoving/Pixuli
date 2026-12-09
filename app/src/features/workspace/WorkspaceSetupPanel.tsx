@@ -38,11 +38,12 @@ export const WorkspaceSetupPanel: React.FC<WorkspaceSetupPanelProps> = ({
   const loadAssets = useAssetStore(state => state.loadAssets);
   const isWebWorkspace = isWebWorkspaceActive();
   const isMobileWorkspace = isMobileWorkspaceActive();
-  const canPickFolder = isWebWorkspace && isFileSystemAccessSupported();
+  const canPickFolder =
+    (isWebWorkspace && isFileSystemAccessSupported()) || isMobileWorkspace;
   const canCreateOpfs = isWebWorkspace && isOpfsSupported();
   const displayError = reconnect ? null : formatSetupError(error, t);
 
-  const handlePick = async (backend?: 'opfs' | 'fsa') => {
+  const handlePick = async (backend?: 'opfs' | 'fsa' | 'saf') => {
     useUIStore.getState().closeSettingsModal();
     useUIStore.getState().closeWorkspaceModal();
     const ok = await pickWorkspace(backend ? { backend } : undefined);
@@ -71,19 +72,30 @@ export const WorkspaceSetupPanel: React.FC<WorkspaceSetupPanelProps> = ({
       </p>
       <div className="workspace-setup-panel-actions">
         {isMobileWorkspace && (
-          <button
-            type="button"
-            onClick={() => void handlePick()}
-            disabled={loading}
-            className="workspace-setup-primary-btn"
-          >
-            <FolderOpen size={16} aria-hidden />
-            {loading
-              ? t('workspace.picking')
-              : t('workspace.createMobileWorkspace')}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => void handlePick()}
+              disabled={loading}
+              className="workspace-setup-primary-btn"
+            >
+              <FolderOpen size={16} aria-hidden />
+              {loading
+                ? t('workspace.picking')
+                : t('workspace.createMobileWorkspace')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handlePick('saf')}
+              disabled={loading}
+              className="workspace-setup-secondary-btn"
+            >
+              <FolderSync size={16} aria-hidden />
+              {loading ? t('workspace.picking') : t('workspace.connectFolder')}
+            </button>
+          </>
         )}
-        {canPickFolder && (
+        {canPickFolder && isWebWorkspace && (
           <button
             type="button"
             onClick={() => void handlePick('fsa')}

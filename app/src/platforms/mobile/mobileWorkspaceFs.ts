@@ -90,6 +90,34 @@ export async function mobileEnsureWorkspace(
   await safeMkdir(workspaceBasePath(workspaceId));
 }
 
+/**
+ * 删除应用沙箱工作区目录（Directory.Data/workspaces/<id>/）。
+ * 仅用于 `mobile://`；`mobile-saf://` 本机文件夹不得调用此函数。
+ * 目录不存在视为成功。
+ */
+export async function mobileDeleteWorkspace(
+  workspaceId: string,
+): Promise<void> {
+  const id = workspaceId.trim();
+  if (!id) {
+    return;
+  }
+  const { Filesystem, Directory } = await getFilesystem();
+  try {
+    await Filesystem.rmdir({
+      path: workspaceBasePath(id),
+      directory: Directory.Data,
+      recursive: true,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : String(error ?? '');
+    if (!/does not exist|not found|no such file/i.test(message)) {
+      throw error;
+    }
+  }
+}
+
 export async function mobileWriteFile(
   workspaceId: string,
   relativePath: string,

@@ -18,7 +18,7 @@ import {
   saveWorkspaceSessionsState,
 } from '@/features/workspace/workspacePersist';
 import {
-  cleanupFsaWorkspaceRoot,
+  cleanupDetachedWorkspaceRoot,
   openVaultWithRoot,
   pickWorkspace,
   refreshAndPersistRootDisplayPath,
@@ -153,7 +153,7 @@ export async function closeWorkspaceSession(
 
   const after = removePersistedWorkspaceSession(sessionId);
   if (closing?.rootPath && !isRootPathReferencedBySessions(closing.rootPath)) {
-    await cleanupFsaWorkspaceRoot(closing.rootPath);
+    await cleanupDetachedWorkspaceRoot(closing.rootPath);
   }
 
   if (!wasActive) {
@@ -204,7 +204,7 @@ export async function closeWorkspaceSession(
 export async function openNewWorkspaceSession(
   get: WorkspaceStoreGet,
   set: WorkspaceStoreSet,
-  options?: { backend?: 'opfs' | 'fsa' },
+  options?: { backend?: 'opfs' | 'fsa' | 'saf' },
 ): Promise<boolean> {
   persistActiveBrowseMemory();
   return pickWorkspace(get, set, {

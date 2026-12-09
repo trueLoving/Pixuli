@@ -73,7 +73,8 @@ export const WorkspaceManagePanel: React.FC<WorkspaceManagePanelProps> = ({
   const isMobileWorkspace = isMobileWorkspaceActive();
   const canPickFolder =
     (!isWebWorkspace && !isMobileWorkspace) ||
-    (isWebWorkspace && isFileSystemAccessSupported());
+    (isWebWorkspace && isFileSystemAccessSupported()) ||
+    isMobileWorkspace;
   const canCreateOpfs = isWebWorkspace && isOpfsSupported();
   const sessions = useWorkspaceSessionStore(state => state.sessions);
   const activeSessionId = useWorkspaceSessionStore(
@@ -103,10 +104,16 @@ export const WorkspaceManagePanel: React.FC<WorkspaceManagePanelProps> = ({
     useUIStore.getState().closeWorkspaceModal();
   };
 
+  const folderPickBackend = isWebWorkspace
+    ? ('fsa' as const)
+    : isMobileWorkspace
+      ? ('saf' as const)
+      : undefined;
+
   const handlePickLocalWorkspace = async () => {
     closeOverlaysForPicker();
     const ok = await openNewSession(
-      canPickFolder && isWebWorkspace ? { backend: 'fsa' } : undefined,
+      folderPickBackend ? { backend: folderPickBackend } : undefined,
     );
     if (ok) {
       await loadAssets();
@@ -132,7 +139,7 @@ export const WorkspaceManagePanel: React.FC<WorkspaceManagePanelProps> = ({
   const handleReplaceCurrentFolder = async () => {
     closeOverlaysForPicker();
     const ok = await pickWorkspace(
-      canPickFolder && isWebWorkspace ? { backend: 'fsa' } : undefined,
+      folderPickBackend ? { backend: folderPickBackend } : undefined,
     );
     if (ok) {
       await loadAssets();
@@ -176,20 +183,31 @@ export const WorkspaceManagePanel: React.FC<WorkspaceManagePanelProps> = ({
   const localWorkspaceActions = (
     <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
       {isMobileWorkspace ? (
-        <button
-          type="button"
-          onClick={() => void handleCreateMobileWorkspace()}
-          disabled={loading || switching}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
-        >
-          <FolderPlus size={16} />
-          {loading
-            ? t('workspace.picking')
-            : t('workspace.createMobileWorkspace')}
-        </button>
+        <>
+          <button
+            type="button"
+            onClick={() => void handleCreateMobileWorkspace()}
+            disabled={loading || switching}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-primary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
+          >
+            <FolderPlus size={16} />
+            {loading
+              ? t('workspace.picking')
+              : t('workspace.createMobileWorkspace')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handlePickLocalWorkspace()}
+            disabled={loading || switching}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 pix-btn-secondary px-4 py-2 text-sm disabled:opacity-60 md:w-auto"
+          >
+            <FolderOpen size={16} />
+            {loading ? t('workspace.picking') : t('workspace.connectFolder')}
+          </button>
+        </>
       ) : null}
 
-      {canPickFolder ? (
+      {canPickFolder && !isMobileWorkspace ? (
         <>
           <button
             type="button"

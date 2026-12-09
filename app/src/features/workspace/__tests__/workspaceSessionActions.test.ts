@@ -20,7 +20,10 @@ vi.mock('../workspaceSetupService', async importOriginal => {
   return {
     ...actual,
     openVaultWithRoot: vi.fn(),
+    cleanupDetachedWorkspaceRoot: vi.fn(),
     cleanupFsaWorkspaceRoot: vi.fn(),
+    cleanupMobileSandboxRoot: vi.fn(),
+
     refreshAndPersistRootDisplayPath: vi.fn(
       async (_root: string | null, apply: (path: string | null) => void) => {
         apply('/display');

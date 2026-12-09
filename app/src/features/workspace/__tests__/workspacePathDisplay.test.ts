@@ -10,6 +10,7 @@ describe('isVirtualWorkspaceRoot', () => {
     expect(isVirtualWorkspaceRoot('fsa://abc')).toBe(true);
     expect(isVirtualWorkspaceRoot('opfs://abc')).toBe(true);
     expect(isVirtualWorkspaceRoot('mobile://abc')).toBe(true);
+    expect(isVirtualWorkspaceRoot('mobile-saf://abc')).toBe(true);
     expect(isVirtualWorkspaceRoot('/Users/me/Pictures')).toBe(false);
   });
 });
@@ -39,6 +40,12 @@ describe('formatWorkspacePathHint', () => {
     );
     expect(formatWorkspacePathHint('mobile://abc', null, t)).toBe(
       'workspace.mobileStorage',
+    );
+    expect(formatWorkspacePathHint('mobile-saf://abc', 'Photos', t)).toBe(
+      'Photos',
+    );
+    expect(formatWorkspacePathHint('mobile-saf://abc', null, t)).toBe(
+      'workspace.safStorage',
     );
   });
 });

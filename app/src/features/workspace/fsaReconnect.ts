@@ -1,4 +1,4 @@
-/** Web FSA 工作区恢复：分类错误并判断是否应引导重新授权 */
+/** Web FSA / Mobile SAF 工作区恢复：分类错误并判断是否应引导重新授权 */
 
 export type FsaReconnectReason = 'permission' | 'missing_handle';
 
@@ -10,6 +10,17 @@ export type WorkspaceReconnectHint = {
 
 export function isFsaRootPath(rootPath: string | null | undefined): boolean {
   return Boolean(rootPath?.startsWith('fsa://'));
+}
+
+export function isSafRootPath(rootPath: string | null | undefined): boolean {
+  return Boolean(rootPath?.startsWith('mobile-saf://'));
+}
+
+/** 需要用户手势重新授权 / 重选的本机文件夹工作区 */
+export function isFolderGrantRootPath(
+  rootPath: string | null | undefined,
+): boolean {
+  return isFsaRootPath(rootPath) || isSafRootPath(rootPath);
 }
 
 export function classifyFsaAccessError(
@@ -38,7 +49,7 @@ export function buildReconnectHint(
   folderLabel: string | null | undefined,
   errorMessage: string,
 ): WorkspaceReconnectHint | null {
-  if (!isFsaRootPath(rootPath)) {
+  if (!isFolderGrantRootPath(rootPath)) {
     return null;
   }
   const reason = classifyFsaAccessError(errorMessage);

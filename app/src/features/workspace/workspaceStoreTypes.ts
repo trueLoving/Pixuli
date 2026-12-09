@@ -34,9 +34,9 @@ export interface WorkspaceState {
   initialize: () => Promise<void>;
   pickWorkspace: (options?: {
     pullAfter?: boolean;
-    backend?: 'opfs' | 'fsa';
+    backend?: 'opfs' | 'fsa' | 'saf';
   }) => Promise<boolean>;
-  /** 用户点击后恢复已保存的本机文件夹工作区 */
+  /** 用户点击后恢复已保存的本机文件夹工作区（Web FSA / Mobile SAF） */
   reconnectWorkspace: () => Promise<boolean>;
   clearWorkspace: () => Promise<void>;
   resumeLocalWorkspace: () => Promise<boolean>;
