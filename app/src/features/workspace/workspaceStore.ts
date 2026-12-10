@@ -22,8 +22,12 @@ import {
   updateLocalMetadata,
 } from '@/features/workspace/workspaceLocalActions';
 import {
+  backToSyncChoose,
   clearWorkspaceCheckpoint,
+  closeSyncPanel,
   getLatestCheckpointMeta,
+  loadSyncPreview,
+  openSyncPanel,
   pullDirtyFolderIfNeeded,
   refreshSyncStatus,
   restoreWorkspaceCheckpoint,
@@ -47,6 +51,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   pushing: false,
   syncing: false,
   syncStatus: null,
+  dirtyFolders: [],
+  folderPull: null,
+  syncProgress: null,
+  syncPanel: null,
   error: null,
   syncMessage: null,
   syncOutcome: null,
@@ -102,6 +110,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   runSync: direction => runWorkspaceSync(get, set, direction),
 
+  openSyncPanel: () => openSyncPanel(get, set),
+
+  closeSyncPanel: () => closeSyncPanel(get, set),
+
+  loadSyncPreview: direction => loadSyncPreview(get, set, direction),
+
+  backToSyncChoose: () => backToSyncChoose(get, set),
+
   getLatestCheckpointMeta: () => getLatestCheckpointMeta(),
 
   restoreCheckpoint: () => restoreWorkspaceCheckpoint(get, set),
@@ -110,6 +126,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   pullDirtyFolderIfNeeded: folderPath =>
     pullDirtyFolderIfNeeded(get, set, folderPath),
+
+  retryFolderPull: folderPath =>
+    pullDirtyFolderIfNeeded(get, set, folderPath, { force: true }),
 
   softDeleteLocal: relativePath => softDeleteLocal(get, set, relativePath),
 

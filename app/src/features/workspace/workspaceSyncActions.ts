@@ -1,4 +1,5 @@
 import {
+  buildSyncErrorOutcome,
   buildSyncResultOutcome,
   type SyncRunOutcome,
 } from '@/features/workspace/syncOutcome';
@@ -10,6 +11,7 @@ import {
 } from '@/features/workspace/workspaceRuntime';
 import { useUIStore } from '@/stores/uiStore';
 import type {
+  SyncPanelState,
   WorkspaceStoreGet,
   WorkspaceStoreSet,
 } from '@/features/workspace/workspaceStoreTypes';
@@ -20,6 +22,176 @@ import {
   writeLatestSyncCheckpoint,
   type SyncCheckpointMeta,
 } from '@pixuli/core/vault';
+import { LogActionType, LogStatus } from '@pixuli/core/types';
+import { recordOperationLog } from '@/plugins/recordOperationLog';
+import { normalizeFolderSyncKey } from '@/features/workspace/folderSyncUi';
+
+function dirtyFoldersFromStatus(
+  status: Awaited<
+    ReturnType<ReturnType<typeof getWorkspaceSyncEngine>['getStatus']>
+  >,
+  bindingId: string | undefined,
+): string[] {
+  if (bindingId) {
+    return status.bindings[bindingId]?.dirtyFolders ?? [];
+  }
+  return [
+    ...new Set(
+      Object.values(status.bindings).flatMap(item => item.dirtyFolders),
+    ),
+  ].sort();
+}
+
+function emptyChoosePanel(): SyncPanelState {
+  return {
+    step: 'choose',
+    direction: null,
+    preview: null,
+    previewLoading: false,
+    previewError: null,
+    outcome: null,
+  };
+}
+
+export function openSyncPanel(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+): void {
+  const current = get().syncPanel;
+  // 同步进行中：再打开回到进度（不同步锁库时可关掉面板继续浏览）
+  if (get().syncing) {
+    set({
+      syncPanel: {
+        ...(current ?? emptyChoosePanel()),
+        step: 'running',
+        outcome: null,
+      },
+    });
+    useUIStore.getState().openSyncDirectionModal();
+    return;
+  }
+  // 结果态未点关闭时保留；其余情况从选方向开始
+  if (current?.step === 'result' && current.outcome) {
+    useUIStore.getState().openSyncDirectionModal();
+    return;
+  }
+  if (current?.step === 'preview' || current?.step === 'choose') {
+    useUIStore.getState().openSyncDirectionModal();
+    return;
+  }
+  set({
+    syncPanel: emptyChoosePanel(),
+    syncProgress: null,
+  });
+  useUIStore.getState().openSyncDirectionModal();
+}
+
+export function closeSyncPanel(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+): void {
+  useUIStore.getState().closeSyncDirectionModal();
+  if (get().syncing) {
+    return;
+  }
+  const panel = get().syncPanel;
+  if (panel?.step === 'result') {
+    set({ syncPanel: null, syncProgress: null });
+    return;
+  }
+  set({ syncPanel: null, syncProgress: null });
+}
+
+export function backToSyncChoose(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+): void {
+  if (get().syncing) return;
+  set({
+    syncPanel: emptyChoosePanel(),
+    syncProgress: null,
+  });
+}
+
+export async function loadSyncPreview(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+  direction: 'push' | 'pull',
+): Promise<void> {
+  if (get().mode !== 'local') {
+    set({
+      syncPanel: {
+        step: 'preview',
+        direction,
+        preview: null,
+        previewLoading: false,
+        previewError: null,
+        outcome: {
+          kind: 'error',
+          parts: [{ key: 'workspace.syncNeedsLocal' }],
+        },
+      },
+    });
+    return;
+  }
+  if (resolveSelectedProvider() === null) {
+    set({
+      syncPanel: {
+        step: 'result',
+        direction,
+        preview: null,
+        previewLoading: false,
+        previewError: null,
+        outcome: {
+          kind: 'error',
+          parts: [{ key: 'workspace.syncNeedsRemote' }],
+        },
+      },
+    });
+    return;
+  }
+
+  set({
+    syncPanel: {
+      step: 'preview',
+      direction,
+      preview: null,
+      previewLoading: true,
+      previewError: null,
+      outcome: null,
+    },
+  });
+
+  try {
+    const preview = await getWorkspaceSyncEngine().preview({
+      direction,
+      bindingId: useSourceStore.getState().selectedSourceId ?? undefined,
+    });
+    set({
+      syncPanel: {
+        step: 'preview',
+        direction,
+        preview,
+        previewLoading: false,
+        previewError: null,
+        outcome: null,
+      },
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Failed to load sync preview';
+    set({
+      syncPanel: {
+        step: 'preview',
+        direction,
+        preview: null,
+        previewLoading: false,
+        previewError: message,
+        outcome: null,
+      },
+    });
+  }
+}
 
 export async function refreshSyncStatus(
   get: WorkspaceStoreGet,
@@ -29,10 +201,12 @@ export async function refreshSyncStatus(
     return;
   }
   try {
-    const status = await getWorkspaceSyncEngine().getStatus(
-      useSourceStore.getState().selectedSourceId ?? undefined,
-    );
-    set({ syncStatus: status });
+    const bindingId = useSourceStore.getState().selectedSourceId ?? undefined;
+    const status = await getWorkspaceSyncEngine().getStatus(bindingId);
+    set({
+      syncStatus: status,
+      dirtyFolders: dirtyFoldersFromStatus(status, bindingId),
+    });
   } catch {
     // ignore status refresh errors
   }
@@ -43,12 +217,27 @@ export async function runWorkspaceSync(
   set: WorkspaceStoreSet,
   direction: 'push' | 'pull' | 'both' = 'both',
 ): Promise<SyncRunOutcome> {
+  const startedAt = Date.now();
+  const panelDirection = direction === 'both' ? null : direction;
+
   if (get().mode !== 'local') {
     const outcome: SyncRunOutcome = {
       kind: 'error',
       parts: [{ key: 'workspace.syncNeedsLocal' }],
     };
-    set({ error: null, syncOutcome: outcome, syncMessage: null });
+    set({
+      error: null,
+      syncOutcome: outcome,
+      syncMessage: null,
+      syncPanel: {
+        step: 'result',
+        direction: panelDirection,
+        preview: get().syncPanel?.preview ?? null,
+        previewLoading: false,
+        previewError: null,
+        outcome,
+      },
+    });
     return outcome;
   }
 
@@ -57,7 +246,19 @@ export async function runWorkspaceSync(
       kind: 'error',
       parts: [{ key: 'workspace.syncNeedsRemote' }],
     };
-    set({ error: null, syncOutcome: outcome, syncMessage: null });
+    set({
+      error: null,
+      syncOutcome: outcome,
+      syncMessage: null,
+      syncPanel: {
+        step: 'result',
+        direction: panelDirection,
+        preview: get().syncPanel?.preview ?? null,
+        previewLoading: false,
+        previewError: null,
+        outcome,
+      },
+    });
     return outcome;
   }
 
@@ -77,7 +278,19 @@ export async function runWorkspaceSync(
         kind: 'info',
         parts: [{ key: 'workspace.syncNothingToPush' }],
       };
-      set({ syncOutcome: outcome, syncMessage: null, error: null });
+      set({
+        syncOutcome: outcome,
+        syncMessage: null,
+        error: null,
+        syncPanel: {
+          step: 'result',
+          direction: 'push',
+          preview: get().syncPanel?.preview ?? null,
+          previewLoading: false,
+          previewError: null,
+          outcome,
+        },
+      });
       return outcome;
     }
   }
@@ -88,6 +301,15 @@ export async function runWorkspaceSync(
     error: null,
     syncMessage: null,
     syncOutcome: null,
+    syncProgress: { phase: 'negotiate', completed: 0, total: 0 },
+    syncPanel: {
+      step: 'running',
+      direction: panelDirection,
+      preview: get().syncPanel?.preview ?? null,
+      previewLoading: false,
+      previewError: null,
+      outcome: null,
+    },
   });
 
   try {
@@ -97,6 +319,9 @@ export async function runWorkspaceSync(
       direction,
       bindingId: useSourceStore.getState().selectedSourceId ?? undefined,
       pathPrefix: selectedFolder,
+      onProgress: event => {
+        set({ syncProgress: event });
+      },
     });
     await get().refreshLocalFolders();
     await get().refreshLocalAssets();
@@ -106,27 +331,57 @@ export async function runWorkspaceSync(
       const outcome: SyncRunOutcome = {
         kind: 'error',
         parts: [{ key: 'workspace.syncRemoteAhead' }],
+        errors: result.errors,
       };
       set({
         syncing: false,
         pushing: false,
         error: null,
         syncOutcome: outcome,
+        syncProgress: null,
+        syncPanel: {
+          step: 'result',
+          direction: panelDirection,
+          preview: get().syncPanel?.preview ?? null,
+          previewLoading: false,
+          previewError: null,
+          outcome,
+        },
+      });
+      recordOperationLog(LogActionType.SYNC, LogStatus.FAILED, {
+        duration: Date.now() - startedAt,
+        details: { direction, remoteAhead: true },
+        error: 'remote_ahead',
       });
       return outcome;
     }
 
     if (result.errors.length > 0) {
-      const outcome: SyncRunOutcome = {
-        kind: 'error',
-        parts: [{ key: 'workspace.syncFailed' }],
-        rawMessage: result.errors.map(item => item.message).join('；'),
-      };
+      const outcome = buildSyncErrorOutcome(result);
       set({
         syncing: false,
         pushing: false,
         error: outcome.rawMessage ?? null,
         syncOutcome: outcome,
+        syncProgress: null,
+        syncPanel: {
+          step: 'result',
+          direction: panelDirection,
+          preview: get().syncPanel?.preview ?? null,
+          previewLoading: false,
+          previewError: null,
+          outcome,
+        },
+      });
+      recordOperationLog(LogActionType.SYNC, LogStatus.FAILED, {
+        duration: Date.now() - startedAt,
+        details: {
+          direction,
+          pushed: result.pushed,
+          pulled: result.pulled,
+          errorCount: result.errors.length,
+        },
+        error: outcome.rawMessage,
       });
       return outcome;
     }
@@ -153,6 +408,25 @@ export async function runWorkspaceSync(
       pushing: false,
       syncOutcome: outcome,
       error: null,
+      syncProgress: null,
+      syncPanel: {
+        step: 'result',
+        direction: panelDirection,
+        preview: get().syncPanel?.preview ?? null,
+        previewLoading: false,
+        previewError: null,
+        outcome,
+      },
+    });
+    recordOperationLog(LogActionType.SYNC, LogStatus.SUCCESS, {
+      duration: Date.now() - startedAt,
+      details: {
+        direction,
+        pushed: result.pushed,
+        pulled: result.pulled,
+        conflicts: result.conflicts.length,
+        dirtyFolders: result.dirtyFolders?.length ?? 0,
+      },
     });
     return outcome;
   } catch (error) {
@@ -161,12 +435,27 @@ export async function runWorkspaceSync(
       kind: 'error',
       parts: [{ key: 'workspace.syncFailed' }],
       rawMessage,
+      errors: rawMessage ? [{ path: direction, message: rawMessage }] : [],
     };
     set({
       syncing: false,
       pushing: false,
       error: rawMessage ?? null,
       syncOutcome: outcome,
+      syncProgress: null,
+      syncPanel: {
+        step: 'result',
+        direction: panelDirection,
+        preview: get().syncPanel?.preview ?? null,
+        previewLoading: false,
+        previewError: null,
+        outcome,
+      },
+    });
+    recordOperationLog(LogActionType.SYNC, LogStatus.FAILED, {
+      duration: Date.now() - startedAt,
+      details: { direction },
+      error: rawMessage,
     });
     return outcome;
   }
@@ -257,6 +546,7 @@ export async function pullDirtyFolderIfNeeded(
   get: WorkspaceStoreGet,
   set: WorkspaceStoreSet,
   folderPath: string | null | undefined,
+  options?: { force?: boolean },
 ): Promise<void> {
   if (get().mode !== 'local') {
     return;
@@ -264,28 +554,68 @@ export async function pullDirtyFolderIfNeeded(
   if (resolveSelectedProvider() === null) {
     return;
   }
-  const folderKey = (folderPath ?? '').replace(/^\/+|\/+$/g, '');
+  const folderKey = normalizeFolderSyncKey(folderPath);
   try {
     const engine = getWorkspaceSyncEngine();
     const bindingId = useSourceStore.getState().selectedSourceId ?? undefined;
     const dirty = await engine.listDirtyFolders(bindingId);
+    set({ dirtyFolders: dirty });
+
     if (!dirty.includes(folderKey)) {
+      if (get().folderPull?.folderKey === folderKey) {
+        set({ folderPull: null });
+      }
       return;
     }
+
+    if (
+      !options?.force &&
+      get().folderPull?.folderKey === folderKey &&
+      get().folderPull?.status === 'pulling'
+    ) {
+      return;
+    }
+
+    set({
+      folderPull: { folderKey, status: 'pulling' },
+    });
+
     const result = await engine.syncFolder(folderKey, {
       bindingId,
       direction: 'pull',
     });
+
     if (result.errors.length > 0) {
-      set({
-        error: result.errors.map(item => item.message).join('；'),
-      });
+      const errorMessage = result.errors.map(item => item.message).join('；');
+      if (get().folderPull?.folderKey === folderKey) {
+        set({
+          folderPull: {
+            folderKey,
+            status: 'error',
+            errorMessage,
+          },
+        });
+      }
       return;
     }
+
     await get().refreshLocalFolders();
     await get().refreshLocalAssets();
     await get().refreshSyncStatus();
-  } catch {
-    // 懒加载失败不阻断浏览；显式 pull 仍可重试
+    if (get().folderPull?.folderKey === folderKey) {
+      set({ folderPull: null });
+    }
+  } catch (error) {
+    const errorMessage =
+      error instanceof Error ? error.message : 'Folder pull failed';
+    if (get().folderPull?.folderKey === folderKey) {
+      set({
+        folderPull: {
+          folderKey,
+          status: 'error',
+          errorMessage,
+        },
+      });
+    }
   }
 }

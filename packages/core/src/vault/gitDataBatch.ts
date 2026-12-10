@@ -56,6 +56,18 @@ function branchRef(branch: string): string {
     .join('/');
 }
 
+/**
+ * GitHub Git Data 路径用 NFC。macOS 本地目录名常为 NFD，原样提交易 422
+ *（tree.path contains a malformed path component）。
+ */
+export function normalizeGitPath(path: string): string {
+  return path
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .replace(/\/+/g, '/')
+    .normalize('NFC');
+}
+
 export function isGitNotFound(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
   return (
@@ -248,7 +260,7 @@ export async function commitSyncPush(
 
   const changes: Array<{ path: string; sha: string | null }> = [];
   for (const item of items) {
-    const repoPath = options.toRepoPath(item.remotePath);
+    const repoPath = normalizeGitPath(options.toRepoPath(item.remotePath));
     if (item.action === 'delete') {
       changes.push({ path: repoPath, sha: null });
       continue;
@@ -274,7 +286,9 @@ export async function commitSyncPush(
       utf8ToBase64(JSON.stringify(after, null, 2)),
     );
     changes.push({
-      path: options.toRepoPath(getDirManifestRelativePath(dir)),
+      path: normalizeGitPath(
+        options.toRepoPath(getDirManifestRelativePath(dir)),
+      ),
       sha,
     });
   }
@@ -282,6 +296,16 @@ export async function commitSyncPush(
   const merged = new Map<string, string | null>();
   for (const change of changes) {
     merged.set(change.path, change.sha);
+  }
+  // 删不存在的远端路径会让 Create Tree 直接 422
+  const hasDeletes = [...merged.values()].some(sha => sha === null);
+  if (hasDeletes) {
+    const existing = await listBaseTreePaths(transport, repo, head.treeSha);
+    for (const [path, sha] of [...merged.entries()]) {
+      if (sha === null && existing && !existing.has(path)) {
+        merged.delete(path);
+      }
+    }
   }
   if (merged.size === 0) {
     return true;
@@ -326,6 +350,43 @@ export async function commitSyncPush(
     body: { sha: commitSha },
   });
   return true;
+}
+
+async function listBaseTreePaths(
+  transport: GitDataTransport,
+  repo: GitRepoRef,
+  treeSha: string,
+): Promise<Set<string> | null> {
+  try {
+    const body = await transport.request({
+      method: 'GET',
+      path: `${repoBase(repo)}/git/trees/${treeSha}?recursive=1`,
+    });
+    const record = asRecord(body);
+    if (record?.truncated === true) {
+      return null;
+    }
+    const tree = Array.isArray(record?.tree) ? record.tree : [];
+    const paths = new Set<string>();
+    for (const node of tree) {
+      const entry = asRecord(node);
+      if (
+        entry &&
+        entry.type === 'blob' &&
+        typeof entry.path === 'string' &&
+        entry.path
+      ) {
+        paths.add(normalizeGitPath(entry.path));
+      }
+    }
+    return paths;
+  } catch (error) {
+    if (isGitNotFound(error)) {
+      return new Set();
+    }
+    // 列举失败时不拦截删除，交给 Create Tree 原样报错
+    return null;
+  }
 }
 
 /**

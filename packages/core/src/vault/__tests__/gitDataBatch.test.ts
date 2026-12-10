@@ -4,6 +4,7 @@ import { createEmptyManifest } from '../../utils/metadataManifest';
 import {
   commitSyncPush,
   listRepoAssetBlobs,
+  normalizeGitPath,
   workspacePathFromRepoPath,
   type GitDataRequest,
   type GitDataTransport,
@@ -31,6 +32,85 @@ describe('gitDataBatch', () => {
     );
     expect(workspacePathFromRepoPath('', 'images/a.jpg')).toBe('images/a.jpg');
     expect(workspacePathFromRepoPath('root', 'other/a.jpg')).toBeNull();
+  });
+
+  it('normalizes git paths to NFC without leading slash', () => {
+    const nfd = '主线'.normalize('NFD');
+    expect(normalizeGitPath(`/${nfd}/02-TV/a.md`)).toBe(
+      '主线/02-TV/a.md'.normalize('NFC'),
+    );
+  });
+
+  it('skips delete tree entries that are absent from the base tree', async () => {
+    const items: SyncPushItem[] = [
+      {
+        localRelativePath: 'images/gone.jpg',
+        remotePath: 'images/gone.jpg',
+        action: 'delete',
+      },
+      {
+        localRelativePath: 'images/a.jpg',
+        remotePath: 'images/a.jpg',
+        action: 'upload',
+        file: new Uint8Array([1]),
+        metadata: { name: 'a.jpg' },
+      },
+    ];
+    const { transport, calls } = createTransport({
+      onRequest: req => {
+        if (req.path.endsWith('/git/refs/heads/main') && req.method === 'GET') {
+          return { object: { sha: 'commit-1' } };
+        }
+        if (req.path.endsWith('/git/commits/commit-1')) {
+          return { tree: { sha: 'tree-1' } };
+        }
+        if (req.path.includes('/git/trees/tree-1?recursive=1')) {
+          return {
+            truncated: false,
+            tree: [
+              {
+                path: 'images/a.jpg',
+                type: 'blob',
+                sha: 'old-a',
+              },
+            ],
+          };
+        }
+        if (req.path.endsWith('/git/blobs')) {
+          return { sha: `blob-${calls.length}` };
+        }
+        if (req.path.endsWith('/git/trees') && req.method === 'POST') {
+          return { sha: 'tree-2' };
+        }
+        if (req.path.endsWith('/git/commits') && req.method === 'POST') {
+          return { sha: 'commit-2' };
+        }
+        if (req.method === 'PATCH') {
+          return { object: { sha: 'commit-2' } };
+        }
+        throw new Error(`unexpected ${req.method} ${req.path}`);
+      },
+    });
+
+    await commitSyncPush(transport, repo, items, {
+      toRepoPath: path => path,
+      readManifest: async () => createEmptyManifest(),
+      now: '2026-10-12T00:00:00.000Z',
+    });
+
+    const tree = calls.find(
+      call => call.path.endsWith('/git/trees') && call.method === 'POST',
+    );
+    const treeBody = tree?.body as {
+      tree: Array<{ path: string; sha: string | null }>;
+    };
+    expect(treeBody.tree.some(entry => entry.path === 'images/gone.jpg')).toBe(
+      false,
+    );
+    expect(treeBody.tree.map(entry => entry.path).sort()).toEqual([
+      'images/.metadata/manifest.json',
+      'images/a.jpg',
+    ]);
   });
 
   it('commits one tree for several files in the same directory', async () => {

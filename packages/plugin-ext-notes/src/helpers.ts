@@ -53,6 +53,77 @@ export function joinRelative(dir: string, name: string): string {
   return base ? `${base}/${file}` : file;
 }
 
+/** 文件相对路径的父目录（工作区根 → `''`） */
+export function parentDirOfPath(relativePath: string): string {
+  const normalized = String(relativePath ?? '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '');
+  const slash = normalized.lastIndexOf('/');
+  return slash === -1 ? '' : normalized.slice(0, slash);
+}
+
+function isUnderRoot(base: string, path: string): boolean {
+  if (!base) return true;
+  return path === base || path.startsWith(`${base}/`);
+}
+
+/** 笔记根下可选的新建目标目录（含根自身） */
+export function foldersUnderNotesRoot(
+  notesRoot: string,
+  folderPaths: string[],
+): string[] {
+  const base = normalizeRoot(notesRoot);
+  const set = new Set<string>([base]);
+  for (const raw of folderPaths) {
+    const folder = normalizeRoot(raw);
+    if (!folder) continue;
+    if (isUnderRoot(base, folder)) set.add(folder);
+  }
+  return Array.from(set).sort((a, b) => {
+    if (a === base) return -1;
+    if (b === base) return 1;
+    return a.localeCompare(b, 'zh');
+  });
+}
+
+/**
+ * 新建默认目录：优先树里最近点过的目录，其次当前笔记父目录，最后笔记根。
+ * `preferredFolder === null/undefined` 表示未点过目录；`''` 表示工作区根。
+ */
+export function defaultCreateFolder(options: {
+  notesRoot: string;
+  selectedPath?: string | null;
+  preferredFolder?: string | null;
+  folderPaths: string[];
+}): string {
+  const base = normalizeRoot(options.notesRoot);
+  const allowed = new Set(foldersUnderNotesRoot(base, options.folderPaths));
+  if (
+    options.preferredFolder !== undefined &&
+    options.preferredFolder !== null
+  ) {
+    const preferred = normalizeRoot(options.preferredFolder);
+    if (allowed.has(preferred)) return preferred;
+  }
+  const selected = String(options.selectedPath ?? '').replace(/\\/g, '/');
+  if (selected) {
+    const parent = parentDirOfPath(selected);
+    if (allowed.has(parent)) return parent;
+  }
+  return base;
+}
+
+/** 在已选目录下追加可选子文件夹名 */
+export function resolveCreateFolder(
+  selectedFolder: string,
+  childName?: string,
+): string {
+  const base = normalizeRoot(selectedFolder);
+  const child = sanitizeNoteTitle(childName ?? '');
+  if (!child) return base;
+  return joinRelative(base, child);
+}
+
 /** 路径 basename（磁盘文件名；可能含时间戳前缀） */
 export function fileDisplayName(relativePath: string): string {
   const normalized = String(relativePath ?? '').replace(/\\/g, '/');
@@ -109,6 +180,27 @@ export function noteFilePath(
   return path;
 }
 
+/**
+ * 复制笔记目标路径：`原名-副本.md`（可改后缀），撞名再 `-2`。
+ * 默认落到源文件同目录。
+ */
+export function copyNotePath(
+  sourcePath: string,
+  existingPaths: string[],
+  options?: { targetDir?: string; copySuffix?: string },
+): string {
+  const source = String(sourcePath ?? '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '');
+  const dir =
+    options?.targetDir !== undefined
+      ? normalizeRoot(options.targetDir)
+      : parentDirOfPath(source);
+  const stem = fileDisplayName(source).replace(/\.md$/i, '') || '未命名';
+  const suffix = sanitizeNoteTitle(options?.copySuffix ?? '副本') || '副本';
+  return noteFilePath('', `${stem}-${suffix}`, existingPaths, dir);
+}
+
 export function isNotePath(root: string, relativePath: string): boolean {
   const base = normalizeRoot(root);
   const path = String(relativePath ?? '')
@@ -121,11 +213,6 @@ export function isNotePath(root: string, relativePath: string): boolean {
 
 export function stemOf(relativePath: string): string {
   return fileDisplayName(relativePath).replace(/\.md$/i, '');
-}
-
-function isUnderRoot(base: string, path: string): boolean {
-  if (!base) return true;
-  return path === base || path.startsWith(`${base}/`);
 }
 
 export function buildFileTree(

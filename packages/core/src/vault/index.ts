@@ -10,6 +10,7 @@ export { createLocalVault } from './localVault';
 export { createSyncEngine, providerSupportsSync } from './syncEngine';
 export {
   commitSyncPush,
+  normalizeGitPath,
   listRepoAssetBlobs,
   listRepoImageBlobs,
 } from './gitDataBatch';

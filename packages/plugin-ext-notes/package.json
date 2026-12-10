@@ -1,6 +1,6 @@
 {
   "name": "@pixuli/ext-notes",
-  "version": "0.3.8",
+  "version": "0.3.11",
   "private": true,
   "type": "module",
   "description": "Pixuli 外部笔记插件（Desktop / Mobile；自带 Crepe + Mermaid，非内置）",
