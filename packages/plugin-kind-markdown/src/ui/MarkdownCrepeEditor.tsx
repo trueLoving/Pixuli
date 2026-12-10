@@ -50,12 +50,11 @@ type TopBarGroupBuilder = {
     group: { items: TopBarItemBag[] };
     addItem: (key: string, item: Omit<TopBarItemBag, 'key'>) => unknown;
   };
-  addGroup: (
-    key: string,
-    label: string,
-  ) => {
-    addItem: (key: string, item: Omit<TopBarItemBag, 'key'>) => unknown;
-  };
+  addGroup: (key: string, label: string) => TopBarGroupItems;
+};
+
+type TopBarGroupItems = {
+  addItem: (key: string, item: Omit<TopBarItemBag, 'key'>) => TopBarGroupItems;
 };
 
 /** 裁掉标题/插入等噪音；保留列表 + Tab 缩进/反缩进 */

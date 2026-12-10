@@ -227,7 +227,7 @@ export const SettingsSyncPanel: React.FC<SettingsSyncPanelProps> = ({ t }) => {
           </p>
         ) : sidebarSources.length > 0 ? (
           <div className="mt-4 grid gap-3 sm:grid-cols-1">
-            {sidebarSources.map((source: SidebarSource) => {
+            {sidebarSources.map(source => {
               const unavailable = source.available === false;
               const isEditingThis = Boolean(
                 isEditing && editingSourceId === source.id,

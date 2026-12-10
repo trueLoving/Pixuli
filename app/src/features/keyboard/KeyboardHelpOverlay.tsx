@@ -111,7 +111,7 @@ export const KeyboardHelpOverlay: React.FC = () => {
       list.push(row);
       byCategory.set(row.category, list);
     }
-    const ordered = CATEGORY_ORDER.filter(id => byCategory.has(id));
+    const ordered: string[] = CATEGORY_ORDER.filter(id => byCategory.has(id));
     for (const id of byCategory.keys()) {
       if (!ordered.includes(id)) ordered.push(id);
     }

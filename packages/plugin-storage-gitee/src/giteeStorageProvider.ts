@@ -1168,6 +1168,7 @@ export class GiteeStorageProvider
         name: (metadata?.name as string | undefined) || fileName,
         storagePath: remotePath,
         url: item.download_url || '',
+        githubUrl: item.html_url || '',
         giteeUrl: item.html_url || '',
         size: (metadata?.size as number | undefined) || item.size || 0,
         width: (metadata?.width as number | undefined) || 0,

@@ -268,7 +268,7 @@ export async function updateAsset(
     const duration = Date.now() - startTime;
     set({
       assets: get().assets.map(item =>
-        item.id === editData.id ? { ...img, ...metadata } : img,
+        item.id === editData.id ? { ...item, ...metadata } : item,
       ),
       ...(options?.quiet ? {} : { loading: false }),
     });

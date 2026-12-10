@@ -1,4 +1,7 @@
-import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import type {
+  PluginKindCapabilities,
+  PluginUiHost,
+} from '@pixuli/core/plugin-runtime';
 import {
   createKindUiHostCapabilities,
   type KindUiHostCapabilities,
@@ -99,7 +102,8 @@ export function createAppPluginUiHost(
       return unregisterPluginLocales(pluginId);
     },
     getKindCapabilities() {
-      return getCaps();
+      // 契约侧 asset 为 AssetItem 子集；插件传入的仍是宿主资源
+      return getCaps() as unknown as PluginKindCapabilities;
     },
   };
 }
