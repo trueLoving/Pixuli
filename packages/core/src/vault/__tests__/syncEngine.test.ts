@@ -83,6 +83,46 @@ describe('createSyncEngine', () => {
     expect(entry?.syncState).toBe('synced');
   });
 
+  it('preview lists pending push items without pushing', async () => {
+    const { engine, vault, syncPush } = await createTestContext();
+    await vault.importFile(new Uint8Array([1, 2, 3]), 'images/a.jpg', {
+      syncState: 'local-only',
+    });
+
+    const preview = await engine.preview({ direction: 'push' });
+    expect(preview.pendingPush).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          relativePath: 'images/a.jpg',
+          action: 'upload',
+        }),
+      ]),
+    );
+    expect(syncPush).not.toHaveBeenCalled();
+  });
+
+  it('run reports onProgress for push', async () => {
+    const { engine, vault } = await createTestContext();
+    await vault.importFile(new Uint8Array([1, 2, 3]), 'images/a.jpg', {
+      syncState: 'local-only',
+    });
+    const events: Array<{ phase: string; completed: number; total: number }> =
+      [];
+    await engine.run({
+      direction: 'push',
+      onProgress: event => {
+        events.push({
+          phase: event.phase,
+          completed: event.completed,
+          total: event.total,
+        });
+      },
+    });
+    expect(events.some(e => e.phase === 'negotiate')).toBe(true);
+    expect(events.some(e => e.phase === 'push' && e.total >= 1)).toBe(true);
+    expect(events.some(e => e.phase === 'push' && e.completed >= 1)).toBe(true);
+  });
+
   it('run push leaves already synced entries on the remote', async () => {
     const { engine, vault, syncPush } = await createTestContext();
     await vault.importFile(new Uint8Array([1, 2, 3]), 'images/a.jpg', {

@@ -79,6 +79,10 @@ async function applySessionToRuntime(
     reconnect: null,
     syncMessage: null,
     syncOutcome: null,
+    syncProgress: null,
+    syncPanel: null,
+    dirtyFolders: [],
+    folderPull: null,
   });
   const restoredSourceId =
     session.selectedSourceId &&
@@ -188,6 +192,10 @@ export async function closeWorkspaceSession(
     pushing: false,
     syncing: false,
     syncStatus: null,
+    dirtyFolders: [],
+    folderPull: null,
+    syncProgress: null,
+    syncPanel: null,
     error: null,
     syncMessage: null,
     syncOutcome: null,

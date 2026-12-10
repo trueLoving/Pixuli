@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { ConfirmSheet } from './ConfirmSheet';
+import { CreateNoteSheet } from './CreateNoteSheet';
 import { NotesCrepeEditor } from './NotesCrepeEditor';
 import {
   AUTOSAVE_MS,
@@ -6,11 +8,15 @@ import {
   WORKSPACE_ROOT_LABEL,
   assetDisplayName,
   buildFileTree,
+  copyNotePath,
+  defaultCreateFolder,
   fileDisplayName,
+  foldersUnderNotesRoot,
   formatRootInput,
   isNotePath,
   normalizeRoot,
   noteFilePath,
+  parentDirOfPath,
   readStoredRoot,
   sanitizeAssetDisplayName,
   textKey,
@@ -84,6 +90,44 @@ function FileIcon(): ReactElement {
   );
 }
 
+function TrashIcon(): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M6 1.5A1.5 1.5 0 0 1 7.5 0h1A1.5 1.5 0 0 1 10 1.5V2h3.5a.5.5 0 0 1 0 1H13v9.5A1.5 1.5 0 0 1 11.5 14h-7A1.5 1.5 0 0 1 3 12.5V3H2.5a.5.5 0 0 1 0-1H6v-.5zM4 3v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V3H4zm2.5 2.5a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v-5a.5.5 0 0 1 .5-.5zm3 0a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v-5a.5.5 0 0 1 .5-.5z"
+      />
+    </svg>
+  );
+}
+
+function CopyIcon(): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M5.5 1A1.5 1.5 0 0 0 4 2.5v8A1.5 1.5 0 0 0 5.5 12h6A1.5 1.5 0 0 0 13 10.5v-8A1.5 1.5 0 0 0 11.5 1h-6zM5 2.5a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-.5.5h-6a.5.5 0 0 1-.5-.5v-8z"
+      />
+      <path
+        fill="currentColor"
+        d="M2.5 4A1.5 1.5 0 0 0 1 5.5v8A1.5 1.5 0 0 0 2.5 15h6A1.5 1.5 0 0 0 10 13.5V13H9v.5a.5.5 0 0 1-.5.5h-6a.5.5 0 0 1-.5-.5v-8A.5.5 0 0 1 2.5 5H3V4h-.5z"
+      />
+    </svg>
+  );
+}
+
 function TreeNode({
   node,
   depth,
@@ -91,6 +135,8 @@ function TreeNode({
   expanded,
   onToggle,
   onOpen,
+  onCopy,
+  onDelete,
   t,
 }: {
   node: FileTreeNode;
@@ -99,6 +145,8 @@ function TreeNode({
   expanded: Set<string>;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
+  onCopy: (path: string) => void;
+  onDelete: (path: string) => void;
   t: (key: string) => string;
 }): ReactElement {
   const pad = { paddingLeft: `${0.55 + depth * 0.75}rem` };
@@ -106,8 +154,7 @@ function TreeNode({
     const active = node.path === selected;
     return (
       <li>
-        <button
-          type="button"
+        <div
           className={[
             'ext-notes-tree-row',
             'ext-notes-tree-row--file',
@@ -116,13 +163,42 @@ function TreeNode({
             .filter(Boolean)
             .join(' ')}
           style={pad}
-          aria-current={active ? 'true' : undefined}
-          onClick={() => onOpen(node.path)}
         >
-          <span className="ext-notes-tree-toggle" aria-hidden="true" />
-          <FileIcon />
-          <span className="ext-notes-tree-label">{node.name}</span>
-        </button>
+          <button
+            type="button"
+            className="ext-notes-tree-main"
+            aria-current={active ? 'true' : undefined}
+            onClick={() => onOpen(node.path)}
+          >
+            <span className="ext-notes-tree-toggle" aria-hidden="true" />
+            <FileIcon />
+            <span className="ext-notes-tree-label">{node.name}</span>
+          </button>
+          <button
+            type="button"
+            className="ext-notes-tree-action"
+            aria-label={t(textKey('copy'))}
+            title={t(textKey('copy'))}
+            onClick={event => {
+              event.stopPropagation();
+              onCopy(node.path);
+            }}
+          >
+            <CopyIcon />
+          </button>
+          <button
+            type="button"
+            className="ext-notes-tree-action ext-notes-tree-action--danger"
+            aria-label={t(textKey('delete'))}
+            title={t(textKey('delete'))}
+            onClick={event => {
+              event.stopPropagation();
+              onDelete(node.path);
+            }}
+          >
+            <TrashIcon />
+          </button>
+        </div>
       </li>
     );
   }
@@ -160,6 +236,8 @@ function TreeNode({
               expanded={expanded}
               onToggle={onToggle}
               onOpen={onOpen}
+              onCopy={onCopy}
+              onDelete={onDelete}
               t={t}
             />
           ))}
@@ -191,6 +269,13 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     () => api.app.getPlatform() === 'mobile',
   );
   const [expanded, setExpanded] = useState(() => new Set([readStoredRoot()]));
+  const [preferredFolder, setPreferredFolder] = useState<string | null>(null);
+  const [folderSheet, setFolderSheet] = useState<'create' | 'copy' | null>(
+    null,
+  );
+  const [folderSheetInitial, setFolderSheetInitial] = useState('');
+  const [copySourcePath, setCopySourcePath] = useState<string | null>(null);
+  const [deletePath, setDeletePath] = useState<string | null>(null);
   const autosaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedRef = useRef<string | null>(null);
   const draftRef = useRef('');
@@ -407,6 +492,10 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       setRootDraft(formatRootInput(next));
       setSelected(null);
       selectedRef.current = null;
+      setPreferredFolder(null);
+      setFolderSheet(null);
+      setCopySourcePath(null);
+      setDeletePath(null);
       await bootstrap(next);
       if (narrow) setPane('tree');
     } catch (err) {
@@ -416,21 +505,160 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }
   }
 
-  async function createNote() {
+  const createFolders = useMemo(
+    () => foldersUnderNotesRoot(root, folders),
+    [root, folders],
+  );
+
+  function openCreateSheet() {
+    setCopySourcePath(null);
+    setFolderSheetInitial(
+      defaultCreateFolder({
+        notesRoot: root,
+        selectedPath: selected,
+        preferredFolder,
+        folderPaths: folders,
+      }),
+    );
+    setFolderSheet('create');
+  }
+
+  function requestCopy(path: string) {
+    if (!path || busy) return;
+    setCopySourcePath(path);
+    setFolderSheetInitial(
+      defaultCreateFolder({
+        notesRoot: root,
+        selectedPath: path,
+        preferredFolder: parentDirOfPath(path),
+        folderPaths: folders,
+      }),
+    );
+    setFolderSheet('copy');
+  }
+
+  function requestDelete(path: string) {
+    if (!path || busy) return;
+    setDeletePath(path);
+  }
+
+  async function copyNoteToFolder(targetDir: string) {
+    const source = copySourcePath;
+    if (!source) return;
+    if (selectedRef.current === source && dirty) {
+      await flushSave();
+    }
     setBusy(true);
     setMessage('');
     try {
       const vault = api.app.getVault();
-      if (root) {
+      const sync = api.app.getSyncEngine();
+      const dir = normalizeRoot(targetDir);
+      if (dir) {
+        await vault.createFolder(dir);
+      }
+      const bytes = await vault.adapter.readFile(source);
+      const path = copyNotePath(source, mdPaths, {
+        targetDir: dir,
+        copySuffix: t(textKey('copySuffix')),
+      });
+      const diskName = fileDisplayName(path);
+      const file = new File([bytes.slice()], diskName, {
+        type: 'text/markdown',
+      });
+      await vault.importFile(file, path, {
+        name: diskName,
+        mimeType: 'text/markdown',
+        syncState: 'local-only',
+      });
+      await sync.enqueuePush({
+        type: 'upload',
+        relativePath: path,
+      });
+      await api.app.loadAssets();
+      setPreferredFolder(dir);
+      setExpanded(prev => {
+        const next = new Set(prev);
+        next.add(dir);
+        if (root) next.add(root);
+        return next;
+      });
+      setFolderSheet(null);
+      setCopySourcePath(null);
+      await refreshTree(root);
+      await openNote(path);
+      api.app.showSuccess(t(textKey('copied')));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmDelete() {
+    const path = deletePath;
+    if (!path) return;
+    if (autosaveRef.current) {
+      clearTimeout(autosaveRef.current);
+      autosaveRef.current = null;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const vault = api.app.getVault();
+      const sync = api.app.getSyncEngine();
+      await vault.softDelete(path);
+      await sync.enqueuePush({
+        type: 'delete',
+        relativePath: path,
+      });
+      await api.app.loadAssets();
+      setDeletePath(null);
+      if (selectedRef.current === path) {
+        selectedRef.current = null;
+        setSelected(null);
+        setDraft('');
+        setBaseline('');
+        setTitle('');
+        setNameBaseline('');
+        nameBaselineRef.current = '';
+        if (narrow) setPane('tree');
+      }
+      await refreshTree(root);
+      api.app.showSuccess(t(textKey('deleted')));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createNoteInFolder(targetDir: string) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const vault = api.app.getVault();
+      const dir = normalizeRoot(targetDir);
+      if (dir) {
+        await vault.createFolder(dir);
+      } else if (root) {
         await vault.createFolder(root);
       }
-      const path = noteFilePath(root, '', mdPaths, root);
+      const path = noteFilePath(root, '', mdPaths, dir);
       const diskName = fileDisplayName(path);
       const file = new File(['\n'], diskName, {
         type: 'text/markdown',
       });
       await vault.importFile(file, path, { name: diskName });
       await api.app.loadAssets();
+      setPreferredFolder(dir);
+      setExpanded(prev => {
+        const next = new Set(prev);
+        next.add(dir);
+        if (root) next.add(root);
+        return next;
+      });
+      setFolderSheet(null);
       await refreshTree(root);
       await openNote(path);
     } catch (err) {
@@ -440,7 +668,16 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }
   }
 
+  async function confirmFolderSheet(targetDir: string) {
+    if (folderSheet === 'copy') {
+      await copyNoteToFolder(targetDir);
+      return;
+    }
+    await createNoteInFolder(targetDir);
+  }
+
   function toggleDir(path: string) {
+    setPreferredFolder(path);
     setExpanded(prev => {
       const next = new Set(prev);
       if (next.has(path)) next.delete(path);
@@ -502,7 +739,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               type="button"
               className="ext-notes-action"
               disabled={busy}
-              onClick={() => void createNote()}
+              onClick={openCreateSheet}
             >
               {t(textKey('new'))}
             </button>
@@ -522,6 +759,8 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                   expanded={expanded}
                   onToggle={toggleDir}
                   onOpen={path => void openNote(path)}
+                  onCopy={requestCopy}
+                  onDelete={requestDelete}
                   t={t}
                 />
               ))}
@@ -564,6 +803,26 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           >
             {t(textKey('save'))}
           </button>
+          <button
+            type="button"
+            className="ext-notes-action"
+            disabled={busy || !selected}
+            onClick={() => {
+              if (selected) requestCopy(selected);
+            }}
+          >
+            {t(textKey('copy'))}
+          </button>
+          <button
+            type="button"
+            className="ext-notes-action ext-notes-action--danger"
+            disabled={busy || !selected}
+            onClick={() => {
+              if (selected) requestDelete(selected);
+            }}
+          >
+            {t(textKey('delete'))}
+          </button>
         </div>
         {message ? <p className="ext-notes-muted">{message}</p> : null}
         {selected ? (
@@ -582,6 +841,55 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           </div>
         ) : null}
       </div>
+      <CreateNoteSheet
+        open={folderSheet !== null}
+        narrow={narrow}
+        folders={createFolders}
+        initialFolder={folderSheetInitial}
+        busy={busy}
+        t={t}
+        title={
+          folderSheet === 'copy'
+            ? t(textKey('copyTitle'))
+            : t(textKey('createTitle'))
+        }
+        hint={
+          folderSheet === 'copy'
+            ? t(textKey('copyHint'))
+            : t(textKey('createHint'))
+        }
+        confirmLabel={
+          folderSheet === 'copy'
+            ? t(textKey('copyConfirm'))
+            : t(textKey('createConfirm'))
+        }
+        onClose={() => {
+          if (!busy) {
+            setFolderSheet(null);
+            setCopySourcePath(null);
+          }
+        }}
+        onConfirm={folder => confirmFolderSheet(folder)}
+      />
+      <ConfirmSheet
+        open={Boolean(deletePath)}
+        narrow={narrow}
+        title={t(textKey('deleteTitle'))}
+        message={t(textKey('deleteConfirm')).replace(
+          '{name}',
+          deletePath
+            ? namesByPath[deletePath] || fileDisplayName(deletePath)
+            : '',
+        )}
+        confirmLabel={t(textKey('delete'))}
+        busy={busy}
+        danger
+        t={t}
+        onClose={() => {
+          if (!busy) setDeletePath(null);
+        }}
+        onConfirm={confirmDelete}
+      />
     </section>
   );
 }

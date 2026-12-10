@@ -418,9 +418,125 @@
 
 .library-folder-row-name {
   min-width: 0;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.library-folder-pending {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  background: var(--pix-violet-soft, #ede9fe);
+  color: var(--pix-violet-deep, #5b4fcf);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.library-crumb-pulling {
+  display: inline-flex;
+  margin-left: 0.25rem;
+  color: var(--pix-violet, #7c6cf0);
+  vertical-align: middle;
+}
+
+.folder-pull-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.folder-pull-banner--pulling {
+  background: var(--pix-violet-soft, #ede9fe);
+  color: var(--pix-violet-deep, #5b4fcf);
+}
+
+.folder-pull-banner--error {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.folder-pull-banner-icon {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}
+
+.folder-pull-banner-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.folder-pull-banner-detail {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 0.75rem;
+  opacity: 0.85;
+  word-break: break-all;
+}
+
+.folder-pull-banner-retry {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid #fecaca;
+  border-radius: 0.375rem;
+  background: #fff;
+  color: #991b1b;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.folder-pull-banner-retry:hover {
+  background: #fef2f2;
+}
+
+.folder-pull-placeholder {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0 1rem;
+  opacity: 0.55;
+}
+
+.folder-pull-placeholder-row {
+  height: 2.5rem;
+  border-radius: 0.375rem;
+  background: linear-gradient(
+    90deg,
+    var(--pix-bg-subtle, #f3f4f6) 0%,
+    var(--pix-border, #e5e7eb) 50%,
+    var(--pix-bg-subtle, #f3f4f6) 100%
+  );
+  background-size: 200% 100%;
+  animation: folder-pull-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes folder-pull-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folder-pull-placeholder-row {
+    animation: none;
+  }
 }
 
 .library-sheet-backdrop {

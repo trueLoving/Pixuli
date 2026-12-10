@@ -206,6 +206,43 @@ export interface SyncStatusSummary {
   bindings: Record<string, SyncBindingStatus>;
 }
 
+/** 同步进度阶段（用户文案用协商/拉取/推送，不暴露实现词） */
+export type SyncProgressPhase = 'negotiate' | 'pull' | 'push';
+
+export interface SyncProgressEvent {
+  phase: SyncProgressPhase;
+  /** 正在处理的工作区相对路径或文件夹键 */
+  currentPath?: string;
+  completed: number;
+  total: number;
+}
+
+/** 预览清单中的用户可读动作 */
+export type SyncPendingAction = 'upload' | 'update' | 'delete' | 'metadata';
+
+export interface SyncPendingItem {
+  relativePath: string;
+  action: SyncPendingAction;
+  size?: number;
+  updatedAt?: string;
+}
+
+export interface SyncPreview {
+  direction: SyncDirection;
+  pendingPush: SyncPendingItem[];
+  /** 拉取侧预计涉及的脏文件夹（工作区相对路径；`""` 为根） */
+  dirtyFolders: string[];
+  pullFolderEstimate: number;
+  conflicts: number;
+  /** 无法协商远端树时为 true（将走全量拉取） */
+  legacyPull?: boolean;
+}
+
+export interface SyncPreviewOptions {
+  bindingId?: string;
+  direction?: SyncDirection;
+}
+
 export interface SyncRunOptions {
   bindingId?: string;
   direction?: SyncDirection;
@@ -216,6 +253,8 @@ export interface SyncRunOptions {
    * 未传时默认拉根层；其余脏夹留给 syncFolder 懒加载。
    */
   pathPrefix?: string;
+  /** 同步过程进度回调（失败回调不影响同步） */
+  onProgress?: (event: SyncProgressEvent) => void;
 }
 
 export interface SyncRunResult {
@@ -238,6 +277,8 @@ export interface SyncRunResult {
 export interface SyncEngine {
   enqueuePush(op: SyncPushOperation): Promise<void>;
   getStatus(bindingId?: string): Promise<SyncStatusSummary>;
+  /** 只读预览即将推/拉的路径清单（确认前展示） */
+  preview(options?: SyncPreviewOptions): Promise<SyncPreview>;
   run(options?: SyncRunOptions): Promise<SyncRunResult>;
   /** 拉取或推送单个文件夹（懒加载 / 局部同步） */
   syncFolder(

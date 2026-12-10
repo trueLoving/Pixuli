@@ -13,11 +13,16 @@ import { createStoragePluginRegistry } from '@pixuli/core/plugins';
 import {
   assetDisplayName,
   buildFileTree,
+  copyNotePath,
+  defaultCreateFolder,
   fileDisplayName,
+  foldersUnderNotesRoot,
   isNotePath,
   noteFileNameFromTitle,
   noteFilePath,
   normalizeRoot,
+  parentDirOfPath,
+  resolveCreateFolder,
   sanitizeNoteTitle,
 } from '../src/helpers';
 import { renderMermaidPreview } from '../src/mermaidPreview';
@@ -79,6 +84,46 @@ describe('@pixuli/ext-notes', () => {
     expect(isNotePath('note', 'readme.md')).toBe(false);
     expect(isNotePath('', 'readme.md')).toBe(true);
     expect(isNotePath('', 'note/日记.md')).toBe(true);
+  });
+
+  it('resolves create-target folders under the notes root', () => {
+    expect(parentDirOfPath('notes/a.md')).toBe('notes');
+    expect(parentDirOfPath('a.md')).toBe('');
+    expect(
+      foldersUnderNotesRoot('notes', ['notes', 'notes/diary', 'images']),
+    ).toEqual(['notes', 'notes/diary']);
+    expect(
+      defaultCreateFolder({
+        notesRoot: 'notes',
+        preferredFolder: 'notes/diary',
+        selectedPath: 'notes/other.md',
+        folderPaths: ['notes', 'notes/diary'],
+      }),
+    ).toBe('notes/diary');
+    expect(
+      defaultCreateFolder({
+        notesRoot: '',
+        preferredFolder: null,
+        selectedPath: 'diary/a.md',
+        folderPaths: ['', 'diary', 'images'],
+      }),
+    ).toBe('diary');
+    expect(resolveCreateFolder('notes', '  trip ')).toBe('notes/trip');
+    expect(resolveCreateFolder('', 'inbox')).toBe('inbox');
+    expect(copyNotePath('notes/日记.md', [], { copySuffix: '副本' })).toBe(
+      'notes/日记-副本.md',
+    );
+    expect(
+      copyNotePath('notes/日记.md', ['notes/日记-副本.md'], {
+        copySuffix: '副本',
+      }),
+    ).toBe('notes/日记-副本-2.md');
+    expect(
+      copyNotePath('notes/a.md', [], {
+        targetDir: 'inbox',
+        copySuffix: 'copy',
+      }),
+    ).toBe('inbox/a-copy.md');
   });
 
   it('only previews mermaid fenced code blocks', () => {
@@ -143,7 +188,7 @@ describe('@pixuli/ext-notes', () => {
     expect(desk.views).toEqual([
       { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
     ]);
-    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.8');
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.11');
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);
