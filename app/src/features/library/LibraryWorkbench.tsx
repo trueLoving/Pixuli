@@ -723,14 +723,10 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
             handleSelectedIdsChange([asset.id], [asset]);
             setPreviewRequest({ id: asset.id, nonce: Date.now() });
           }}
-          onEditFile={
-            onUpdateAsset
-              ? asset => {
-                  handleSelectedIdsChange([asset.id], [asset]);
-                  setEditRequest({ id: asset.id, nonce: Date.now() });
-                }
-              : undefined
-          }
+          onEditFile={asset => {
+            handleSelectedIdsChange([asset.id], [asset]);
+            setEditRequest({ id: asset.id, nonce: Date.now() });
+          }}
           onShareFile={asset => {
             handleSelectedIdsChange([asset.id], [asset]);
             void handleCopyLinkForAsset(asset);

@@ -14,7 +14,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { requestWorkspaceSync } from '@/features/workspace/syncFeedback';
 import { formatSyncTargetLabel } from '@/features/workspace/syncTargetLabel';
@@ -57,6 +57,7 @@ type ActivityItem = {
 
 export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const isMobile = useMobileViewport();
   const [moreOpen, setMoreOpen] = useState(false);
   const activeMenu = useUIStore(state => state.activeMenu);
@@ -223,7 +224,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
       return;
     }
     if (firstViewId !== 'library') return;
-    const current = getMenuKeyByPath(window.location.pathname);
+    const current = getMenuKeyByPath(location.pathname);
     if (current === 'library') {
       setActiveMenu('library');
       setCurrentView('library');
