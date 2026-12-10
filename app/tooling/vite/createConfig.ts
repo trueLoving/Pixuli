@@ -22,7 +22,11 @@ export function createPixuliViteConfig(
     }
 
     return {
-      base: flags.isCapacitorNativeBuild ? './' : '/',
+      // Desktop 生产包经 file:// 加载，需相对路径
+      base:
+        flags.isCapacitorNativeBuild || (flags.isDesktop && flags.isBuild)
+          ? './'
+          : '/',
       resolve: {
         alias: createResolveAlias(flags),
         conditions: ['development', 'import', 'module', 'browser', 'default'],

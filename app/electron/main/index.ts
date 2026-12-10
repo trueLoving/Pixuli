@@ -166,6 +166,10 @@ function getAppIcon(): Electron.NativeImage {
 
 async function createWindow() {
   const appIcon = getAppIcon();
+  // 开发模式下 Dock 默认是 Electron 图标；打包后由 .icns 提供
+  if (process.platform === 'darwin' && !appIcon.isEmpty()) {
+    app.dock?.setIcon(appIcon);
+  }
   const brand = getBrandCopyForElectronLocale(app.getLocale());
 
   win = new BrowserWindow({

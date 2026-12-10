@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
+import { BrowserRouter, HashRouter } from 'react-router-dom';
 import App from './App';
 import { bootstrapCapacitorNative } from './capacitor-bootstrap';
 
@@ -12,6 +12,10 @@ import { installHostReact } from '@/plugins/installHostReact';
 import { setPluginAppApi } from '@/plugins/pluginAppApiHolder';
 import { startPluginRuntime } from '@/plugins/runtime';
 
+// Desktop 生产包经 file:// 加载，pathname 是磁盘路径，只能用 hash 路由
+const Router =
+  window.location.protocol === 'file:' ? HashRouter : BrowserRouter;
+
 function mountApp() {
   loading();
   installHostReact();
@@ -20,9 +24,9 @@ function mountApp() {
 
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <React.StrictMode>
-      <BrowserRouter>
+      <Router>
         <App />
-      </BrowserRouter>
+      </Router>
     </React.StrictMode>,
   );
 
