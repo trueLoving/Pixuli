@@ -10,12 +10,12 @@
 
 ## 0. 与 App 核心的关系（D2.10）
 
-|                    | 含义                                                                                                                                                   |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| App                | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                                                           |
-| Builtin / external | 按需启停；Desk/Mobile 可离线安装（D2.9）                                                                                                               |
-| Feature 插件       | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）与 **操作日志**（`@pixuli/feature-operation-log`）已迁入；**Web 不做 PWA**（D2.10）             |
-| 场景包             | 后置：`SceneProfile`（命名启停组合）**挂工作区会话**（[product.md](./product.md) §4.1 页签）；Runtime 按活动会话过滤贡献；建立在单插件生命周期稳定之后 |
+|                   | 含义                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App               | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                                                           |
+| 插件三层（D2.14） | 核心（随包，不可关）· 官方可选（随包，默认关，三端含 Web，如 Gitee）· 第三方（Desk/Mobile 离线安装，默认关，启停与配置落工作区 `.pixuli/`）            |
+| Feature 插件      | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）与 **操作日志**（`@pixuli/feature-operation-log`）已迁入；**Web 不做 PWA**（D2.10）             |
+| 场景包            | 后置：`SceneProfile`（命名启停组合）**挂工作区会话**（[product.md](./product.md) §4.1 页签）；Runtime 按活动会话过滤贡献；建立在单插件生命周期稳定之后 |
 
 落地顺序建议：~~builtin 默认开关~~ → ~~Feature API 骨架~~ → ~~LAN Feature 迁入~~
 → ~~操作日志 Feature 迁入~~ →
@@ -35,8 +35,8 @@ SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置�
 | `host.registerService`       | 本机服务（如 LAN）；插件注册，App 调度                           |
 | `app`（`PluginAppApi`）      | 通用壳能力（平台 / toast / 工作区）；App 注入，非插件专用 bridge |
 
-`defaultEnabled`：首次写入状态仓默认启用态。官方 **Gitee =
-false**；已有源/会话由 `enablePersistedStoragePlugins` 在 `start` 前
+`defaultEnabled`：首次写入状态仓默认启用态。官方可选 **Gitee / LAN =
+false**（D2.14）；已有源/会话由 `enablePersistedStoragePlugins` 在 `start` 前
 `seedEnabled`。
 
 `manifest.platforms`：插件自声明可用端（`web` / `desktop` /
