@@ -8,6 +8,10 @@ export const WORKSPACE_PATHS = {
   syncConflicts: '.pixuli/sync/conflicts.json',
   /** 工作区同步忽略规则（永不同步，D5） */
   syncIgnore: '.pixuli/sync-ignore.json',
+  /** 本工作区启用的第三方插件（D2.14） */
+  plugins: '.pixuli/plugins.json',
+  /** 第三方插件配置目录：`<pluginDataDir>/<id>/data.json` */
+  pluginDataDir: '.pixuli/plugins',
   trashDir: '.pixuli/trash',
   imagesDir: 'images',
   /** 显式空文件夹列表（相对路径），用于树中显示无文件目录 */

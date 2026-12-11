@@ -81,7 +81,8 @@ export async function discoverExternalPlugins(
 }
 
 /**
- * 将已发现的磁盘插件 registerExternal 并 load（若当前 enabled）。
+ * 将已发现的磁盘插件 registerExternal（只注册，不加载）。
+ * 是否加载由当前工作区的 `.pixuli/plugins.json` 决定（D2.14）。
  * 已注册同 id 时跳过并记失败，避免覆盖 builtin。
  */
 export async function loadDiscoveredExternalPlugins(
@@ -106,13 +107,7 @@ export async function loadDiscoveredExternalPlugins(
       const mod = (await importModule(item.importUrl)) as ExternalModule;
       const factory = resolveFactory(mod);
       runtime.registerExternal(factory);
-
-      const state = runtime.listStates().find(s => s.id === id);
-      if (state && !state.enabled) {
-        results.push({ id, ok: true });
-        continue;
-      }
-      results.push(await runtime.load(id));
+      results.push({ id, ok: true });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       results.push({ id, ok: false, error: message });

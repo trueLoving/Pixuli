@@ -3,6 +3,7 @@ export * from './paths';
 export * from './bindings';
 export * from './syncPath';
 export * from './syncIgnore';
+export * from './workspacePlugins';
 export * from './syncTree';
 export { matchesListPathPrefix } from './listFilter';
 export { MemoryWorkspaceAdapter } from './memoryAdapter';

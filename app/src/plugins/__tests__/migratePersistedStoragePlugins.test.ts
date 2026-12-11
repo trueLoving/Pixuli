@@ -37,6 +37,7 @@ describe('enablePersistedStoragePlugins', () => {
         version: '1',
         origin: 'builtin',
         capabilities: ['storage'],
+        tier: 'optional',
         defaultEnabled: false,
       },
       onload() {},

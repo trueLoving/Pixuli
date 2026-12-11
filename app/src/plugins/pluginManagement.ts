@@ -1,7 +1,8 @@
 import {
   isManifestAvailableOnPlatform,
-  type PluginOrigin,
+  resolvePluginTier,
   type PluginStateRecord,
+  type PluginTier,
   type RuntimePluginManifest,
 } from '@pixuli/core/plugin-runtime';
 import { getPlatform, isDesktop, isNativeMobile } from '@/platforms/platform';
@@ -10,11 +11,17 @@ import { installMobilePluginFromPackage } from '@/platforms/mobile/installMobile
 import { uninstallMobilePlugin } from '@/platforms/mobile/uninstallMobilePlugin';
 import { loadExternalPlugins } from './loadExternalPlugins';
 import { pluginRuntime } from './runtime';
+import {
+  isThirdPartyEnabledInWorkspace,
+  refreshWorkspacePlugins,
+  setThirdPartyEnabledInWorkspace,
+} from './workspacePlugins';
 
 export type ManagedPluginRow = PluginStateRecord & {
   name: string;
   capabilities: RuntimePluginManifest['capabilities'];
   loaded: boolean;
+  tier: PluginTier;
 };
 
 export type OfflineInstallResult = {
@@ -57,11 +64,20 @@ export function listManagedPlugins(): ManagedPluginRow[] {
   const loaded = new Set(pluginRuntime.getLoadedIds());
   return pluginRuntime.listStates().map(state => {
     const manifest = pluginRuntime.getManifest(state.id);
+    const tier = resolvePluginTier(manifest ?? state);
     return {
       ...state,
+      // core 恒启用（旧版本可能存过关闭态）；第三方按当前工作区
+      enabled:
+        tier === 'core'
+          ? true
+          : tier === 'third-party'
+            ? isThirdPartyEnabledInWorkspace(state.id)
+            : state.enabled,
       name: manifest?.name ?? state.id,
       capabilities: manifest?.capabilities ?? [],
       loaded: loaded.has(state.id),
+      tier,
     };
   });
 }
@@ -83,12 +99,17 @@ export async function setPluginEnabled(
   id: string,
   enabled: boolean,
 ): Promise<void> {
+  const manifest = pluginRuntime.getManifest(id);
+  if (manifest && resolvePluginTier(manifest) === 'third-party') {
+    await setThirdPartyEnabledInWorkspace(id, enabled);
+    return;
+  }
   await pluginRuntime.setEnabled(id, enabled);
 }
 
 /**
  * Desktop：系统目录选择器或插件包选择器；Mobile：文件夹 File 列表或单个插件包 File。
- * 安装后重新扫描 external 并 load 新插件。
+ * 安装后重新扫描 external 并注册；新装插件默认关闭（D2.14），由调用方询问是否启用。
  */
 export async function installOfflinePlugin(options?: {
   source?: 'folder' | 'package';
@@ -129,22 +150,7 @@ export async function installOfflinePlugin(options?: {
   }
 
   if (pluginRuntime.listStates().some(s => s.id === result.pluginId)) {
-    // 已注册：文件已覆盖；若当前禁用则重新启用（代码热替换需重启）
-    const state = pluginRuntime
-      .listStates()
-      .find(item => item.id === result.pluginId);
-    if (state && !state.enabled) {
-      try {
-        await pluginRuntime.setEnabled(result.pluginId, true);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return {
-          ok: false,
-          pluginId: result.pluginId,
-          error: `files updated but reload failed: ${message}`,
-        };
-      }
-    }
+    // 已注册：文件已覆盖，启用态不变（代码热替换需重启）
     return result;
   }
 
@@ -165,6 +171,8 @@ export async function installOfflinePlugin(options?: {
     };
   }
 
+  // 本工作区若已启用该 id（如曾缺失），装好即加载
+  await refreshWorkspacePlugins();
   return result;
 }
 
@@ -219,11 +227,22 @@ export async function uninstallOfflinePlugin(
     };
   }
 
+  await refreshWorkspacePlugins();
   return { ok: true, pluginId };
 }
 
-export function originLabelKey(origin: PluginOrigin): string {
-  return origin === 'builtin'
-    ? 'settings.plugins.originBuiltin'
-    : 'settings.plugins.originExternal';
+export function isPluginEnabled(pluginId: string): boolean {
+  return Boolean(
+    listManagedPlugins().find(row => row.id === pluginId)?.enabled,
+  );
+}
+
+const TIER_LABEL_KEYS: Record<PluginTier, string> = {
+  core: 'settings.plugins.tierCore',
+  optional: 'settings.plugins.tierOptional',
+  'third-party': 'settings.plugins.tierThirdParty',
+};
+
+export function tierLabelKey(tier: PluginTier): string {
+  return TIER_LABEL_KEYS[tier];
 }

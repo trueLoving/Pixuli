@@ -15,7 +15,8 @@ export function createGiteeRuntimePlugin(): RuntimePlugin {
       version: giteeManifest.version,
       origin: 'builtin',
       capabilities: ['storage'],
-      // D2.10：首启精简；已有 Gitee 源/会话的用户由 App 迁移强制启用
+      // D2.14：官方可选；已有 Gitee 源/会话的用户由 App 迁移强制启用
+      tier: 'optional',
       defaultEnabled: false,
     },
     onload(api) {

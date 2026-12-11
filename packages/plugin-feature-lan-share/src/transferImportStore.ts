@@ -1,11 +1,9 @@
 import { create } from 'zustand';
+import type { WorkspacePluginSettings } from '@pixuli/core/plugin-runtime';
 import {
   isTransferImportStrategy,
   type TransferImportStrategy,
 } from './importStrategy';
-
-const TARGET_FOLDER_KEY = 'pixuli.transferImport.targetFolder';
-const STRATEGY_KEY = 'pixuli.transferImport.strategy';
 
 let pendingSeedFile: File | null = null;
 
@@ -73,37 +71,61 @@ export const useTransferImportStore = create<TransferImportState>(set => ({
   },
 }));
 
-export function readRememberedImportFolder(): string | null {
-  try {
-    const raw = localStorage.getItem(TARGET_FOLDER_KEY);
-    return raw == null ? null : raw;
-  } catch {
-    return null;
+/** 导入偏好按工作区记忆（`.pixuli/plugins/<id>/data.json`）；新工作区用默认值 */
+export interface TransferImportSettings {
+  targetFolder: string | null;
+  strategy: TransferImportStrategy;
+}
+
+export const DEFAULT_TRANSFER_IMPORT_SETTINGS: TransferImportSettings = {
+  targetFolder: null,
+  strategy: 'skip',
+};
+
+export function parseTransferImportSettings(
+  raw: unknown,
+): Partial<TransferImportSettings> {
+  if (!raw || typeof raw !== 'object') return {};
+  const record = raw as Record<string, unknown>;
+  const parsed: Partial<TransferImportSettings> = {};
+  if (typeof record.targetFolder === 'string') {
+    parsed.targetFolder = record.targetFolder;
   }
+  if (
+    typeof record.strategy === 'string' &&
+    isTransferImportStrategy(record.strategy)
+  ) {
+    parsed.strategy = record.strategy;
+  }
+  return parsed;
+}
+
+let importSettings: WorkspacePluginSettings<TransferImportSettings> | null =
+  null;
+
+export function bindTransferImportSettings(
+  settings: WorkspacePluginSettings<TransferImportSettings> | null,
+): void {
+  importSettings?.dispose();
+  importSettings = settings;
+}
+
+function currentImportSettings(): TransferImportSettings {
+  return importSettings?.get() ?? DEFAULT_TRANSFER_IMPORT_SETTINGS;
+}
+
+export function readRememberedImportFolder(): string | null {
+  return currentImportSettings().targetFolder;
 }
 
 export function rememberImportFolder(folder: string): void {
-  try {
-    localStorage.setItem(TARGET_FOLDER_KEY, folder);
-  } catch {
-    // ignore
-  }
+  importSettings?.set({ targetFolder: folder });
 }
 
 export function readRememberedImportStrategy(): TransferImportStrategy {
-  try {
-    const raw = localStorage.getItem(STRATEGY_KEY);
-    if (raw && isTransferImportStrategy(raw)) return raw;
-  } catch {
-    // ignore
-  }
-  return 'skip';
+  return currentImportSettings().strategy;
 }
 
 export function rememberImportStrategy(strategy: TransferImportStrategy): void {
-  try {
-    localStorage.setItem(STRATEGY_KEY, strategy);
-  } catch {
-    // ignore
-  }
+  importSettings?.set({ strategy });
 }

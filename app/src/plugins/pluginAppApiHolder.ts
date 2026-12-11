@@ -32,5 +32,8 @@ export function createDeferredPluginAppApi(): PluginAppApi {
       getPluginAppApi().importDirForSelectedFolder(folder),
     getVault: () => getPluginAppApi().getVault(),
     getSyncEngine: () => getPluginAppApi().getSyncEngine(),
+    loadPluginData: pluginId => getPluginAppApi().loadPluginData(pluginId),
+    savePluginData: (pluginId, data) =>
+      getPluginAppApi().savePluginData(pluginId, data),
   };
 }

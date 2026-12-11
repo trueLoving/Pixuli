@@ -17,6 +17,7 @@ import type {
   RuntimePlugin,
   RuntimePluginFactory,
 } from './types';
+import { resolvePluginTier } from './types';
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
@@ -24,6 +25,14 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
     typeof value === 'object' &&
     typeof (value as PromiseLike<unknown>).then === 'function'
   );
+}
+
+function defaultEnabledFor(manifest: RuntimePlugin['manifest']): boolean {
+  const tier = resolvePluginTier(manifest);
+  if (tier === 'core') return true;
+  // D2.14：用户安装后默认关，由用户自行启用
+  if (tier === 'third-party') return false;
+  return manifest.defaultEnabled !== false;
 }
 
 function withOrigin(
@@ -117,19 +126,31 @@ export class DefaultPluginRuntime implements PluginRuntime {
     if (!this.store.get(id)) {
       this.store.set({
         id,
-        enabled: plugin.manifest.defaultEnabled !== false,
+        enabled: defaultEnabledFor(plugin.manifest),
         origin,
         version: plugin.manifest.version,
       });
     }
   }
 
+  private isCore(id: string): boolean {
+    const manifest = this.manifests.get(id);
+    return manifest != null && resolvePluginTier(manifest) === 'core';
+  }
+
+  /** core 无视持久化的关闭态（旧版本可能关过） */
+  private shouldSkipOnStart(id: string): boolean {
+    if (!this.isAvailable(id)) return true;
+    if (this.isCore(id)) return false;
+    const state = this.store.get(id);
+    return Boolean(state && !state.enabled);
+  }
+
   async start(): Promise<PluginLoadResult[]> {
     this.started = true;
     const results: PluginLoadResult[] = [];
     for (const id of this.order) {
-      const state = this.store.get(id);
-      if ((state && !state.enabled) || !this.isAvailable(id)) {
+      if (this.shouldSkipOnStart(id)) {
         results.push({ id, ok: true });
         continue;
       }
@@ -142,8 +163,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
     this.started = true;
     const results: PluginLoadResult[] = [];
     for (const id of this.order) {
-      const state = this.store.get(id);
-      if ((state && !state.enabled) || !this.isAvailable(id)) {
+      if (this.shouldSkipOnStart(id)) {
         results.push({ id, ok: true });
         continue;
       }
@@ -237,6 +257,9 @@ export class DefaultPluginRuntime implements PluginRuntime {
     const manifest = this.manifests.get(id);
     if (!manifest) {
       throw new Error(`Unknown plugin: ${id}`);
+    }
+    if (!enabled && this.isCore(id)) {
+      throw new Error(`Cannot disable core plugin: ${id}`);
     }
     if (enabled && !this.isAvailable(id)) {
       throw new Error(

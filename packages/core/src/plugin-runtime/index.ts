@@ -7,10 +7,13 @@ export type {
   PluginRuntime,
   PluginStateRecord,
   PluginStateStore,
+  PluginTier,
   RuntimePlugin,
   RuntimePluginFactory,
   RuntimePluginManifest,
 } from './types';
+export { resolvePluginTier } from './types';
+export { composeRuntimePlugins } from './compose';
 export type { DiskPluginManifest } from './manifestFile';
 export { parseDiskPluginManifest } from './manifestFile';
 export type {
@@ -37,5 +40,10 @@ export type {
   PluginWorkspaceSnapshot,
 } from './app';
 export { createEmptyPluginAppApi, isManifestAvailableOnPlatform } from './app';
+export type {
+  WorkspacePluginSettings,
+  WorkspacePluginSettingsOptions,
+} from './workspaceSettings';
+export { createWorkspacePluginSettings } from './workspaceSettings';
 export { MemoryPluginStateStore } from './memoryStateStore';
 export { createPluginRuntime, DefaultPluginRuntime } from './runtime';

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  FILES_PLUGIN_ID,
   kindRegistry,
   pluginRuntime,
   startPluginRuntime,
@@ -13,7 +14,7 @@ describe('app plugin runtime', () => {
     localStorage.removeItem(PLUGIN_RUNTIME_STATE_KEY);
   });
 
-  it('boots github and kinds by default; gitee stays off until enabled', async () => {
+  it('boots core plugins; official optional ones stay off until enabled', async () => {
     startPluginRuntime();
     expect(storageRegistry.getManifest('github')?.id).toBe('github');
     expect(storageRegistry.getManifest('gitee')).toBeUndefined();
@@ -23,21 +24,17 @@ describe('app plugin runtime', () => {
     expect(kindRegistry.getManifest('kind.video')?.id).toBe('kind.video');
     expect(kindRegistry.getManifest('kind.image')?.id).toBe('kind.image');
     expect(pluginRuntime.getLoadedIds().sort()).toEqual([
-      'feature.lan-share',
+      FILES_PLUGIN_ID,
       'feature.operation-log',
       'github',
-      'kind.image',
-      'kind.markdown',
-      'kind.pdf',
-      'kind.text',
-      'kind.video',
     ]);
     expect(
       pluginRuntime.listStates().find(s => s.id === 'gitee')?.enabled,
     ).toBe(false);
     expect(
-      uiRegistry.resolveSettingsSection('feature.lan-share')?.pluginId,
-    ).toBe('feature.lan-share');
+      pluginRuntime.listStates().find(s => s.id === 'feature.lan-share')
+        ?.enabled,
+    ).toBe(false);
     expect(
       uiRegistry.resolveSettingsSection('feature.operation-log')?.pluginId,
     ).toBe('feature.operation-log');
@@ -51,23 +48,13 @@ describe('app plugin runtime', () => {
     expect(uiRegistry.resolveConnectionFields('gitee')?.pluginId).toBe('gitee');
   });
 
-  it('setEnabled(false) unregisters capability and UI together', async () => {
+  it('core plugins cannot be disabled', async () => {
     startPluginRuntime();
-    await pluginRuntime.setEnabled('kind.pdf', false);
-    expect(kindRegistry.getManifest('kind.pdf')).toBeUndefined();
-    expect(
-      pluginRuntime.listStates().find(s => s.id === 'kind.pdf')?.enabled,
-    ).toBe(false);
-    expect(
-      uiRegistry.resolvePreview({
-        name: 'a.pdf',
-        mimeType: 'application/pdf',
-        kind: 'pdf',
-      })?.id,
-    ).toBeUndefined();
-
-    await pluginRuntime.setEnabled('kind.pdf', true);
-    expect(kindRegistry.getManifest('kind.pdf')?.id).toBe('kind.pdf');
+    for (const id of [FILES_PLUGIN_ID, 'github', 'feature.operation-log']) {
+      await expect(pluginRuntime.setEnabled(id, false)).rejects.toThrow(
+        /Cannot disable core plugin/,
+      );
+    }
     expect(
       uiRegistry.resolvePreview({
         name: 'a.pdf',
@@ -75,5 +62,13 @@ describe('app plugin runtime', () => {
         kind: 'pdf',
       })?.id,
     ).toBe('kind.pdf');
+  });
+
+  it('setEnabled(false) on an optional plugin unregisters capability and UI', async () => {
+    startPluginRuntime();
+    await pluginRuntime.setEnabled('gitee', true);
+    await pluginRuntime.setEnabled('gitee', false);
+    expect(storageRegistry.getManifest('gitee')).toBeUndefined();
+    expect(uiRegistry.resolveConnectionFields('gitee')).toBeUndefined();
   });
 });
