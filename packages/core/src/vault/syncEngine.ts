@@ -30,12 +30,15 @@ import { readSyncIgnorePatterns } from './syncIgnore';
 import { isSyncExcludedPath, isUserSyncIgnored } from './syncPath';
 import {
   buildSyncTreeFromPaths,
+  collectAllowedFolderKeys,
   createEmptySyncTree,
   folderKeyAndAncestors,
   folderKeyFromFilePath,
   listDirtyFolderKeys,
+  listRemovedFolderKeys,
   normalizeFolderKey,
   parseSyncTree,
+  removeFoldersFromTree,
   touchFolderInTree,
   type SyncTreeFile,
 } from './syncTree';
@@ -117,6 +120,18 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     errors: [],
   });
 
+  /** 按远端建本地文件夹，但跳过用户已删、尚未推送的文件夹 */
+  async function ensureRemoteFoldersLocally(
+    bindingId: string,
+    folderKeys: string[],
+  ): Promise<void> {
+    const removed = new Set(await listRemovedLocalFolders(vault, bindingId));
+    await ensureLocalFolders(
+      vault,
+      folderKeys.filter(key => !removed.has(normalizeFolderKey(key))),
+    );
+  }
+
   async function pullFolderLayer(
     binding: SyncEngineBinding,
     provider: StorageProvider & StorageProviderSync,
@@ -135,7 +150,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     const discovered = [...(pullResult.folderKeys ?? []), folderKey].map(
       normalizeFolderKey,
     );
-    await ensureLocalFolders(vault, discovered);
+    await ensureRemoteFoldersLocally(binding.bindingId, discovered);
     const applied = await applySyncPull(
       vault,
       binding.bindingId,
@@ -225,7 +240,10 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       bindingState.treeRevision,
     );
 
-    await ensureLocalFolders(vault, Object.keys(remoteTree.folders));
+    await ensureRemoteFoldersLocally(
+      binding.bindingId,
+      Object.keys(remoteTree.folders),
+    );
 
     if (dirty.length === 0) {
       await updateBindingSyncState(vault.adapter, binding.bindingId, {
@@ -410,7 +428,16 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       }
     }
 
-    if (pendingFolders.size === 0 && !overwriteRemote) {
+    const removedFolders = await listRemovedLocalFolders(
+      vault,
+      binding.bindingId,
+    );
+
+    if (
+      pendingFolders.size === 0 &&
+      removedFolders.length === 0 &&
+      !overwriteRemote
+    ) {
       return 0;
     }
 
@@ -423,7 +450,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       { overwriteRemote, ignorePatterns: patterns, onProgress },
     );
 
-    if (pushed === 0 && !overwriteRemote) {
+    if (pushed === 0 && removedFolders.length === 0 && !overwriteRemote) {
       return 0;
     }
 
@@ -431,6 +458,12 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     let tree = (await fetchRemoteSyncTree(provider)) ?? createEmptySyncTree(at);
     const entries = await vault.list({ includeDeleted: true });
     const localFolders = await vault.listFolders();
+    let foldersRemoved = 0;
+    if (!overwriteRemote && tree.folders['']) {
+      const pruned = removeFoldersFromTree(tree, removedFolders, at);
+      tree = pruned.tree;
+      foldersRemoved = pruned.removed.length;
+    }
     if (overwriteRemote || !tree.folders['']) {
       tree = buildSyncTreeFromPaths(
         entries.filter(e => !e.deletedAt).map(e => e.relativePath),
@@ -459,8 +492,11 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     const folders: BindingSyncStateRecord['folders'] = {
       ...(await getBindingSyncState(vault.adapter, binding.bindingId)).folders,
     };
+    for (const key of removedFolders) {
+      delete folders[key];
+    }
     for (const [key, stamp] of Object.entries(tree.folders)) {
-      if (pendingFolders.has(key) || overwriteRemote) {
+      if (pendingFolders.has(key) || overwriteRemote || key === '') {
         folders[key] = { revision: stamp.revision, dirty: false };
       }
     }
@@ -471,7 +507,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       folders,
     });
 
-    return pushed;
+    return pushed + foldersRemoved;
   }
 
   return {
@@ -506,16 +542,21 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
           .filter(([, stamp]) => stamp.dirty)
           .map(([key]) => key)
           .sort();
+        const removedFolders = await listRemovedLocalFolders(
+          vault,
+          binding.bindingId,
+        );
         stateBindings[binding.bindingId] = {
           cursor: record.cursor,
           lastSyncAt: record.lastSyncAt,
-          pendingPush: pendingPathsForBinding(
-            entries,
-            queue,
-            binding.bindingId,
-            fallbackBindingId,
-            ignorePatterns,
-          ).size,
+          pendingPush:
+            pendingPathsForBinding(
+              entries,
+              queue,
+              binding.bindingId,
+              fallbackBindingId,
+              ignorePatterns,
+            ).size + removedFolders.length,
           treeRevision: record.treeRevision,
           dirtyFolders,
         };
@@ -659,6 +700,12 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
           memoryQueue,
           { ignorePatterns },
         );
+        for (const key of await listRemovedLocalFolders(
+          vault,
+          binding.bindingId,
+        )) {
+          pendingPush.push({ relativePath: `${key}/`, action: 'delete' });
+        }
       }
 
       let dirtyFolders: string[] = [];
@@ -966,6 +1013,24 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       return result;
     },
   };
+}
+
+/** 本机同步过、但已被删除的文件夹（需从远端树移除） */
+async function listRemovedLocalFolders(
+  vault: LocalVault,
+  bindingId: string,
+): Promise<string[]> {
+  const record = await getBindingSyncState(vault.adapter, bindingId);
+  const knownKeys = Object.keys(record.folders);
+  if (knownKeys.length <= 1) {
+    return [];
+  }
+  const entries = await vault.list({ includeDeleted: true });
+  const allowed = collectAllowedFolderKeys(
+    await vault.listFolders(),
+    entries.filter(entry => !entry.deletedAt).map(entry => entry.relativePath),
+  );
+  return listRemovedFolderKeys(knownKeys, allowed);
 }
 
 async function fetchRemoteSyncTree(

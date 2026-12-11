@@ -190,6 +190,68 @@ function missingAncestorKeys(
   return missing;
 }
 
+/** 本机仍存在的文件夹键：本地文件夹、在世文件所在目录，以及它们的祖先（含根） */
+export function collectAllowedFolderKeys(
+  localFolders: string[],
+  filePaths: string[],
+): Set<string> {
+  const allowed = new Set<string>(['']);
+  for (const folder of localFolders) {
+    for (const key of folderKeyAndAncestors(folder)) {
+      allowed.add(key);
+    }
+  }
+  for (const path of filePaths) {
+    for (const key of folderKeyAndAncestors(folderKeyFromFilePath(path))) {
+      allowed.add(key);
+    }
+  }
+  return allowed;
+}
+
+/**
+ * 本机同步过（有戳）但已不存在的文件夹。
+ * 只看本机戳：别的设备新加、本机还没拉到的文件夹不算，避免误删。
+ */
+export function listRemovedFolderKeys(
+  knownFolderKeys: Iterable<string>,
+  allowed: Set<string>,
+): string[] {
+  const removed: string[] = [];
+  for (const raw of knownFolderKeys) {
+    const key = normalizeFolderKey(raw);
+    if (key && !allowed.has(key)) {
+      removed.push(key);
+    }
+  }
+  return removed.sort();
+}
+
+/** 从远端树删掉给定文件夹；有删除时根层 revision 前移，其他设备才会重新协商 */
+export function removeFoldersFromTree(
+  tree: SyncTreeFile,
+  folderKeys: string[],
+  at = nowIso(),
+): { tree: SyncTreeFile; removed: string[] } {
+  const folders = { ...tree.folders };
+  const removed: string[] = [];
+  for (const raw of folderKeys) {
+    const key = normalizeFolderKey(raw);
+    if (key && folders[key]) {
+      delete folders[key];
+      removed.push(key);
+    }
+  }
+  if (removed.length === 0) {
+    return { tree, removed };
+  }
+  folders[''] = { revision: at, updatedAt: at };
+  return {
+    tree: { ...tree, revision: at, updatedAt: at, folders },
+    removed,
+  };
+}
+
 export function touchFolderInTree(
   tree: SyncTreeFile,
   folderKey: string,

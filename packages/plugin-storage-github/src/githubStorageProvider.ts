@@ -671,6 +671,23 @@ export class GitHubStorageProvider
   ): Promise<void> {
     const manifestPath = getDirManifestRelativePath(dirPath);
     const existing = await this.readRepoJsonFile(manifestPath);
+    // 子目录清空后删掉 manifest，否则远端目录残留，拉取会把文件夹带回来
+    if (dirPath && Object.keys(manifest.files).length === 0) {
+      if (existing) {
+        await this.makeGitHubRequest(
+          `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(this.joinRemotePath(manifestPath))}`,
+          {
+            method: 'DELETE',
+            body: JSON.stringify({
+              message: `Delete metadata manifest: ${summary}`,
+              sha: existing.sha,
+              branch: this.config.branch,
+            }),
+          },
+        );
+      }
+      return;
+    }
     await this.writeRepoJsonFile(
       manifestPath,
       manifest,
