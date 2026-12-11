@@ -269,19 +269,41 @@
   background: var(--pix-bg, #fff);
 }
 
+.ext-notes--sidebar-hidden .ext-notes-sidebar {
+  display: none;
+}
+
+.ext-notes button.ext-notes-action--icon {
+  padding: 0.4rem 0.5rem;
+}
+
 .ext-notes-editor-head {
   flex: 0 0 auto;
   display: flex;
   gap: 0.5rem;
   align-items: center;
-  flex-wrap: wrap;
+  /* 始终单行：标题输入收缩让位，按钮不换行 */
+  flex-wrap: nowrap;
   padding: 0.55rem 0.85rem;
   border-bottom: 1px solid var(--pix-border, #e5e7eb);
 }
 
 .ext-notes-editor-head input {
-  flex: 1;
-  min-width: 6rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ext-notes-editor-head > .ext-notes-muted {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ext-notes-editor-head button.ext-notes-action {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .ext-notes-editor-body {
@@ -534,20 +556,136 @@
   padding: 0.45rem 0.95rem;
 }
 
-.ext-notes-badge {
-  font-size: 0.75rem;
-  color: #b45309;
+/* 未保存仅以角标圆点提示：绝对定位，不占位，避免自动保存时头部来回跳 */
+.ext-notes button.ext-notes-action--dirty {
+  position: relative;
+}
+
+.ext-notes button.ext-notes-action--dirty::after {
+  content: '';
+  position: absolute;
+  top: -0.2rem;
+  right: -0.2rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: #f59e0b;
+  box-shadow: 0 0 0 2px var(--pix-bg-elevated, #fff);
+}
+
+/* 窄屏收紧间距；复制 / 删除为图标按钮 */
+.ext-notes--narrow .ext-notes-editor-head {
+  gap: 0.375rem;
+  padding: 0.5rem 0.6rem;
 }
 
 .ext-notes-mermaid {
-  overflow-x: auto;
-  padding: 0.65rem 0.35rem;
-  line-height: 0;
+  padding: 0.35rem 0.35rem 0.65rem;
 }
 
-.ext-notes-mermaid svg {
+.ext-notes-mermaid-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.35rem;
+  line-height: 1;
+}
+
+/* 放大后在块内横向滚动，不撑破编辑区 */
+.ext-notes-mermaid-canvas {
+  overflow: auto;
+  max-height: 70vh;
+  line-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.ext-notes-mermaid-canvas svg {
   max-width: 100%;
   height: auto;
+}
+
+.ext-notes-mermaid-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 0.4rem;
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1;
+  color: inherit;
+  background: var(--pix-bg-elevated, #fff);
+  border: 1px solid var(--pix-border, #e5e7eb);
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.ext-notes-mermaid-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ext-notes-mermaid-percent {
+  min-width: 3.25rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
+.ext-notes-mermaid-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  background: var(--pix-bg, #fff);
+  color: var(--pix-text, #111827);
+}
+
+html.dark .ext-notes-mermaid-viewer {
+  background: #0b0f17;
+  color: #e5e7eb;
+}
+
+.ext-notes-mermaid-viewer-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.375rem;
+  padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 0.75rem 0.5rem;
+  border-bottom: 1px solid var(--pix-border, #e5e7eb);
+}
+
+.ext-notes-mermaid-viewer-bar .ext-notes-mermaid-btn {
+  min-width: 2.25rem;
+  height: 2.25rem;
+  font-size: 1rem;
+}
+
+.ext-notes-mermaid-close {
+  margin-left: 0.5rem;
+}
+
+.ext-notes-mermaid-viewer-stage {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.ext-notes-mermaid-viewer-stage:active {
+  cursor: grabbing;
+}
+
+.ext-notes-mermaid-viewer-stage svg {
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
 .ext-notes-mermaid-error {

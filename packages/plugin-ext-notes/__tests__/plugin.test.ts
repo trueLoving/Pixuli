@@ -22,8 +22,10 @@ import {
   noteFilePath,
   normalizeRoot,
   parentDirOfPath,
+  readStoredSidebarOpen,
   resolveCreateFolder,
   sanitizeNoteTitle,
+  writeStoredSidebarOpen,
 } from '../src/helpers';
 import { renderMermaidPreview } from '../src/mermaidPreview';
 
@@ -68,6 +70,15 @@ describe('@pixuli/ext-notes', () => {
       capabilities: ['feature'],
       platforms: ['desktop', 'mobile'],
     });
+  });
+
+  it('remembers whether the file explorer is open (default open)', () => {
+    localStorage.clear();
+    expect(readStoredSidebarOpen()).toBe(true);
+    writeStoredSidebarOpen(false);
+    expect(readStoredSidebarOpen()).toBe(false);
+    writeStoredSidebarOpen(true);
+    expect(readStoredSidebarOpen()).toBe(true);
   });
 
   it('builds note paths under a chosen root folder', () => {
@@ -188,7 +199,7 @@ describe('@pixuli/ext-notes', () => {
     expect(desk.views).toEqual([
       { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
     ]);
-    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.11');
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.18');
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);

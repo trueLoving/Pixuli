@@ -1,4 +1,5 @@
 /** Crepe CodeMirror `renderPreview`：渲染 ```mermaid 代码块。 */
+import { attachMermaidZoom } from './mermaidZoom';
 
 type MermaidApi = {
   initialize: (config: Record<string, unknown>) => void;
@@ -78,6 +79,7 @@ export function renderMermaidPreview(
       wrap.className = 'ext-notes-mermaid';
       wrap.innerHTML = svg;
       bindFunctions?.(wrap);
+      attachMermaidZoom(wrap);
       applyPreview(wrap);
     } catch (err) {
       const pre = document.createElement('pre');
