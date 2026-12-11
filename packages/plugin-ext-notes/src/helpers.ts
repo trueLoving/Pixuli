@@ -6,6 +6,7 @@ export const DEFAULT_ROOT = '';
 export const WORKSPACE_ROOT_LABEL = '/';
 export const STYLE_ID = 'ext-notes-style';
 export const ROOT_STORAGE_KEY = 'pixuli.plugin.ext.notes.root.v1';
+export const SIDEBAR_STORAGE_KEY = 'pixuli.plugin.ext.notes.sidebar.v1';
 export const AUTOSAVE_MS = 600;
 
 export type FileTreeNode = {
@@ -304,6 +305,25 @@ export function writeStoredRoot(root: string): void {
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(ROOT_STORAGE_KEY, normalizeRoot(root));
+  } catch {
+    // ignore
+  }
+}
+
+/** 宽屏左侧文件树是否展开；缺省展开 */
+export function readStoredSidebarOpen(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return true;
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'hidden';
+  } catch {
+    return true;
+  }
+}
+
+export function writeStoredSidebarOpen(open: boolean): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, open ? 'open' : 'hidden');
   } catch {
     // ignore
   }

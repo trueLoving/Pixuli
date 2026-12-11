@@ -2,6 +2,7 @@ import type { PluginApi, RuntimePlugin } from '@pixuli/core/plugin-runtime';
 import { createElement } from 'react';
 import { PLUGIN_ID, VIEW_ID, textKey } from './helpers';
 import { NotesView, ensureStyle, removeStyle } from './NotesView';
+import { closeMermaidViewer, installMermaidZoomHandlers } from './mermaidZoom';
 
 const LOCALES = {
   'zh-CN': {
@@ -21,6 +22,8 @@ const LOCALES = {
     dirty: '未保存',
     expand: '展开',
     collapse: '折叠',
+    hideExplorer: '隐藏文件目录',
+    showExplorer: '显示文件目录',
     createTitle: '新建笔记',
     createHint: '选择要放入的文件夹。移动端可点列表项后确认。',
     createFolder: '目标文件夹',
@@ -57,6 +60,8 @@ const LOCALES = {
     dirty: 'Unsaved',
     expand: 'Expand',
     collapse: 'Collapse',
+    hideExplorer: 'Hide file explorer',
+    showExplorer: 'Show file explorer',
     createTitle: 'New note',
     createHint: 'Choose a folder. On mobile, tap a folder then confirm.',
     createFolder: 'Target folder',
@@ -105,12 +110,13 @@ function createNotesView(api: PluginApi) {
 
 export function createRuntimePlugin(): RuntimePlugin {
   let ui: PluginApi['ui'] | null = null;
+  let uninstallMermaidZoom: (() => void) | null = null;
 
   return {
     manifest: {
       id: PLUGIN_ID,
       name: '笔记',
-      version: '0.3.11',
+      version: '0.3.18',
       origin: 'external',
       capabilities: ['feature'],
       platforms: ['desktop', 'mobile'],
@@ -118,6 +124,9 @@ export function createRuntimePlugin(): RuntimePlugin {
     onload(api) {
       ui = api.ui;
       ensureStyle();
+      if (typeof document !== 'undefined') {
+        uninstallMermaidZoom = installMermaidZoomHandlers();
+      }
       api.ui.registerLocales({
         pluginId: PLUGIN_ID,
         resources: LOCALES,
@@ -134,6 +143,9 @@ export function createRuntimePlugin(): RuntimePlugin {
       ui?.unregisterActivityView(VIEW_ID);
       ui?.unregisterLocales(PLUGIN_ID);
       ui = null;
+      uninstallMermaidZoom?.();
+      uninstallMermaidZoom = null;
+      closeMermaidViewer();
       removeStyle();
     },
   };

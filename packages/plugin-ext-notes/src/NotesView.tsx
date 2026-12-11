@@ -18,9 +18,11 @@ import {
   noteFilePath,
   parentDirOfPath,
   readStoredRoot,
+  readStoredSidebarOpen,
   sanitizeAssetDisplayName,
   textKey,
   writeStoredRoot,
+  writeStoredSidebarOpen,
   type FileTreeNode,
 } from './helpers';
 import type { PluginApi } from '@pixuli/core/plugin-runtime';
@@ -123,6 +125,57 @@ function CopyIcon(): ReactElement {
       <path
         fill="currentColor"
         d="M2.5 4A1.5 1.5 0 0 0 1 5.5v8A1.5 1.5 0 0 0 2.5 15h6A1.5 1.5 0 0 0 10 13.5V13H9v.5a.5.5 0 0 1-.5.5h-6a.5.5 0 0 1-.5-.5v-8A.5.5 0 0 1 2.5 5H3V4h-.5z"
+      />
+    </svg>
+  );
+}
+
+function BackIcon(): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M10.354 2.646a.5.5 0 0 1 0 .708L5.707 8l4.647 4.646a.5.5 0 0 1-.708.708l-5-5a.5.5 0 0 1 0-.708l5-5a.5.5 0 0 1 .708 0z"
+      />
+    </svg>
+  );
+}
+
+function SaveIcon(): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M2.5 1A1.5 1.5 0 0 0 1 2.5v11A1.5 1.5 0 0 0 2.5 15h11a1.5 1.5 0 0 0 1.5-1.5V4.207a1.5 1.5 0 0 0-.44-1.06l-1.707-1.708A1.5 1.5 0 0 0 11.793 1H2.5zM4 2h6v3.5a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5V2zm1 0v3h3V2H5zM3.5 9a.5.5 0 0 1 .5-.5h8a.5.5 0 0 1 .5.5v5h-9V9z"
+      />
+    </svg>
+  );
+}
+
+function SidebarIcon(): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M2.5 2A1.5 1.5 0 0 0 1 3.5v9A1.5 1.5 0 0 0 2.5 14h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 13.5 2h-11zM2 3.5a.5.5 0 0 1 .5-.5H5v10H2.5a.5.5 0 0 1-.5-.5v-9zM6 13V3h7.5a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5H6z"
       />
     </svg>
   );
@@ -265,6 +318,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [pane, setPane] = useState<'tree' | 'edit'>('tree');
+  const [sidebarOpen, setSidebarOpen] = useState(() => readStoredSidebarOpen());
   const [narrow, setNarrow] = useState(
     () => api.app.getPlatform() === 'mobile',
   );
@@ -460,11 +514,23 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }
   }
 
+  function toggleSidebar() {
+    setSidebarOpen(prev => {
+      const next = !prev;
+      writeStoredSidebarOpen(next);
+      return next;
+    });
+  }
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         void flushSave({ toast: true });
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key === '\\') {
+        event.preventDefault();
+        toggleSidebar();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -690,6 +756,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     'ext-notes',
     narrow ? 'ext-notes--narrow' : '',
     narrow ? (pane === 'edit' ? 'ext-notes--edit' : 'ext-notes--tree') : '',
+    !narrow && !sidebarOpen ? 'ext-notes--sidebar-hidden' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -773,12 +840,33 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           {narrow ? (
             <button
               type="button"
-              className="ext-notes-action"
+              className="ext-notes-action ext-notes-action--icon"
+              aria-label={t(textKey('back'))}
+              title={t(textKey('back'))}
               onClick={() => setPane('tree')}
             >
-              {t(textKey('back'))}
+              <BackIcon />
             </button>
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              className="ext-notes-action ext-notes-action--icon"
+              aria-pressed={sidebarOpen}
+              aria-label={
+                sidebarOpen
+                  ? t(textKey('hideExplorer'))
+                  : t(textKey('showExplorer'))
+              }
+              title={`${
+                sidebarOpen
+                  ? t(textKey('hideExplorer'))
+                  : t(textKey('showExplorer'))
+              } (⌘/Ctrl+\\)`}
+              onClick={toggleSidebar}
+            >
+              <SidebarIcon />
+            </button>
+          )}
           {selected ? (
             <input
               value={title}
@@ -792,36 +880,60 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           ) : (
             <span className="ext-notes-muted">{t(textKey('empty'))}</span>
           )}
-          {dirty ? (
-            <span className="ext-notes-badge">{t(textKey('dirty'))}</span>
-          ) : null}
           <button
             type="button"
-            className="ext-notes-action"
+            className={[
+              'ext-notes-action',
+              narrow ? 'ext-notes-action--icon' : '',
+              dirty ? 'ext-notes-action--dirty' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-label={
+              dirty
+                ? `${t(textKey('save'))} · ${t(textKey('dirty'))}`
+                : t(textKey('save'))
+            }
+            title={dirty ? t(textKey('dirty')) : t(textKey('save'))}
             disabled={busy || !selected || !dirty}
             onClick={() => void flushSave({ toast: true })}
           >
-            {t(textKey('save'))}
+            {narrow ? <SaveIcon /> : t(textKey('save'))}
           </button>
           <button
             type="button"
-            className="ext-notes-action"
+            className={[
+              'ext-notes-action',
+              narrow ? 'ext-notes-action--icon' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-label={t(textKey('copy'))}
+            title={t(textKey('copy'))}
             disabled={busy || !selected}
             onClick={() => {
               if (selected) requestCopy(selected);
             }}
           >
-            {t(textKey('copy'))}
+            {narrow ? <CopyIcon /> : t(textKey('copy'))}
           </button>
           <button
             type="button"
-            className="ext-notes-action ext-notes-action--danger"
+            className={[
+              'ext-notes-action',
+              'ext-notes-action--danger',
+              narrow ? 'ext-notes-action--icon' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-label={t(textKey('delete'))}
+            title={t(textKey('delete'))}
             disabled={busy || !selected}
             onClick={() => {
               if (selected) requestDelete(selected);
             }}
           >
-            {t(textKey('delete'))}
+            {narrow ? <TrashIcon /> : t(textKey('delete'))}
           </button>
         </div>
         {message ? <p className="ext-notes-muted">{message}</p> : null}
