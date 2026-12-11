@@ -113,6 +113,75 @@ describe('gitDataBatch', () => {
     ]);
   });
 
+  it('deletes the folder manifest when its last file is removed', async () => {
+    const items: SyncPushItem[] = [
+      {
+        localRelativePath: 'trip/a.jpg',
+        remotePath: 'trip/a.jpg',
+        action: 'delete',
+      },
+    ];
+    const { transport, calls } = createTransport({
+      onRequest: req => {
+        if (req.path.endsWith('/git/refs/heads/main') && req.method === 'GET') {
+          return { object: { sha: 'commit-1' } };
+        }
+        if (req.path.endsWith('/git/commits/commit-1')) {
+          return { tree: { sha: 'tree-1' } };
+        }
+        if (req.path.includes('/git/trees/tree-1?recursive=1')) {
+          return {
+            truncated: false,
+            tree: [
+              { path: 'trip/a.jpg', type: 'blob', sha: 'old-a' },
+              {
+                path: 'trip/.metadata/manifest.json',
+                type: 'blob',
+                sha: 'old-m',
+              },
+            ],
+          };
+        }
+        if (req.path.endsWith('/git/trees') && req.method === 'POST') {
+          return { sha: 'tree-2' };
+        }
+        if (req.path.endsWith('/git/commits') && req.method === 'POST') {
+          return { sha: 'commit-2' };
+        }
+        if (req.method === 'PATCH') {
+          return { object: { sha: 'commit-2' } };
+        }
+        throw new Error(`unexpected ${req.method} ${req.path}`);
+      },
+    });
+
+    await commitSyncPush(transport, repo, items, {
+      toRepoPath: path => path,
+      readManifest: async () => ({
+        ...createEmptyManifest(),
+        files: { 'a.jpg': { name: 'a.jpg' } },
+      }),
+      now: '2026-10-12T00:00:00.000Z',
+    });
+
+    const tree = calls.find(
+      call => call.path.endsWith('/git/trees') && call.method === 'POST',
+    );
+    const treeBody = tree?.body as {
+      tree: Array<{ path: string; sha: string | null }>;
+    };
+    expect(treeBody.tree).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'trip/a.jpg', sha: null }),
+        expect.objectContaining({
+          path: 'trip/.metadata/manifest.json',
+          sha: null,
+        }),
+      ]),
+    );
+    expect(calls.some(call => call.path.endsWith('/git/blobs'))).toBe(false);
+  });
+
   it('commits one tree for several files in the same directory', async () => {
     const items: SyncPushItem[] = [
       {

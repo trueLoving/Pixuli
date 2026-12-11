@@ -280,6 +280,16 @@ export async function commitSyncPush(
     if (JSON.stringify(after) === before) {
       continue;
     }
+    // 子目录清空后留着空 manifest，远端目录就一直在，拉取时会把文件夹带回来
+    if (dir && Object.keys(after.files).length === 0) {
+      changes.push({
+        path: normalizeGitPath(
+          options.toRepoPath(getDirManifestRelativePath(dir)),
+        ),
+        sha: null,
+      });
+      continue;
+    }
     const sha = await createBlob(
       transport,
       repo,
