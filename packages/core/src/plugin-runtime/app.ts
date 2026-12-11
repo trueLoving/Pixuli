@@ -7,6 +7,8 @@ export interface PluginWorkspaceSnapshot {
   localFolders: string[];
   selectedFolderPath: string | null;
   workspaceLocalActive: boolean;
+  /** 当前工作区根路径；无工作区为 null。插件据此切换工作区级配置 */
+  workspaceRootPath: string | null;
 }
 
 /**
@@ -24,12 +26,20 @@ export interface PluginAppApi {
   importDirForSelectedFolder(folder: string): string;
   getVault(): LocalVault;
   getSyncEngine(): SyncEngine;
+  /**
+   * 读本插件在当前工作区的配置（`.pixuli/plugins/<id>/data.json`，永不同步）。
+   * 无工作区或无配置时返回 null。
+   */
+  loadPluginData(pluginId: string): Promise<unknown | null>;
+  /** 写本插件在当前工作区的配置；无活动工作区时抛错 */
+  savePluginData(pluginId: string, data: unknown): Promise<void>;
 }
 
 const EMPTY_SNAPSHOT: PluginWorkspaceSnapshot = {
   localFolders: [],
   selectedFolderPath: null,
   workspaceLocalActive: false,
+  workspaceRootPath: null,
 };
 
 /** 测试与无壳环境 */
@@ -50,6 +60,10 @@ export function createEmptyPluginAppApi(
     },
     getSyncEngine: () => {
       throw new Error('PluginAppApi.getSyncEngine is not available');
+    },
+    loadPluginData: async () => null,
+    savePluginData: async () => {
+      throw new Error('PluginAppApi.savePluginData is not available');
     },
   };
 }

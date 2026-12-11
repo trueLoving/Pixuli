@@ -1,4 +1,5 @@
 import {
+  composeRuntimePlugins,
   createPluginRuntime,
   type PluginLoadResult,
   type PluginRuntime,
@@ -13,6 +14,7 @@ import { createVideoRuntimePlugin } from '@pixuli/kind-video/runtime';
 import { createGitHubRuntimePlugin } from '@pixuli/storage-github/runtime';
 import { createGiteeRuntimePlugin } from '@pixuli/storage-gitee/runtime';
 import { contributeAllPluginUi } from './contributeUi';
+import { captureLegacyEnabledExternalPlugins } from './legacyExternalPlugins';
 import { loadExternalPlugins } from './loadExternalPlugins';
 import { LocalStoragePluginStateStore } from './localStorageStateStore';
 import { enablePersistedStoragePlugins } from './migratePersistedStoragePlugins';
@@ -24,6 +26,7 @@ import { getPlatform } from '@/platforms/platform';
 export { kindRegistry, storageRegistry };
 
 const stateStore = new LocalStoragePluginStateStore();
+captureLegacyEnabledExternalPlugins(stateStore.list());
 
 export const pluginRuntime: PluginRuntime = createPluginRuntime(
   {
@@ -40,19 +43,44 @@ export const pluginRuntime: PluginRuntime = createPluginRuntime(
 export const pluginEvents = pluginRuntime.api.events;
 export const pluginHost = pluginRuntime.api.host;
 
+/** D2.14：基础 Kind 对外合并为一个核心插件，代码仍按类型分包 */
+export const FILES_PLUGIN_ID = 'core.files';
+
 pluginRuntime.registerBuiltin(createGitHubRuntimePlugin);
 pluginRuntime.registerBuiltin(createGiteeRuntimePlugin);
-pluginRuntime.registerBuiltin(createImageRuntimePlugin);
-pluginRuntime.registerBuiltin(createPdfRuntimePlugin);
-pluginRuntime.registerBuiltin(createMarkdownRuntimePlugin);
-pluginRuntime.registerBuiltin(createTextRuntimePlugin);
-pluginRuntime.registerBuiltin(createVideoRuntimePlugin);
+pluginRuntime.registerBuiltin(
+  composeRuntimePlugins(
+    {
+      id: FILES_PLUGIN_ID,
+      name: 'Files',
+      version: '1.0.0',
+      origin: 'builtin',
+      tier: 'core',
+    },
+    [
+      createImageRuntimePlugin,
+      createPdfRuntimePlugin,
+      createMarkdownRuntimePlugin,
+      createTextRuntimePlugin,
+      createVideoRuntimePlugin,
+    ],
+  ),
+);
 pluginRuntime.registerBuiltin(createLanShareRuntimePlugin);
 pluginRuntime.registerBuiltin(createOperationLogRuntimePlugin);
 
 enablePersistedStoragePlugins(pluginRuntime);
 
 let bootResults: PluginLoadResult[] | null = null;
+let resolveExternalRegistered: () => void = () => {};
+
+/**
+ * 第三方插件扫描注册完成（不含加载）。
+ * 第三方由工作区协调器按 `.pixuli/plugins.json` 加载（D2.14）。
+ */
+export const externalPluginsRegistered = new Promise<void>(resolve => {
+  resolveExternalRegistered = resolve;
+});
 let externalLoadStarted = false;
 
 /** 同步启动内置插件（模块导入侧与测试可用） */
@@ -62,7 +90,9 @@ export function startPluginRuntime(): PluginLoadResult[] {
     contributeAllPluginUi();
     if (!externalLoadStarted) {
       externalLoadStarted = true;
-      void loadExternalPlugins(pluginRuntime);
+      void loadExternalPlugins(pluginRuntime)
+        .catch(() => [])
+        .finally(() => resolveExternalRegistered());
     }
   }
   return bootResults;

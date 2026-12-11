@@ -7,6 +7,12 @@ import type { PluginUiHost } from './uiHost';
 
 export type PluginOrigin = 'builtin' | 'external';
 
+/**
+ * 插件层级（D2.14）：core 随包不可关；optional 随包可启停；
+ * third-party = 用户安装（origin external），由 Runtime 推导。
+ */
+export type PluginTier = 'core' | 'optional' | 'third-party';
+
 /** storage / kind 已有；feature = 设置区、命令、host 服务等增强面 */
 export type PluginCapabilityKind = 'storage' | 'kind' | 'feature';
 
@@ -18,8 +24,13 @@ export interface RuntimePluginManifest {
   origin: PluginOrigin;
   capabilities: PluginCapabilityKind[];
   /**
+   * 随包插件的层级；缺省 core。external 一律视为 third-party，忽略此字段。
+   */
+  tier?: Exclude<PluginTier, 'third-party'>;
+  /**
    * 首次写入状态仓时的默认启用态；缺省 true。
    * 已有持久化记录时不覆盖（见 PluginStateStore）。
+   * core 恒启用；third-party 安装后恒默认关闭。
    */
   defaultEnabled?: boolean;
   /**
@@ -115,4 +126,11 @@ export interface PluginRuntime {
   listStates(): PluginStateRecord[];
   getLoadedIds(): string[];
   getManifest(id: string): RuntimePluginManifest | undefined;
+}
+
+export function resolvePluginTier(
+  manifest: Pick<RuntimePluginManifest, 'origin' | 'tier'>,
+): PluginTier {
+  if (manifest.origin === 'external') return 'third-party';
+  return manifest.tier ?? 'core';
 }

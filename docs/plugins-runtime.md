@@ -35,9 +35,26 @@ SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置�
 | `host.registerService`       | 本机服务（如 LAN）；插件注册，App 调度                           |
 | `app`（`PluginAppApi`）      | 通用壳能力（平台 / toast / 工作区）；App 注入，非插件专用 bridge |
 
-`defaultEnabled`：首次写入状态仓默认启用态。官方可选 **Gitee / LAN =
-false**（D2.14）；已有源/会话由 `enablePersistedStoragePlugins` 在 `start` 前
-`seedEnabled`。
+`tier`（D2.14）：随包插件填 `core`（缺省）或 `optional`；external 一律推导为
+`third-party`（`resolvePluginTier`）。core 启动必加载、`setEnabled(false)`
+抛错，设置内只展示「始终启用」；third-party 注册时默认关闭，安装后由用户确认启用。基础 Kind 经
+`composeRuntimePlugins` 合并为一个核心插件 `core.files`（各 Kind 包仍独立）。
+
+第三方按工作区启停（`app/src/plugins/workspacePlugins.ts`）：启动时只
+`registerExternal` 不加载；工作区挂载完成后读 `.pixuli/plugins.json`
+（`{ version, enabled: string[] }`）加载差集，切换 / 关闭工作区时卸载多余。无该文件时按升级前的全局启用态迁移一次。工作区启用但本机未安装的 id 只在设置内提示，不自动安装。插件配置经
+`app.loadPluginData(id)` / `app.savePluginData(id, data)` 落
+`.pixuli/plugins/<id>/data.json`；`.pixuli/` 不参与同步，勿存明文密钥。
+
+插件配置按工作区区分（三层通用）：推荐
+`createWorkspacePluginSettings({ app, pluginId, defaults, parse })`——同步
+`get()`、`set()` 异步落盘；新工作区用
+`defaults`，切换工作区（`getWorkspaceSnapshot().workspaceRootPath`
+变化）时自动重载，无工作区只改内存。已接入：LAN 导入目标夹 / 冲突策略；操作日志按工作区记录（无工作区落 localStorage）。设备级偏好与凭据仍全局。
+
+`defaultEnabled`：首次写入状态仓默认启用态（仅对 optional 生效）。官方可选
+**Gitee / LAN = false**（D2.14）；已有源/会话由 `enablePersistedStoragePlugins`
+在 `start` 前 `seedEnabled`。
 
 `manifest.platforms`：插件自声明可用端（`web` / `desktop` /
 `mobile`）；**缺省或空 = 全平台**。Runtime 在非声明平台上不 `load`；设置分区 /

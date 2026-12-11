@@ -131,8 +131,10 @@
     "menuPlugins": "插件",
     "plugins": {
       "title": "插件管理",
-      "hintWeb": "Web 端仅可启用或关闭内置插件；不支持安装第三方插件。",
-      "hintDesktopMobile": "可启用或关闭内置与已安装插件；支持导入插件包或从文件夹离线安装与卸载。",
+      "hintWeb": "核心插件始终启用；官方可选插件可自行启用或关闭。Web 端不支持安装第三方插件。",
+      "hintDesktopMobile": "核心插件始终启用；官方可选与已安装插件可自行启用或关闭，第三方插件的启用仅对当前工作区生效。支持导入插件包或从文件夹离线安装与卸载，新装插件默认关闭。",
+      "noWorkspaceHint": "未打开工作区，第三方插件暂不可启用。",
+      "missingInWorkspace": "当前工作区启用了未安装的插件：{ids}。安装后自动启用。",
       "tabs": {
         "all": "全部",
         "enabled": "启动",
@@ -158,8 +160,11 @@
       "toggleLabel": "启用 {name}",
       "empty": "暂无插件",
       "count": "共 {{total}} 个 · 启动 {{enabled}} · 禁用 {{disabled}}",
-      "originBuiltin": "内置",
-      "originExternal": "已安装"
+      "tierCore": "核心",
+      "tierOptional": "官方可选",
+      "tierThirdParty": "第三方",
+      "alwaysOn": "始终启用",
+      "enableAfterInstallConfirm": "插件 {id} 已安装，当前未启用。是否在当前工作区启用？"
     }
   }
 }

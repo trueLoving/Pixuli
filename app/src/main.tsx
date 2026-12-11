@@ -7,6 +7,7 @@ import { bootstrapCapacitorNative } from './capacitor-bootstrap';
 import './i18n';
 import './index.css';
 import { loading } from './boot/loading';
+import { bindWorkspacePluginLifecycle } from '@/plugins/bindWorkspacePlugins';
 import { createAppPluginAppApi } from '@/plugins/createAppPluginAppApi';
 import { installHostReact } from '@/plugins/installHostReact';
 import { setPluginAppApi } from '@/plugins/pluginAppApiHolder';
@@ -21,6 +22,7 @@ function mountApp() {
   installHostReact();
   setPluginAppApi(createAppPluginAppApi());
   startPluginRuntime();
+  bindWorkspacePluginLifecycle();
 
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <React.StrictMode>

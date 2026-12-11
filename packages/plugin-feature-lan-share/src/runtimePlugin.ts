@@ -1,10 +1,16 @@
-import type {
-  PluginHostApi,
-  PluginUiHost,
-  RuntimePlugin,
+import {
+  createWorkspacePluginSettings,
+  type PluginHostApi,
+  type PluginUiHost,
+  type RuntimePlugin,
 } from '@pixuli/core/plugin-runtime';
 import { lanShareManifest } from './manifest';
 import { bindLanSharePluginApp, clearLanSharePluginApp } from './pluginApp';
+import {
+  bindTransferImportSettings,
+  DEFAULT_TRANSFER_IMPORT_SETTINGS,
+  parseTransferImportSettings,
+} from './transferImportStore';
 import {
   contributeLanShareUi,
   registerLanShareHostService,
@@ -26,11 +32,20 @@ export function createLanShareRuntimePlugin(): RuntimePlugin {
       capabilities: ['feature'],
       // D2.10：Desk/Mobile 深度能力；Web 不加载
       platforms: ['desktop', 'mobile'],
-      // 已上线能力：默认开；产品目标态可再改为 false
-      defaultEnabled: true,
+      // D2.14：官方可选，新装默认关；老用户已有持久化启用态则保持
+      tier: 'optional',
+      defaultEnabled: false,
     },
     onload(api) {
       bindLanSharePluginApp(api.app);
+      bindTransferImportSettings(
+        createWorkspacePluginSettings({
+          app: api.app,
+          pluginId: lanShareManifest.id,
+          defaults: DEFAULT_TRANSFER_IMPORT_SETTINGS,
+          parse: parseTransferImportSettings,
+        }),
+      );
       ui = api.ui;
       api.ui.registerLocales({
         pluginId: lanShareManifest.id,
@@ -51,6 +66,7 @@ export function createLanShareRuntimePlugin(): RuntimePlugin {
         unregisterLanShareUi(ui);
         ui.unregisterLocales(lanShareManifest.id);
       }
+      bindTransferImportSettings(null);
       clearLanSharePluginApp();
       host = null;
       ui = null;

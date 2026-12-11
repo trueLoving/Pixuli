@@ -30,6 +30,7 @@ function isOperationLogAddPayload(
 export function createOperationLogRuntimePlugin(): RuntimePlugin {
   let ui: PluginUiHost | null = null;
   let unsubscribe: (() => void) | null = null;
+  let unsubscribeWorkspace: (() => void) | null = null;
 
   return {
     manifest: {
@@ -38,7 +39,7 @@ export function createOperationLogRuntimePlugin(): RuntimePlugin {
       version: operationLogManifest.version,
       origin: 'builtin',
       capabilities: ['feature'],
-      // 三端 localStorage；D2.10：旁路可观测，默认开、目标态可关
+      // 按工作区记录（无工作区落 localStorage）；D2.10：旁路可观测
       defaultEnabled: true,
     },
     onload(api) {
@@ -58,10 +59,22 @@ export function createOperationLogRuntimePlugin(): RuntimePlugin {
       });
 
       void useLogStore.getState().loadLogs();
+
+      // 日志按工作区记录：切换工作区后重载对应日志
+      let root = api.app.getWorkspaceSnapshot().workspaceRootPath;
+      unsubscribeWorkspace = api.app.subscribeWorkspace(() => {
+        const next = api.app.getWorkspaceSnapshot().workspaceRootPath;
+        if (next === root) return;
+        root = next;
+        const { filter, loadLogs } = useLogStore.getState();
+        void loadLogs(filter ? { filter } : undefined);
+      });
     },
     async onunload() {
       unsubscribe?.();
       unsubscribe = null;
+      unsubscribeWorkspace?.();
+      unsubscribeWorkspace = null;
       if (ui) {
         unregisterOperationLogUi(ui);
         ui.unregisterLocales(operationLogManifest.id);

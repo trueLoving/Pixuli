@@ -67,7 +67,7 @@ describe('PluginRuntime', () => {
 
     runtime.registerBuiltin(() =>
       makePlugin(
-        { id: 'a', capabilities: ['storage'] },
+        { id: 'a', capabilities: ['storage'], tier: 'optional' },
         {
           onload: onloadA,
           onunload: onunloadA,
@@ -137,10 +137,13 @@ describe('PluginRuntime', () => {
 
     const results = await runtime.start();
     expect(results[0]?.ok).toBe(true);
-    expect(runtime.listStates().find(s => s.id === 'ext.sample')?.origin).toBe(
-      'external',
-    );
-    expect(onload).toHaveBeenCalled();
+    const state = runtime.listStates().find(s => s.id === 'ext.sample');
+    expect(state?.origin).toBe('external');
+    expect(state?.enabled).toBe(false);
+    expect(onload).not.toHaveBeenCalled();
+
+    await runtime.setEnabled('ext.sample', true);
+    expect(onload).toHaveBeenCalledTimes(1);
 
     await runtime.setEnabled('ext.sample', false);
     expect(onunload).toHaveBeenCalled();
@@ -148,6 +151,37 @@ describe('PluginRuntime', () => {
 
     await runtime.setEnabled('ext.sample', true);
     expect(onload).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps core plugins on: ignores stored off state and rejects disable', async () => {
+    const store = new MemoryPluginStateStore();
+    store.set({ id: 'core', enabled: false, origin: 'builtin', version: '1' });
+    const onload = vi.fn();
+    const runtime = createPluginRuntime(api(), store);
+    runtime.registerBuiltin(() =>
+      makePlugin({ id: 'core', defaultEnabled: false }, { onload }),
+    );
+
+    await runtime.start();
+    expect(onload).toHaveBeenCalledOnce();
+    expect(runtime.listStates().find(s => s.id === 'core')?.enabled).toBe(true);
+    await expect(runtime.setEnabled('core', false)).rejects.toThrow(
+      /Cannot disable core plugin/,
+    );
+    expect(runtime.getLoadedIds()).toEqual(['core']);
+  });
+
+  it('third-party plugins start disabled even if the manifest asks for on', async () => {
+    const onload = vi.fn();
+    const runtime = createPluginRuntime(api());
+    runtime.registerExternal(() =>
+      makePlugin({ id: 'ext.on', defaultEnabled: true }, { onload }),
+    );
+    await runtime.start();
+    expect(onload).not.toHaveBeenCalled();
+    expect(runtime.listStates().find(s => s.id === 'ext.on')?.enabled).toBe(
+      false,
+    );
   });
 
   it('throws when registering duplicate external id', () => {
@@ -198,6 +232,7 @@ describe('PluginRuntime', () => {
     runtime.registerBuiltin(() => makePlugin({ id: 'builtin.keep' }));
 
     await runtime.start();
+    await runtime.setEnabled('ext.gone', true);
     expect(runtime.getLoadedIds()).toContain('ext.gone');
 
     await runtime.unregisterExternal('ext.gone');
@@ -235,7 +270,12 @@ describe('PluginRuntime', () => {
     const onload = vi.fn();
     runtime.registerBuiltin(() =>
       makePlugin(
-        { id: 'opt', defaultEnabled: false, capabilities: ['feature'] },
+        {
+          id: 'opt',
+          tier: 'optional',
+          defaultEnabled: false,
+          capabilities: ['feature'],
+        },
         { onload },
       ),
     );
@@ -381,7 +421,9 @@ describe('PluginRuntime', () => {
     });
     const onload = vi.fn();
     const runtime = createPluginRuntime(api(), store);
-    runtime.registerBuiltin(() => makePlugin({ id: 'off' }, { onload }));
+    runtime.registerBuiltin(() =>
+      makePlugin({ id: 'off', tier: 'optional' }, { onload }),
+    );
 
     await runtime.start();
     expect(onload).not.toHaveBeenCalled();
