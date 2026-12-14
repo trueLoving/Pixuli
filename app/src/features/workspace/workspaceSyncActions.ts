@@ -16,6 +16,7 @@ import type {
   WorkspaceStoreSet,
 } from '@/features/workspace/workspaceStoreTypes';
 import {
+  createSyncTimingLog,
   deleteLatestSyncCheckpoint,
   readLatestCheckpointMeta,
   restoreLatestSyncCheckpoint,
@@ -312,6 +313,7 @@ export async function runWorkspaceSync(
     },
   });
 
+  const timing = createSyncTimingLog(`workspace.${direction}`);
   try {
     const selectedFolder =
       useUIStore.getState().selectedFolderPath?.trim() ?? '';
@@ -323,9 +325,17 @@ export async function runWorkspaceSync(
         set({ syncProgress: event });
       },
     });
+    timing.mark('engineRun', {
+      pushed: result.pushed,
+      pulled: result.pulled,
+      engineTimings: result.timings ?? null,
+    });
     await get().refreshLocalFolders();
+    timing.mark('refreshFolders');
     await get().refreshLocalAssets();
+    timing.mark('refreshAssets');
     await get().refreshSyncStatus();
+    timing.mark('refreshStatus');
 
     if (result.remoteAhead) {
       const outcome: SyncRunOutcome = {
@@ -348,9 +358,15 @@ export async function runWorkspaceSync(
           outcome,
         },
       });
+      const timed = timing.done({ remoteAhead: true });
       recordOperationLog(LogActionType.SYNC, LogStatus.FAILED, {
         duration: Date.now() - startedAt,
-        details: { direction, remoteAhead: true },
+        details: {
+          direction,
+          remoteAhead: true,
+          phasesMs: timed.phases,
+          engineTimings: result.timings ?? null,
+        },
         error: 'remote_ahead',
       });
       return outcome;
@@ -373,6 +389,7 @@ export async function runWorkspaceSync(
           outcome,
         },
       });
+      const timed = timing.done({ errors: result.errors.length });
       recordOperationLog(LogActionType.SYNC, LogStatus.FAILED, {
         duration: Date.now() - startedAt,
         details: {
@@ -380,12 +397,15 @@ export async function runWorkspaceSync(
           pushed: result.pushed,
           pulled: result.pulled,
           errorCount: result.errors.length,
+          phasesMs: timed.phases,
+          engineTimings: result.timings ?? null,
         },
         error: outcome.rawMessage,
       });
       return outcome;
     }
 
+    let checkpointMeta: SyncCheckpointMeta | null = null;
     try {
       const bindingId = useSourceStore.getState().selectedSourceId ?? undefined;
       const status = await getWorkspaceSyncEngine().getStatus(bindingId);
@@ -394,12 +414,19 @@ export async function runWorkspaceSync(
         : status.lastSyncAt
           ? (Object.values(status.bindings)[0]?.treeRevision ?? null)
           : null;
-      await writeLatestSyncCheckpoint(getWorkspaceVault(), {
+      checkpointMeta = await writeLatestSyncCheckpoint(getWorkspaceVault(), {
         bindingId,
         treeRevision,
       });
-    } catch {
+      timing.mark('checkpoint', {
+        fileCount: checkpointMeta.fileCount,
+        folderCount: checkpointMeta.folderCount,
+      });
+    } catch (error) {
       // 检查点失败不阻断同步成功反馈
+      timing.mark('checkpointFailed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
 
     const outcome = buildSyncResultOutcome(result);
@@ -418,6 +445,11 @@ export async function runWorkspaceSync(
         outcome,
       },
     });
+    const timed = timing.done({
+      pushed: result.pushed,
+      pulled: result.pulled,
+      checkpointFiles: checkpointMeta?.fileCount ?? null,
+    });
     recordOperationLog(LogActionType.SYNC, LogStatus.SUCCESS, {
       duration: Date.now() - startedAt,
       details: {
@@ -426,6 +458,9 @@ export async function runWorkspaceSync(
         pulled: result.pulled,
         conflicts: result.conflicts.length,
         dirtyFolders: result.dirtyFolders?.length ?? 0,
+        phasesMs: timed.phases,
+        engineTimings: result.timings ?? null,
+        checkpointFiles: checkpointMeta?.fileCount ?? null,
       },
     });
     return outcome;

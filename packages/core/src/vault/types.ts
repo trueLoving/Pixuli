@@ -272,6 +272,8 @@ export interface SyncRunResult {
    * 为 true 时不应推送，需先拉取。
    */
   remoteAhead?: boolean;
+  /** 分阶段耗时（ms），诊断用；不参与同步语义 */
+  timings?: Record<string, number>;
 }
 
 export interface SyncEngine {

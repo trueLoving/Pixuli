@@ -28,6 +28,7 @@ import {
 } from './syncApply';
 import { readSyncIgnorePatterns } from './syncIgnore';
 import { isSyncExcludedPath, isUserSyncIgnored } from './syncPath';
+import { createSyncTimingLog } from './syncTiming';
 import {
   buildSyncTreeFromPaths,
   collectAllowedFolderKeys,
@@ -759,8 +760,13 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       const binding = resolveBinding(runOptions?.bindingId);
       const provider = assertSyncProvider(binding.provider);
       const result = emptyResult();
+      const timing = createSyncTimingLog(`engine.run:${direction}`);
       const ignorePatterns = await readSyncIgnorePatterns(vault.adapter);
       const onProgress = runOptions?.onProgress;
+      timing.mark('readIgnore', {
+        patterns: ignorePatterns.length,
+        adapterKind: vault.adapter.kind,
+      });
 
       if (direction === 'push' || direction === 'both') {
         try {
@@ -774,6 +780,11 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
             vault.adapter,
             binding.bindingId,
           );
+          timing.mark('pushNegotiate', {
+            hasRemoteTree: Boolean(remoteTree),
+            localRevision: localState.treeRevision,
+            remoteRevision: remoteTree?.revision ?? null,
+          });
           if (
             remoteTree &&
             localState.treeRevision &&
@@ -784,6 +795,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
               path: 'push',
               message: 'Remote has changed since last sync; pull first',
             });
+            result.timings = timing.done({ remoteAhead: true }).phases;
             return result;
           }
           result.pushed += await pushWithTree(
@@ -793,11 +805,13 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
             ignorePatterns,
             onProgress,
           );
+          timing.mark('push', { pushed: result.pushed });
         } catch (error) {
           result.errors.push({
             path: 'push',
             message: error instanceof Error ? error.message : 'Push failed',
           });
+          timing.mark('pushError');
         }
       }
 
@@ -814,11 +828,18 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
           result.dirtyFolders = negotiated.dirtyFolders;
           result.skipped = negotiated.skipped;
           result.errors.push(...negotiated.errors);
+          timing.mark('pull', {
+            pulled: negotiated.pulled,
+            dirtyFolders: negotiated.dirtyFolders?.length ?? 0,
+            skipped: Boolean(negotiated.skipped),
+            conflicts: negotiated.conflicts.length,
+          });
         } catch (error) {
           result.errors.push({
             path: 'pull',
             message: error instanceof Error ? error.message : 'Pull failed',
           });
+          timing.mark('pullError');
         }
       }
 
@@ -826,8 +847,14 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
         await updateBindingSyncState(vault.adapter, binding.bindingId, {
           lastSyncAt: nowIso(),
         });
+        timing.mark('updateState');
       }
 
+      result.timings = timing.done({
+        pushed: result.pushed,
+        pulled: result.pulled,
+        errors: result.errors.length,
+      }).phases;
       return result;
     },
 
@@ -1377,6 +1404,7 @@ async function flushPushQueue(
     return 0;
   }
 
+  const pushTiming = createSyncTimingLog('flushPush');
   reportProgress(onProgress, {
     phase: 'push',
     completed: 0,
@@ -1385,6 +1413,7 @@ async function flushPushQueue(
   });
 
   await provider.syncPush(items);
+  pushTiming.mark('remoteSyncPush', { items: items.length });
 
   let pushed = 0;
   for (const item of items) {
@@ -1427,8 +1456,10 @@ async function flushPushQueue(
     });
   }
 
+  pushTiming.mark('updateLocalMeta', { pushed });
   await writePushQueue(vault.adapter, keptQueue);
   memoryQueue.length = 0;
+  pushTiming.done({ items: items.length, pushed });
   return pushed;
 }
 

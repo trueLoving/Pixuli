@@ -1209,6 +1209,8 @@ export class GitHubStorageProvider
     if (items.length === 0) {
       return;
     }
+    const startedAt = Date.now();
+    console.info(`[pixuli.sync] github.syncPush.start items=${items.length}`);
     try {
       const committed = await commitSyncPush(
         this.gitTransport(),
@@ -1224,16 +1226,33 @@ export class GitHubStorageProvider
         },
       );
       if (committed) {
+        console.info(
+          `[pixuli.sync] github.syncPush.gitData ${Date.now() - startedAt}ms`,
+          { items: items.length },
+        );
         return;
       }
+      console.info(
+        `[pixuli.sync] github.syncPush.gitDataSkipped ${Date.now() - startedAt}ms`,
+        { items: items.length },
+      );
     } catch (error) {
       // 批量 Git Data 失败（如中文路径 / 删不存在文件 422）时退回 Contents API
       this.logger.warn(
         'Git Data syncPush failed; falling back to sequential Contents API:',
         error,
       );
+      console.info(
+        `[pixuli.sync] github.syncPush.fallback ${Date.now() - startedAt}ms`,
+        { items: items.length },
+      );
     }
+    const sequentialStartedAt = Date.now();
     await this.syncPushSequential(items);
+    console.info(
+      `[pixuli.sync] github.syncPush.sequential ${Date.now() - sequentialStartedAt}ms`,
+      { items: items.length, totalMs: Date.now() - startedAt },
+    );
   }
 
   private async syncPushSequential(items: SyncPushItem[]): Promise<void> {
