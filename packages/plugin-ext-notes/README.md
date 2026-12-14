@@ -16,6 +16,9 @@ Markdown 编辑使用本插件**自己安装的 Crepe**（与 kind-markdown 同�
 - 右侧 Crepe 实时编辑（列表/任务快速工具栏，移动端底栏）
 - ` ```mermaid ` 代码块语法渲染（默认图示，可切回源码）
 - 自动保存；⌘/Ctrl+S；窄屏先树后编
+- 书签：树节点 / 编辑栏收藏；侧栏顶部快速打开（按工作区存于
+  `.pixuli/plugins/ext.notes/data.json`）
+- 沉浸阅读（Zen）：隐藏侧栏与编辑控件，Crepe 只读；Esc 或返回退出
 
 ## 开发
 

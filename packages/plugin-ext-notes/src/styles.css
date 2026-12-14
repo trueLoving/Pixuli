@@ -273,6 +273,107 @@
   display: none;
 }
 
+.ext-notes-bookmarks {
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--pix-border, #e5e7eb);
+  padding: 0.45rem 0.55rem 0.55rem;
+}
+
+.ext-notes-bookmarks-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--pix-muted, #6b7280);
+}
+
+.ext-notes-bookmarks-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-height: 9rem;
+  overflow: auto;
+}
+
+.ext-notes-bookmarks-list > li {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.ext-notes-bookmarks-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  padding: 0.3rem 0.35rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+}
+
+.ext-notes-bookmarks-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--pix-bg, #fff) 88%, #94a3b8 12%);
+}
+
+.ext-notes-bookmarks-item--active {
+  background: color-mix(
+    in srgb,
+    var(--pix-accent, #4f46e5) 12%,
+    var(--pix-bg, #fff)
+  );
+}
+
+.ext-notes-bookmarks-item--missing {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ext-notes-tree-action--star,
+.ext-notes button.ext-notes-action--star {
+  color: #d97706;
+}
+
+.ext-notes-zen-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.ext-notes-badge-zen {
+  flex: 0 0 auto;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #047857;
+  background: color-mix(in srgb, #10b981 14%, var(--pix-bg, #fff));
+  border-radius: 9999px;
+  padding: 0.2rem 0.5rem;
+}
+
+.ext-notes--zen .ext-notes-editor-head {
+  border-bottom-color: transparent;
+}
+
+.ext-notes--zen .ext-notes-crepe--preview {
+  padding-inline: clamp(0.75rem, 6vw, 3.5rem);
+}
+
 .ext-notes button.ext-notes-action--icon {
   padding: 0.4rem 0.5rem;
 }

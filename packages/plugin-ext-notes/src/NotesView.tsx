@@ -3,6 +3,11 @@ import { ConfirmSheet } from './ConfirmSheet';
 import { CreateNoteSheet } from './CreateNoteSheet';
 import { NotesCrepeEditor } from './NotesCrepeEditor';
 import {
+  loadNotesBookmarks,
+  saveNotesBookmarks,
+  toggleBookmarkPath,
+} from './bookmarks';
+import {
   AUTOSAVE_MS,
   STYLE_ID,
   WORKSPACE_ROOT_LABEL,
@@ -181,13 +186,58 @@ function SidebarIcon(): ReactElement {
   );
 }
 
+function StarIcon({ filled }: { filled: boolean }): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      {filled ? (
+        <path
+          fill="currentColor"
+          d="M8 1.2 9.96 5.2l4.4.64-3.18 3.1.75 4.36L8 11.24l-3.93 2.06.75-4.36L1.64 5.84l4.4-.64L8 1.2z"
+        />
+      ) : (
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          d="M8 2.2 9.55 5.36l3.5.51-2.53 2.47.6 3.48L8 10.2l-3.12 1.62.6-3.48L2.95 5.87l3.5-.51L8 2.2z"
+        />
+      )}
+    </svg>
+  );
+}
+
+function ZenIcon(): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-9zM3.5 3a.5.5 0 0 0-.5.5V5h10V3.5a.5.5 0 0 0-.5-.5h-9zM3 6v6.5a.5.5 0 0 0 .5.5H5V6H3zm3 0v7h4V6H6zm5 0v7h1.5a.5.5 0 0 0 .5-.5V6h-2z"
+      />
+    </svg>
+  );
+}
+
 function TreeNode({
   node,
   depth,
   selected,
   expanded,
+  bookmarked,
   onToggle,
   onOpen,
+  onToggleBookmark,
   onCopy,
   onDelete,
   t,
@@ -196,8 +246,10 @@ function TreeNode({
   depth: number;
   selected: string | null;
   expanded: Set<string>;
+  bookmarked: Set<string>;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
+  onToggleBookmark: (path: string) => void;
   onCopy: (path: string) => void;
   onDelete: (path: string) => void;
   t: (key: string) => string;
@@ -205,6 +257,7 @@ function TreeNode({
   const pad = { paddingLeft: `${0.55 + depth * 0.75}rem` };
   if (node.type === 'file') {
     const active = node.path === selected;
+    const starred = bookmarked.has(node.path);
     return (
       <li>
         <div
@@ -226,6 +279,26 @@ function TreeNode({
             <span className="ext-notes-tree-toggle" aria-hidden="true" />
             <FileIcon />
             <span className="ext-notes-tree-label">{node.name}</span>
+          </button>
+          <button
+            type="button"
+            className={[
+              'ext-notes-tree-action',
+              starred ? 'ext-notes-tree-action--star' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            aria-pressed={starred}
+            aria-label={
+              starred ? t(textKey('unbookmark')) : t(textKey('bookmark'))
+            }
+            title={starred ? t(textKey('unbookmark')) : t(textKey('bookmark'))}
+            onClick={event => {
+              event.stopPropagation();
+              onToggleBookmark(node.path);
+            }}
+          >
+            <StarIcon filled={starred} />
           </button>
           <button
             type="button"
@@ -287,8 +360,10 @@ function TreeNode({
               depth={depth + 1}
               selected={selected}
               expanded={expanded}
+              bookmarked={bookmarked}
               onToggle={onToggle}
               onOpen={onOpen}
+              onToggleBookmark={onToggleBookmark}
               onCopy={onCopy}
               onDelete={onDelete}
               t={t}
@@ -319,6 +394,10 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const [busy, setBusy] = useState(false);
   const [pane, setPane] = useState<'tree' | 'edit'>('tree');
   const [sidebarOpen, setSidebarOpen] = useState(() => readStoredSidebarOpen());
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  const [zenMode, setZenMode] = useState(false);
+  const [bookmarksReady, setBookmarksReady] = useState(false);
+  const bookmarkSet = useMemo(() => new Set(bookmarks), [bookmarks]);
   const [narrow, setNarrow] = useState(
     () => api.app.getPlatform() === 'mobile',
   );
@@ -464,6 +543,30 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    let rootPath = api.app.getWorkspaceSnapshot?.()?.workspaceRootPath ?? null;
+    const refreshBookmarks = () => {
+      void loadNotesBookmarks(api.app).then(list => {
+        if (cancelled) return;
+        setBookmarks(list);
+        setBookmarksReady(true);
+      });
+    };
+    refreshBookmarks();
+    const unsub = api.app.subscribeWorkspace?.(() => {
+      const next = api.app.getWorkspaceSnapshot()?.workspaceRootPath ?? null;
+      if (next === rootPath) return;
+      rootPath = next;
+      setZenMode(false);
+      refreshBookmarks();
+    });
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
+  }, [api]);
+
   async function flushSave(options: { toast?: boolean } = {}) {
     const path = selectedRef.current;
     if (!path) return;
@@ -515,6 +618,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   }
 
   function toggleSidebar() {
+    if (zenMode) return;
     setSidebarOpen(prev => {
       const next = !prev;
       writeStoredSidebarOpen(next);
@@ -522,8 +626,45 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     });
   }
 
+  async function toggleBookmark(path: string) {
+    if (!path || !bookmarksReady) return;
+    if (!api.app.getWorkspaceSnapshot?.()?.workspaceRootPath) {
+      api.app.showError(t(textKey('bookmarkNeedWorkspace')));
+      return;
+    }
+    const next = toggleBookmarkPath(bookmarks, path);
+    setBookmarks(next);
+    try {
+      setBookmarks(await saveNotesBookmarks(api.app, next));
+    } catch (err) {
+      setBookmarks(bookmarks);
+      const message = err instanceof Error ? err.message : String(err);
+      api.app.showError(
+        t(textKey('bookmarkFailed')).replace('{error}', message),
+      );
+    }
+  }
+
+  async function enterZen() {
+    if (!selected || zenMode) return;
+    if (dirty) await flushSave();
+    setZenMode(true);
+    if (narrow) setPane('edit');
+  }
+
+  function exitZen() {
+    setZenMode(false);
+  }
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && zenMode) {
+        if (document.querySelector('.ext-notes-mermaid-viewer')) return;
+        event.preventDefault();
+        exitZen();
+        return;
+      }
+      if (zenMode) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         void flushSave({ toast: true });
@@ -535,8 +676,8 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- flushSave / toggleSidebar 用 ref；只跟 zen 切换
+  }, [zenMode]);
 
   function scheduleAutosave() {
     if (autosaveRef.current) clearTimeout(autosaveRef.current);
@@ -756,10 +897,19 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     'ext-notes',
     narrow ? 'ext-notes--narrow' : '',
     narrow ? (pane === 'edit' ? 'ext-notes--edit' : 'ext-notes--tree') : '',
-    !narrow && !sidebarOpen ? 'ext-notes--sidebar-hidden' : '',
+    zenMode || (!narrow && !sidebarOpen) ? 'ext-notes--sidebar-hidden' : '',
+    zenMode ? 'ext-notes--zen' : '',
   ]
     .filter(Boolean)
     .join(' ');
+
+  const bookmarkRows = bookmarks
+    .map(path => ({
+      path,
+      name: namesByPath[path] || fileDisplayName(path),
+      missing: !mdPaths.includes(path),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
 
   const folderOptions = [
     ...new Set([
@@ -812,6 +962,49 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
             </button>
           </div>
         </div>
+        {bookmarkRows.length > 0 ? (
+          <div className="ext-notes-bookmarks">
+            <p className="ext-notes-bookmarks-title">
+              {t(textKey('bookmarks'))}
+            </p>
+            <ul className="ext-notes-bookmarks-list">
+              {bookmarkRows.map(row => (
+                <li key={row.path}>
+                  <button
+                    type="button"
+                    className={[
+                      'ext-notes-bookmarks-item',
+                      row.path === selected
+                        ? 'ext-notes-bookmarks-item--active'
+                        : '',
+                      row.missing ? 'ext-notes-bookmarks-item--missing' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    disabled={row.missing || busy}
+                    title={
+                      row.missing ? t(textKey('bookmarkMissing')) : row.path
+                    }
+                    onClick={() => void openNote(row.path)}
+                  >
+                    <StarIcon filled />
+                    <span className="ext-notes-tree-label">{row.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ext-notes-tree-action ext-notes-tree-action--star"
+                    aria-label={t(textKey('unbookmark'))}
+                    title={t(textKey('unbookmark'))}
+                    disabled={busy}
+                    onClick={() => void toggleBookmark(row.path)}
+                  >
+                    <StarIcon filled />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <div className="ext-notes-tree-pane">
           {!tree || (tree.children || []).length === 0 ? (
             <p className="ext-notes-muted">{t(textKey('empty'))}</p>
@@ -824,8 +1017,10 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                   depth={0}
                   selected={selected}
                   expanded={expanded}
+                  bookmarked={bookmarkSet}
                   onToggle={toggleDir}
                   onOpen={path => void openNote(path)}
+                  onToggleBookmark={path => void toggleBookmark(path)}
                   onCopy={requestCopy}
                   onDelete={requestDelete}
                   t={t}
@@ -837,7 +1032,17 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       </aside>
       <div className="ext-notes-editor">
         <div className="ext-notes-editor-head">
-          {narrow ? (
+          {zenMode ? (
+            <button
+              type="button"
+              className="ext-notes-action ext-notes-action--icon"
+              aria-label={t(textKey('exitZen'))}
+              title={`${t(textKey('exitZen'))} (Esc)`}
+              onClick={exitZen}
+            >
+              <BackIcon />
+            </button>
+          ) : narrow ? (
             <button
               type="button"
               className="ext-notes-action ext-notes-action--icon"
@@ -868,87 +1073,141 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
             </button>
           )}
           {selected ? (
-            <input
-              value={title}
-              aria-label={t(textKey('titlePlaceholder'))}
-              onChange={event => {
-                setTitle(event.target.value);
-                titleRef.current = event.target.value;
-              }}
-              onBlur={() => void flushSave()}
-            />
+            zenMode ? (
+              <span className="ext-notes-zen-title">{title}</span>
+            ) : (
+              <input
+                value={title}
+                aria-label={t(textKey('titlePlaceholder'))}
+                onChange={event => {
+                  setTitle(event.target.value);
+                  titleRef.current = event.target.value;
+                }}
+                onBlur={() => void flushSave()}
+              />
+            )
           ) : (
             <span className="ext-notes-muted">{t(textKey('empty'))}</span>
           )}
-          <button
-            type="button"
-            className={[
-              'ext-notes-action',
-              narrow ? 'ext-notes-action--icon' : '',
-              dirty ? 'ext-notes-action--dirty' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            aria-label={
-              dirty
-                ? `${t(textKey('save'))} · ${t(textKey('dirty'))}`
-                : t(textKey('save'))
-            }
-            title={dirty ? t(textKey('dirty')) : t(textKey('save'))}
-            disabled={busy || !selected || !dirty}
-            onClick={() => void flushSave({ toast: true })}
-          >
-            {narrow ? <SaveIcon /> : t(textKey('save'))}
-          </button>
-          <button
-            type="button"
-            className={[
-              'ext-notes-action',
-              narrow ? 'ext-notes-action--icon' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            aria-label={t(textKey('copy'))}
-            title={t(textKey('copy'))}
-            disabled={busy || !selected}
-            onClick={() => {
-              if (selected) requestCopy(selected);
-            }}
-          >
-            {narrow ? <CopyIcon /> : t(textKey('copy'))}
-          </button>
-          <button
-            type="button"
-            className={[
-              'ext-notes-action',
-              'ext-notes-action--danger',
-              narrow ? 'ext-notes-action--icon' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            aria-label={t(textKey('delete'))}
-            title={t(textKey('delete'))}
-            disabled={busy || !selected}
-            onClick={() => {
-              if (selected) requestDelete(selected);
-            }}
-          >
-            {narrow ? <TrashIcon /> : t(textKey('delete'))}
-          </button>
+          {zenMode ? (
+            <span className="ext-notes-badge-zen">
+              {t(textKey('zenBadge'))}
+            </span>
+          ) : (
+            <>
+              {selected ? (
+                <button
+                  type="button"
+                  className={[
+                    'ext-notes-action',
+                    'ext-notes-action--icon',
+                    bookmarkSet.has(selected) ? 'ext-notes-action--star' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  aria-pressed={bookmarkSet.has(selected)}
+                  aria-label={
+                    bookmarkSet.has(selected)
+                      ? t(textKey('unbookmark'))
+                      : t(textKey('bookmark'))
+                  }
+                  title={
+                    bookmarkSet.has(selected)
+                      ? t(textKey('unbookmark'))
+                      : t(textKey('bookmark'))
+                  }
+                  disabled={busy || !bookmarksReady}
+                  onClick={() => void toggleBookmark(selected)}
+                >
+                  <StarIcon filled={bookmarkSet.has(selected)} />
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="ext-notes-action ext-notes-action--icon"
+                aria-label={t(textKey('enterZen'))}
+                title={t(textKey('enterZen'))}
+                disabled={busy || !selected}
+                onClick={() => void enterZen()}
+              >
+                <ZenIcon />
+              </button>
+              <button
+                type="button"
+                className={[
+                  'ext-notes-action',
+                  narrow ? 'ext-notes-action--icon' : '',
+                  dirty ? 'ext-notes-action--dirty' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                aria-label={
+                  dirty
+                    ? `${t(textKey('save'))} · ${t(textKey('dirty'))}`
+                    : t(textKey('save'))
+                }
+                title={dirty ? t(textKey('dirty')) : t(textKey('save'))}
+                disabled={busy || !selected || !dirty}
+                onClick={() => void flushSave({ toast: true })}
+              >
+                {narrow ? <SaveIcon /> : t(textKey('save'))}
+              </button>
+              <button
+                type="button"
+                className={[
+                  'ext-notes-action',
+                  narrow ? 'ext-notes-action--icon' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                aria-label={t(textKey('copy'))}
+                title={t(textKey('copy'))}
+                disabled={busy || !selected}
+                onClick={() => {
+                  if (selected) requestCopy(selected);
+                }}
+              >
+                {narrow ? <CopyIcon /> : t(textKey('copy'))}
+              </button>
+              <button
+                type="button"
+                className={[
+                  'ext-notes-action',
+                  'ext-notes-action--danger',
+                  narrow ? 'ext-notes-action--icon' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                aria-label={t(textKey('delete'))}
+                title={t(textKey('delete'))}
+                disabled={busy || !selected}
+                onClick={() => {
+                  if (selected) requestDelete(selected);
+                }}
+              >
+                {narrow ? <TrashIcon /> : t(textKey('delete'))}
+              </button>
+            </>
+          )}
         </div>
         {message ? <p className="ext-notes-muted">{message}</p> : null}
         {selected ? (
           <div className="ext-notes-editor-body">
             <NotesCrepeEditor
-              key={`${selected}:${editorKey}`}
+              key={`${selected}:${editorKey}:${zenMode ? 'zen' : 'edit'}`}
               defaultMarkdown={draft}
               placeholder={t(textKey('placeholder'))}
-              surface="editor"
-              onMarkdownChange={markdown => {
-                setDraft(markdown);
-                draftRef.current = markdown;
-                scheduleAutosave();
-              }}
+              surface={zenMode ? 'preview' : 'editor'}
+              readonly={zenMode}
+              onMarkdownChange={
+                zenMode
+                  ? undefined
+                  : markdown => {
+                      setDraft(markdown);
+                      draftRef.current = markdown;
+                      scheduleAutosave();
+                    }
+              }
             />
           </div>
         ) : null}
