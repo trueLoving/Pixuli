@@ -199,7 +199,7 @@ describe('@pixuli/ext-notes', () => {
     expect(desk.views).toEqual([
       { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
     ]);
-    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.18');
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.4.0');
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);
