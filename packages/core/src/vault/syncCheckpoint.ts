@@ -9,6 +9,7 @@ import type {
   LocalVault,
   WorkspaceAdapter,
 } from './types';
+import { createSyncTimingLog } from './syncTiming';
 import { decodeJson, encodeJson, nowIso } from './utils';
 
 const CHECKPOINT_SCHEMA_VERSION = 1;
@@ -76,19 +77,37 @@ export async function writeLatestSyncCheckpoint(
   vault: LocalVault,
   options?: CreateSyncCheckpointOptions,
 ): Promise<SyncCheckpointMeta> {
+  const timing = createSyncTimingLog('checkpoint');
   const adapter = vault.adapter;
   const entries = (await vault.list()).map(entry => ({ ...entry }));
   const folders = await vault.listFolders();
+  timing.mark('list', {
+    entries: entries.length,
+    folders: folders.length,
+    adapterKind: adapter.kind,
+  });
 
   await clearDirRecursive(adapter, WORKSPACE_PATHS.checkpointLatest);
+  timing.mark('clearPrevious');
 
+  let copied = 0;
+  let skippedMissing = 0;
+  let copiedBytes = 0;
   for (const entry of entries) {
     if (!(await adapter.exists(entry.relativePath))) {
+      skippedMissing += 1;
       continue;
     }
     const bytes = await adapter.readFile(entry.relativePath);
     await adapter.writeFile(checkpointFilePath(entry.relativePath), bytes);
+    copied += 1;
+    copiedBytes += bytes.byteLength;
   }
+  timing.mark('copyFiles', {
+    copied,
+    skippedMissing,
+    copiedBytes,
+  });
 
   const indexFile: SyncCheckpointIndexFile = {
     schemaVersion: CHECKPOINT_SCHEMA_VERSION,
@@ -112,6 +131,13 @@ export async function writeLatestSyncCheckpoint(
     WORKSPACE_PATHS.checkpointLatestMeta,
     encodeJson(meta),
   );
+  timing.mark('writeMeta');
+  timing.done({
+    fileCount: meta.fileCount,
+    folderCount: meta.folderCount,
+    copied,
+    copiedBytes,
+  });
   return meta;
 }
 

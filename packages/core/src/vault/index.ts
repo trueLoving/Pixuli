@@ -22,6 +22,8 @@ export {
   restoreLatestSyncCheckpoint,
   writeLatestSyncCheckpoint,
 } from './syncCheckpoint';
+export { createSyncTimingLog } from './syncTiming';
+export type { SyncTimingLog, SyncTimingPhases } from './syncTiming';
 export type {
   CreateSyncCheckpointOptions,
   RestoreCheckpointResult,
