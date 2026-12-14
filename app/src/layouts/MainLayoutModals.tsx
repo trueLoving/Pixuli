@@ -28,11 +28,12 @@ const KeyboardHelpOverlay = lazy(() =>
     default: m.KeyboardHelpOverlay,
   })),
 );
-const UserConfigBackupOverlay = lazy(() =>
-  import('@/features/settings/UserConfigBackupOverlay').then(m => ({
-    default: m.UserConfigBackupOverlay,
-  })),
-);
+/** D2.15 前隐藏个人配置备份浮层；需要恢复时取消注释并挂载 */
+// const UserConfigBackupOverlay = lazy(() =>
+//   import('@/features/settings/UserConfigBackupOverlay').then(m => ({
+//     default: m.UserConfigBackupOverlay,
+//   })),
+// );
 const WorkspaceSwitcherOverlay = lazy(() =>
   import('@/features/workspace/WorkspaceSwitcherOverlay').then(m => ({
     default: m.WorkspaceSwitcherOverlay,
@@ -57,7 +58,6 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
     showWorkspaceModal,
     showSyncDirectionModal,
     showKeyboardHelp,
-    showUserConfigBackup,
     closeSettingsModal,
     closeWorkspaceModal,
   } = useUIStore();
@@ -73,7 +73,6 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
       workspaceOpen ||
       showSyncDirectionModal ||
       showKeyboardHelp ||
-      showUserConfigBackup ||
       showWorkspaceSwitcher,
   );
 
@@ -95,7 +94,6 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
 
         <SyncDirectionModal />
         <KeyboardHelpOverlay />
-        <UserConfigBackupOverlay />
         <WorkspaceSwitcherOverlay />
       </Suspense>
 
