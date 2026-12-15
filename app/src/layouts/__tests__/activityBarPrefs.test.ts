@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   firstVisibleActivityView,
+  isActiveActivityViewAllowed,
+  resolveActiveActivityView,
   moveActivityBarEntry,
   normalizeActivityBarEntries,
   placeActivityBarEntry,
@@ -22,9 +24,18 @@ describe('activity bar prefs', () => {
       { id: 'library', visible: true },
       { id: 'nope', visible: true },
       { id: 'sync', visible: true },
-      { id: 'keyboard', visible: true },
       { id: 'workspaces', visible: true },
     ]);
+  });
+
+  it('drops removed builtin keyboard entry from storage', () => {
+    expect(
+      normalizeActivityBarEntries([
+        { id: 'library', visible: true },
+        { id: 'keyboard', visible: true },
+        { id: 'settings', visible: true },
+      ]).map(entry => entry.id),
+    ).toEqual(['library', 'settings', 'sync', 'workspaces']);
   });
 
   it('drops unregistered ids and appends a new plugin view', () => {
@@ -44,7 +55,6 @@ describe('activity bar prefs', () => {
       { id: 'reader', visible: false },
       { id: 'library', visible: true },
       { id: 'sync', visible: true },
-      { id: 'keyboard', visible: true },
       { id: 'workspaces', visible: true },
       { id: 'notes', visible: true },
     ]);
@@ -59,33 +69,19 @@ describe('activity bar prefs', () => {
     // 启动瞬间还没有注册任何插件视图：不要清掉已保存顺序
     expect(
       reconcileActivityBarEntries(stored, [], []).map(entry => entry.id),
-    ).toEqual([
-      'settings',
-      'ext.notes',
-      'library',
-      'sync',
-      'keyboard',
-      'workspaces',
-    ]);
+    ).toEqual(['settings', 'ext.notes', 'library', 'sync', 'workspaces']);
     // 插件加载后仍保持原位
     expect(
       reconcileActivityBarEntries(stored, ['ext.notes'], []).map(
         entry => entry.id,
       ),
-    ).toEqual([
-      'settings',
-      'ext.notes',
-      'library',
-      'sync',
-      'keyboard',
-      'workspaces',
-    ]);
+    ).toEqual(['settings', 'ext.notes', 'library', 'sync', 'workspaces']);
     // 本会话曾加载过、现在消失 → 卸载，移除存储位
     expect(
       reconcileActivityBarEntries(stored, [], ['ext.notes']).map(
         entry => entry.id,
       ),
-    ).toEqual(['settings', 'library', 'sync', 'keyboard', 'workspaces']);
+    ).toEqual(['settings', 'library', 'sync', 'workspaces']);
   });
 
   it('keeps settings visible and allows hiding the library', () => {
@@ -102,26 +98,24 @@ describe('activity bar prefs', () => {
     const entries = normalizeActivityBarEntries([
       { id: 'library', visible: true },
       { id: 'sync', visible: true },
-      { id: 'keyboard', visible: true },
       { id: 'settings', visible: true },
     ]);
     expect(
       reorderActivityBarEntry(entries, 'settings', 'sync').map(
         entry => entry.id,
       ),
-    ).toEqual(['library', 'settings', 'sync', 'keyboard', 'workspaces']);
+    ).toEqual(['library', 'settings', 'sync', 'workspaces']);
   });
 
   it('places an entry at an index and no-ops when unchanged', () => {
     const entries = normalizeActivityBarEntries([
       { id: 'library', visible: true },
       { id: 'sync', visible: true },
-      { id: 'keyboard', visible: true },
       { id: 'settings', visible: true },
     ]);
     expect(
       placeActivityBarEntry(entries, 'settings', 1).map(entry => entry.id),
-    ).toEqual(['library', 'settings', 'sync', 'keyboard', 'workspaces']);
+    ).toEqual(['library', 'settings', 'sync', 'workspaces']);
     expect(placeActivityBarEntry(entries, 'library', 0)).toBe(entries);
   });
 
@@ -133,7 +127,16 @@ describe('activity bar prefs', () => {
     ]);
     expect(
       moveActivityBarEntry(entries, 'sync', -1).map(entry => entry.id),
-    ).toEqual(['sync', 'library', 'settings', 'keyboard', 'workspaces']);
+    ).toEqual(['sync', 'library', 'settings', 'workspaces']);
+  });
+
+  it('treats settings as a view for startup fallback', () => {
+    expect(
+      firstVisibleActivityView([
+        { id: 'library', visible: false },
+        { id: 'settings', visible: true },
+      ]),
+    ).toBe('settings');
   });
 
   it('picks the first visible view', () => {
@@ -142,7 +145,7 @@ describe('activity bar prefs', () => {
         { id: 'sync', visible: true },
         { id: 'library', visible: true },
       ]),
-    ).toBe('library');
+    ).toBe('sync');
     expect(
       firstVisibleActivityView(
         [
@@ -152,8 +155,36 @@ describe('activity bar prefs', () => {
         ['reader'],
       ),
     ).toBe('reader');
+    expect(firstVisibleActivityView([{ id: 'sync', visible: true }])).toBe(
+      'sync',
+    );
+  });
+
+  it('rejects hidden or unknown current views when resolving active view', () => {
+    const entries = [
+      { id: 'library', visible: false },
+      { id: 'reader', visible: true },
+      { id: 'sync', visible: true },
+    ];
+    expect(isActiveActivityViewAllowed('library', entries, ['reader'])).toBe(
+      false,
+    );
+    expect(isActiveActivityViewAllowed('reader', entries, ['reader'])).toBe(
+      true,
+    );
     expect(
-      firstVisibleActivityView([{ id: 'sync', visible: true }]),
+      resolveActiveActivityView({
+        currentView: 'library',
+        entries,
+        pluginViewIds: ['reader'],
+      }),
+    ).toBe('reader');
+    expect(
+      resolveActiveActivityView({
+        currentView: 'reader',
+        entries,
+        pluginViewIds: ['reader'],
+      }),
     ).toBeNull();
   });
 });

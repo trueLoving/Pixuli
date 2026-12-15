@@ -52,6 +52,8 @@ describe('uiStore.openConfigModalForEdit (REF-312)', () => {
     useUIStore.getState().openSettingsModalForAddSource('github');
     const ui = useUIStore.getState();
     expect(ui.showSettingsModal).toBe(true);
+    expect(ui.currentView).toBe('settings');
+    expect(ui.activeMenu).toBe('settings');
     expect(ui.settingsSection).toBe('sync');
     expect(ui.settingsSyncAddOpen).toBe(true);
     expect(ui.settingsSyncPrefillPluginId).toBe('github');
@@ -63,6 +65,7 @@ describe('uiStore.openConfigModalForEdit (REF-312)', () => {
 
     const ui = useUIStore.getState();
     expect(ui.showSettingsModal).toBe(true);
+    expect(ui.currentView).toBe('settings');
     expect(ui.settingsSection).toBe('sync');
     expect(ui.editingSourceId).toBe('gt-edit-1');
     expect(ui.editingSourcePluginId).toBe('gitee');
@@ -75,5 +78,16 @@ describe('uiStore.openConfigModalForEdit (REF-312)', () => {
 
     expect(useAssetStore.getState().storageType).toBe('gitee');
     expect(useAssetStore.getState().storageConfig?.owner).toBe('sakura0922');
+  });
+
+  it('closeSettingsModal 回到资源库并清理向导态', () => {
+    useUIStore.getState().openSettingsModalForAddSource('github');
+    useUIStore.getState().closeSettingsModal();
+    const ui = useUIStore.getState();
+    expect(ui.showSettingsModal).toBe(false);
+    expect(ui.currentView).toBe('library');
+    expect(ui.activeMenu).toBe('library');
+    expect(ui.settingsSyncAddOpen).toBe(false);
+    expect(ui.settingsSyncPrefillPluginId).toBeNull();
   });
 });

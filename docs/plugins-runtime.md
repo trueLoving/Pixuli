@@ -27,7 +27,7 @@ SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置�
 
 | API                          | 用途                                                             |
 | ---------------------------- | ---------------------------------------------------------------- |
-| `ui.registerSettingsSection` | 设置侧栏分区（`SettingsModal` 合并渲染）                         |
+| `ui.registerSettingsSection` | 设置侧栏分区（`SettingsActivityView` 合并渲染）                  |
 | `ui.registerCommand`         | 命令 / 工具栏（App 按 placements 挂载）                          |
 | `ui.registerOverlay`         | 根级 Overlay（如导入 Host）；`PluginOverlaysHost` 渲染           |
 | `ui.registerLocales`         | 插件自有语言包；嵌到 `plugin.<pluginId>.*`，App i18n 合并        |

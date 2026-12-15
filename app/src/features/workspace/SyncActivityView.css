@@ -1,0 +1,76 @@
+.sync-activity {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.25rem 1.25rem 1.75rem;
+  background: var(--pix-bg, #fff);
+  color: var(--pix-fg, #111);
+}
+
+.sync-activity-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+}
+
+.sync-activity-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sync-activity-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.sync-activity-title-icon {
+  display: inline-flex;
+  color: var(--pix-fg-muted, #6b7280);
+}
+
+.sync-activity-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--pix-fg, #111);
+}
+
+.sync-activity-target {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--pix-fg-muted, #6b7280);
+}
+
+.sync-activity-settings-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  align-self: flex-start;
+  margin: 0;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.8125rem;
+  color: var(--pix-violet, #7c6cf0);
+  cursor: pointer;
+}
+
+.sync-activity-settings-link:hover {
+  text-decoration: underline;
+}
+
+.sync-activity-card {
+  border: 1px solid var(--pix-border, #e5e7eb);
+  border-radius: 0.75rem;
+  padding: 1rem 1.125rem;
+  background: #fff;
+}

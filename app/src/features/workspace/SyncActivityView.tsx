@@ -4,11 +4,10 @@ import {
   CloudDownload,
   CloudUpload,
   Loader2,
-  X,
+  RefreshCw,
+  Settings,
 } from 'lucide-react';
 import React, { useMemo } from 'react';
-import { useEscapeKey } from '@/ui';
-import { useI18n } from '@/i18n/useI18n';
 import { useAssetStore } from '@/features/library/assetStore';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { useUIStore } from '@/stores/uiStore';
@@ -17,6 +16,7 @@ import { runSyncWithFeedback } from './syncFeedback';
 import { formatSyncOutcome } from './syncOutcome';
 import { formatSyncTargetLabel } from './syncTargetLabel';
 import type { SyncPendingAction, SyncProgressPhase } from '@pixuli/core/vault';
+import './SyncActivityView.css';
 
 export type SyncDirectionChoice = 'pull' | 'push';
 
@@ -62,15 +62,17 @@ function phaseLabel(
 }
 
 /**
- * 同步面板：选方向 → 预览清单 → 进行中进度 → 结果明细。
- * 同步不锁库；进行中可关闭，活动栏仍显示忙碌，再打开可回看进度。
+ * Activity Bar 同步台：选方向 → 预览 → 进度 → 结果。
+ * 同步不锁库；进行中可切走，栏上仍显示忙碌，再进来可回看进度。
  */
-export const SyncDirectionModal: React.FC = () => {
-  const { t } = useI18n();
-  const isOpen = useUIStore(state => state.showSyncDirectionModal);
-  const closeSyncPanel = useWorkspaceStore(state => state.closeSyncPanel);
+export function SyncActivityView({
+  t,
+}: {
+  t: (key: string, params?: Record<string, string | number>) => string;
+}) {
   const loadSyncPreview = useWorkspaceStore(state => state.loadSyncPreview);
   const backToSyncChoose = useWorkspaceStore(state => state.backToSyncChoose);
+  const dismissSyncResult = useWorkspaceStore(state => state.dismissSyncResult);
   const syncing = useWorkspaceStore(state => state.syncing);
   const pendingPush = useWorkspaceStore(
     state => state.syncStatus?.pendingPush ?? 0,
@@ -80,6 +82,7 @@ export const SyncDirectionModal: React.FC = () => {
   const loadAssets = useAssetStore(state => state.loadAssets);
   const sources = useSourceStore(state => state.sources);
   const selectedSourceId = useSourceStore(state => state.selectedSourceId);
+  const openSettingsModal = useUIStore(state => state.openSettingsModal);
   const preferPush = pendingPush > 0;
   const activeSource = selectedSourceId
     ? sources.find(item => item.id === selectedSourceId)
@@ -101,21 +104,6 @@ export const SyncDirectionModal: React.FC = () => {
     return t('workspace.syncChooseTitle');
   }, [step, t]);
 
-  useEscapeKey(() => {
-    if (!isOpen) return;
-    if (step === 'preview' && !syncing) {
-      backToSyncChoose();
-      return;
-    }
-    if (step === 'running') {
-      closeSyncPanel();
-      return;
-    }
-    closeSyncPanel();
-  }, isOpen);
-
-  if (!isOpen) return null;
-
   const handleChoose = (next: SyncDirectionChoice) => {
     if (syncing) return;
     void loadSyncPreview(next);
@@ -131,53 +119,42 @@ export const SyncDirectionModal: React.FC = () => {
     }
   };
 
-  const canDismissOverlay =
-    step === 'choose' ||
-    step === 'preview' ||
-    step === 'result' ||
-    step === 'running';
-
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="sync-direction-title"
-      onClick={() => {
-        if (canDismissOverlay) closeSyncPanel();
-      }}
+      className="sync-activity"
+      role="region"
+      aria-labelledby="sync-activity-title"
     >
-      <div
-        className="relative flex max-h-[min(85vh,640px)] w-full max-w-lg flex-col overflow-hidden rounded-xl bg-white shadow-xl"
-        onClick={event => event.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4">
-          <h2
-            id="sync-direction-title"
-            className="text-lg font-semibold text-gray-900"
-          >
-            {title}
-          </h2>
+      <div className="sync-activity-inner">
+        <header className="sync-activity-header">
+          <div className="sync-activity-title-row">
+            <span className="sync-activity-title-icon" aria-hidden>
+              <RefreshCw size={18} />
+            </span>
+            <h2 id="sync-activity-title" className="sync-activity-title">
+              {title}
+            </h2>
+          </div>
+          <p className="sync-activity-target">
+            {t('workspace.syncTo', { target: targetLabel })}
+          </p>
           <button
             type="button"
-            onClick={() => closeSyncPanel()}
-            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-            aria-label={t('settings.close')}
+            className="sync-activity-settings-link"
+            onClick={() => openSettingsModal('sync')}
           >
-            <X size={20} />
+            <Settings size={14} aria-hidden />
+            {t('workspace.syncOpenSettings')}
           </button>
-        </div>
+        </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+        <div className="sync-activity-card">
           {step === 'choose' ? (
             <div className="space-y-3">
               <p className="text-sm text-gray-500">
                 {preferPush
                   ? t('workspace.syncChooseHintPending', { count: pendingPush })
                   : t('workspace.syncChooseHint')}
-              </p>
-              <p className="text-sm text-gray-800">
-                {t('workspace.syncTo', { target: targetLabel })}
               </p>
 
               {(preferPush
@@ -231,9 +208,7 @@ export const SyncDirectionModal: React.FC = () => {
           {step === 'preview' ? (
             <div className="space-y-4">
               <p className="text-sm text-gray-800">
-                {t('workspace.syncTo', { target: targetLabel })}
-                <span className="ml-2 text-gray-500">
-                  ·{' '}
+                <span className="text-gray-500">
                   {direction === 'push'
                     ? t('workspace.syncPushOption')
                     : t('workspace.syncPullOption')}
@@ -324,6 +299,31 @@ export const SyncDirectionModal: React.FC = () => {
                   ) : null}
                 </div>
               ) : null}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => backToSyncChoose()}
+                  disabled={syncing || Boolean(syncPanel?.previewLoading)}
+                  className="rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-40"
+                >
+                  {t('workspace.syncBack')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleConfirm()}
+                  disabled={
+                    syncing ||
+                    Boolean(syncPanel?.previewLoading) ||
+                    Boolean(syncPanel?.previewError) ||
+                    (direction === 'push' &&
+                      (preview?.pendingPush.length ?? 0) === 0)
+                  }
+                  className="rounded-lg bg-[var(--pix-violet,#7c6cf0)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
+                >
+                  {t('workspace.syncConfirm')}
+                </button>
+              </div>
             </div>
           ) : null}
 
@@ -444,49 +444,20 @@ export const SyncDirectionModal: React.FC = () => {
                   </ul>
                 </div>
               ) : null}
+
+              <div className="flex items-center justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => dismissSyncResult()}
+                  className="rounded-lg bg-[var(--pix-violet,#7c6cf0)] px-4 py-2 text-sm font-medium text-white hover:opacity-90"
+                >
+                  {t('workspace.dismiss')}
+                </button>
+              </div>
             </div>
           ) : null}
         </div>
-
-        {step === 'preview' ? (
-          <div className="flex items-center justify-end gap-2 border-t border-gray-200 px-5 py-3">
-            <button
-              type="button"
-              onClick={() => backToSyncChoose()}
-              disabled={syncing || Boolean(syncPanel?.previewLoading)}
-              className="rounded-lg px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-40"
-            >
-              {t('workspace.syncBack')}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleConfirm()}
-              disabled={
-                syncing ||
-                Boolean(syncPanel?.previewLoading) ||
-                Boolean(syncPanel?.previewError) ||
-                (direction === 'push' &&
-                  (preview?.pendingPush.length ?? 0) === 0)
-              }
-              className="rounded-lg bg-[var(--pix-violet,#7c6cf0)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
-            >
-              {t('workspace.syncConfirm')}
-            </button>
-          </div>
-        ) : null}
-
-        {step === 'result' ? (
-          <div className="flex items-center justify-end gap-2 border-t border-gray-200 px-5 py-3">
-            <button
-              type="button"
-              onClick={() => closeSyncPanel()}
-              className="rounded-lg bg-[var(--pix-violet,#7c6cf0)] px-4 py-2 text-sm font-medium text-white hover:opacity-90"
-            >
-              {t('workspace.dismiss')}
-            </button>
-          </div>
-        ) : null}
       </div>
     </div>
   );
-};
+}

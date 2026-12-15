@@ -4,8 +4,9 @@
  */
 
 import type { AppMainLayoutProps } from '@/hooks/useAppOrchestration';
-import type { VersionInfo } from '@/features/settings/version-info';
 import React, { useEffect } from 'react';
+import { SettingsActivityView } from '@/features/settings/SettingsActivityView';
+import { SyncActivityView } from '@/features/workspace/SyncActivityView';
 import { useRouteSync } from '@/hooks/useRouteSync';
 import { useI18n } from '@/i18n/useI18n';
 import { useSourceSelection } from '@/features/library/useSourceSelection';
@@ -17,8 +18,7 @@ import { AppMain } from './AppMain';
 import { AppSidebar } from './AppSidebar';
 import { WorkspaceShell } from './WorkspaceShell';
 import { WorkspaceWelcomeScreen } from './WorkspaceWelcomeScreen';
-
-declare const __VERSION_INFO__: VersionInfo;
+import './WorkspaceShell.css';
 
 interface MainLayoutProps extends AppMainLayoutProps {
   children: React.ReactNode;
@@ -44,26 +44,24 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   const localActive = isWorkspaceAvailable() && workspaceMode === 'local';
   const workspacePlatform = isWorkspaceAvailable();
   const showGlobalLoading = localActive ? workspaceLoading : loading;
+  const currentView = useUIStore(state => state.currentView);
+  const settingsViewOpen = currentView === 'settings';
+  const syncViewOpen = currentView === 'sync';
 
   useRouteSync();
 
   // 含选文件夹过程中的 loading：勿切到侧栏布局，否则系统选夹对话框背后会闪出设置/资源库
   const awaitingWorkspaceSetup = workspacePlatform && needsWorkspaceSetup();
 
-  // 欢迎页阶段不应叠着工作区设置/管理工作区弹窗
+  // 欢迎页选夹 loading 时收起设置/管理工作区，避免系统对话框背后残留
   useEffect(() => {
-    if (!awaitingWorkspaceSetup) return;
+    if (!awaitingWorkspaceSetup || !workspaceLoading) return;
     const ui = useUIStore.getState();
     if (ui.showSettingsModal) ui.closeSettingsModal();
     if (ui.showWorkspaceModal) ui.closeWorkspaceModal();
-  }, [awaitingWorkspaceSetup]);
+  }, [awaitingWorkspaceSetup, workspaceLoading]);
 
-  const modals = (
-    <MainLayoutModals
-      showGlobalLoading={showGlobalLoading}
-      versionInfo={__VERSION_INFO__}
-    />
-  );
+  const modals = <MainLayoutModals showGlobalLoading={showGlobalLoading} />;
 
   if (awaitingWorkspaceSetup) {
     return (
@@ -75,7 +73,13 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
           backgroundColor: 'var(--app-theme-background-primary, #ffffff)',
         }}
       >
-        <WorkspaceWelcomeScreen />
+        {settingsViewOpen ? (
+          <div className="activity-view-host min-h-0 flex-1">
+            <SettingsActivityView t={t} />
+          </div>
+        ) : (
+          <WorkspaceWelcomeScreen />
+        )}
         {modals}
       </div>
     );
@@ -117,7 +121,21 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         t={t}
       />
 
-      <AppMain>{children}</AppMain>
+      {settingsViewOpen ? (
+        <AppMain>
+          <div className="activity-view-host">
+            <SettingsActivityView t={t} />
+          </div>
+        </AppMain>
+      ) : syncViewOpen ? (
+        <AppMain>
+          <div className="activity-view-host">
+            <SyncActivityView t={t} />
+          </div>
+        </AppMain>
+      ) : (
+        <AppMain>{children}</AppMain>
+      )}
 
       {modals}
     </div>

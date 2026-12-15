@@ -1,4 +1,3 @@
-import type { VersionInfo } from '@/features/settings/version-info';
 import React, { Suspense, lazy } from 'react';
 import { FullScreenLoading, Toaster } from '@/ui';
 import { useSuspendLibraryShortcuts } from '@/features/library/useSuspendLibraryShortcuts';
@@ -8,24 +7,14 @@ import { useI18n } from '@/i18n/useI18n';
 import { useUIStore } from '@/stores/uiStore';
 import { WebBrowserChrome } from '@/platforms';
 
-const SettingsModal = lazy(() =>
-  import('@/features/settings/SettingsModal').then(m => ({
-    default: m.SettingsModal,
-  })),
-);
 const WorkspaceModal = lazy(() =>
   import('@/features/workspace/WorkspaceModal').then(m => ({
     default: m.WorkspaceModal,
   })),
 );
-const SyncDirectionModal = lazy(() =>
-  import('@/features/workspace/SyncDirectionModal').then(m => ({
-    default: m.SyncDirectionModal,
-  })),
-);
-const KeyboardHelpOverlay = lazy(() =>
-  import('@/features/keyboard/KeyboardHelpOverlay').then(m => ({
-    default: m.KeyboardHelpOverlay,
+const KeyboardHelpIpcBridge = lazy(() =>
+  import('@/features/keyboard/KeyboardHelpIpcBridge').then(m => ({
+    default: m.KeyboardHelpIpcBridge,
   })),
 );
 /** D2.15 前隐藏个人配置备份浮层；需要恢复时取消注释并挂载 */
@@ -42,14 +31,12 @@ const WorkspaceSwitcherOverlay = lazy(() =>
 
 interface MainLayoutModalsProps {
   showGlobalLoading: boolean;
-  versionInfo: VersionInfo;
 }
 
 const ModalFallback = () => null;
 
 export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
   showGlobalLoading,
-  versionInfo,
 }) => {
   const { t } = useI18n();
 
@@ -57,8 +44,6 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
     showSettingsModal,
     showWorkspaceModal,
     showSyncDirectionModal,
-    showKeyboardHelp,
-    closeSettingsModal,
     closeWorkspaceModal,
   } = useUIStore();
   // 欢迎页选夹时强制不渲染设置/工作区弹窗，避免系统对话框背后残留
@@ -72,28 +57,19 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
     settingsOpen ||
       workspaceOpen ||
       showSyncDirectionModal ||
-      showKeyboardHelp ||
       showWorkspaceSwitcher,
   );
 
   return (
     <>
       <Suspense fallback={<ModalFallback />}>
-        <SettingsModal
-          isOpen={settingsOpen}
-          onClose={closeSettingsModal}
-          t={t}
-          versionInfo={versionInfo}
-        />
-
         <WorkspaceModal
           isOpen={workspaceOpen}
           onClose={closeWorkspaceModal}
           t={t}
         />
 
-        <SyncDirectionModal />
-        <KeyboardHelpOverlay />
+        <KeyboardHelpIpcBridge />
         <WorkspaceSwitcherOverlay />
       </Suspense>
 
