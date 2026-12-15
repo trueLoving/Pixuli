@@ -6,7 +6,7 @@ import {
 import { operationLogLocaleResources } from './locales';
 import { useLogStore } from './logStore';
 import {
-  OPERATION_LOG_SETTINGS_SECTION_ID,
+  OPERATION_LOG_ACTIVITY_VIEW_ID,
   operationLogManifest,
 } from './manifest';
 import {
@@ -85,4 +85,4 @@ export function createOperationLogRuntimePlugin(): RuntimePlugin {
   };
 }
 
-export { OPERATION_LOG_SETTINGS_SECTION_ID };
+export { OPERATION_LOG_ACTIVITY_VIEW_ID };

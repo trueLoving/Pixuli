@@ -1,6 +1,6 @@
 /** 纯逻辑入口（勿从此导出 React / runtime） */
 export {
-  OPERATION_LOG_SETTINGS_SECTION_ID,
+  OPERATION_LOG_ACTIVITY_VIEW_ID,
   operationLogManifest,
 } from './manifest';
 export type { OperationLogAddPayload } from './types';

@@ -36,6 +36,7 @@ export type { PluginHostApi, PluginHostService } from './host';
 export { createPluginHostApi } from './host';
 export type {
   PluginAppApi,
+  PluginDownloadDestination,
   PluginPlatform,
   PluginWorkspaceSnapshot,
 } from './app';

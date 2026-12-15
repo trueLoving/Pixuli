@@ -14,6 +14,8 @@
   "tokenRotated": "已更换访问口令（请重新复制链接）",
   "statusRunning": "共享中",
   "statusStopped": "未开启",
+  "idleTitle": "开启后即可扫码连接",
+  "idleHint": "同一 Wi‑Fi 下的手机可用浏览器浏览并下载；整理与删除仍在各自本机库完成。",
   "token": "口令",
   "urls": "访问链接",
   "qrTitle": "扫码连接",
@@ -55,6 +57,5 @@
   "importConfirmReplace": "清空并导入",
   "importing": "正在导入…",
   "importDone": "已导入 {{imported}} 个（跳过 {{skipped}}，失败 {{failed}}，清空 {{removed}}）",
-  "importFailed": "导入转移包失败",
-  "menuLabel": "局域网共享"
+  "importFailed": "导入转移包失败"
 }

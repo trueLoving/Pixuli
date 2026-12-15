@@ -15,7 +15,7 @@ import { useLogStore } from '../logStore';
 import { resetLogServiceForTests } from '../logService';
 
 describe('createOperationLogRuntimePlugin', () => {
-  it('registers settings section and records via events', async () => {
+  it('registers activity view and records via events', async () => {
     resetLogServiceForTests();
     useLogStore.setState({
       logs: [],
@@ -26,14 +26,16 @@ describe('createOperationLogRuntimePlugin', () => {
     });
 
     const ui = createEmptyPluginUiHost();
+    const registerActivityView = vi.fn();
     const registerSettingsSection = vi.fn();
     const registerLocales = vi.fn();
-    const unregisterSettingsSection = vi.fn(() => true);
+    const unregisterActivityView = vi.fn(() => true);
     const unregisterLocales = vi.fn(() => false);
     Object.assign(ui, {
+      registerActivityView,
       registerSettingsSection,
       registerLocales,
-      unregisterSettingsSection,
+      unregisterActivityView,
       unregisterLocales,
     });
 
@@ -52,7 +54,13 @@ describe('createOperationLogRuntimePlugin', () => {
       app: createEmptyPluginAppApi('web'),
     });
 
-    expect(registerSettingsSection).toHaveBeenCalled();
+    expect(registerActivityView).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'feature.operation-log',
+        pluginId: 'feature.operation-log',
+      }),
+    );
+    expect(registerSettingsSection).not.toHaveBeenCalled();
     expect(registerLocales).toHaveBeenCalled();
 
     events.emit(PLUGIN_EVENT.operationLogAdd, {
@@ -71,7 +79,9 @@ describe('createOperationLogRuntimePlugin', () => {
     ).toBe(true);
 
     await plugin.onunload?.();
-    expect(unregisterSettingsSection).toHaveBeenCalled();
+    expect(unregisterActivityView).toHaveBeenCalledWith(
+      'feature.operation-log',
+    );
     expect(unregisterLocales).toHaveBeenCalled();
 
     const before = useLogStore.getState().logs.length;

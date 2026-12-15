@@ -10,19 +10,21 @@ import { createStoragePluginRegistry } from '@pixuli/core/plugins';
 import { createLanShareRuntimePlugin } from '../runtimePlugin';
 
 describe('createLanShareRuntimePlugin', () => {
-  it('registers feature settings + host service on load', async () => {
+  it('registers activity view + host service on load (no settings section)', async () => {
     const ui = createEmptyPluginUiHost();
+    const registerActivityView = vi.fn();
     const registerSettingsSection = vi.fn();
     const registerCommand = vi.fn();
     const registerOverlay = vi.fn();
-    const unregisterSettingsSection = vi.fn(() => true);
+    const unregisterActivityView = vi.fn(() => true);
     const unregisterCommand = vi.fn(() => true);
     const unregisterOverlay = vi.fn(() => true);
     Object.assign(ui, {
+      registerActivityView,
       registerSettingsSection,
       registerCommand,
       registerOverlay,
-      unregisterSettingsSection,
+      unregisterActivityView,
       unregisterCommand,
       unregisterOverlay,
     });
@@ -42,14 +44,25 @@ describe('createLanShareRuntimePlugin', () => {
       app: createEmptyPluginAppApi('desktop'),
     });
 
-    expect(registerSettingsSection).toHaveBeenCalled();
-    expect(registerCommand).toHaveBeenCalled();
+    expect(registerActivityView).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'feature.lan-share',
+        pluginId: 'feature.lan-share',
+      }),
+    );
+    expect(registerSettingsSection).not.toHaveBeenCalled();
+    expect(registerCommand).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'feature.lan-share.import',
+        placements: ['commandPalette'],
+      }),
+    );
     expect(registerOverlay).toHaveBeenCalled();
     expect(host.listServiceIds()).toContain('lan-share');
 
     await plugin.onunload?.();
     expect(host.listServiceIds()).not.toContain('lan-share');
-    expect(unregisterSettingsSection).toHaveBeenCalled();
+    expect(unregisterActivityView).toHaveBeenCalledWith('feature.lan-share');
     expect(unregisterCommand).toHaveBeenCalled();
     expect(unregisterOverlay).toHaveBeenCalled();
   });

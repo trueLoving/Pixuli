@@ -51,10 +51,10 @@ packages/plugin-ext-notes/ → @pixuli/ext-notes（外部安装，仅 Desktop / 
   Loader；设置内插件管理）
 - UI 槽位：`app/src/plugins/uiRegistry` + `contribute*`（preview / thumbnail /
   editor / process / settings / command；core 无 React）
-- Feature：`@pixuli/feature-lan-share`（settings / command / overlay / host；经
+- Feature：`@pixuli/feature-lan-share`（Activity / command / overlay / host；经
   `PluginApi.app`；`manifest.platforms`
-  自声明）；`@pixuli/feature-operation-log` （settings；经
-  `PLUGIN_EVENT.operationLogAdd` 写入）
+  自声明）；`@pixuli/feature-operation-log`（Activity；经
+  `PLUGIN_EVENT.operationLogAdd` 写入 / `app.downloadTextFile` 导出）
 - 激活存储：`storageType` + `storageConfig`（非 github/gitee 双轨）
 - 说明：[docs/plugins-runtime.md](docs/plugins-runtime.md)
 

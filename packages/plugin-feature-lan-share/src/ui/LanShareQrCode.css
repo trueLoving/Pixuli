@@ -8,9 +8,10 @@
 
 .lan-share-qr-image {
   display: block;
-  border-radius: 0.5rem;
-  border: 1px solid #e5e7eb;
+  border-radius: 0.65rem;
+  border: 1px solid var(--pix-border, #e5e7eb);
   background: #fff;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--pix-fg, #111) 8%, transparent);
 }
 
 .lan-share-qr-caption {
@@ -19,12 +20,12 @@
   text-align: center;
   font-size: 0.7rem;
   line-height: 1.35;
-  color: #6b7280;
+  color: var(--pix-fg-muted, #6b7280);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .lan-share-qr--loading {
-  border-radius: 0.5rem;
-  border: 1px dashed #e5e7eb;
-  background: #f9fafb;
+  border-radius: 0.65rem;
+  border: 1px dashed var(--pix-border, #e5e7eb);
+  background: var(--pix-bg-subtle, #f9fafb);
 }
