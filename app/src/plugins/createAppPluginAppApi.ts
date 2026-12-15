@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type {
   PluginAppApi,
   PluginWorkspaceSnapshot,
@@ -14,6 +15,7 @@ import {
   getWorkspaceVault,
 } from '@/features/workspace/workspaceRuntime';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
+import { downloadAssetOnPlatform } from '@/platforms/openAsset';
 import { getPlatform } from '@/platforms/platform';
 import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
 import { useUIStore } from '@/stores/uiStore';
@@ -112,5 +114,17 @@ export function createAppPluginAppApi(): PluginAppApi {
     getSyncEngine: () => getWorkspaceSyncEngine(),
     loadPluginData,
     savePluginData,
+    downloadTextFile: async ({ name, content, mimeType }) => {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      try {
+        const platform = getPlatform();
+        await downloadAssetOnPlatform(platform, { name, url });
+        if (platform !== 'mobile') return 'browser';
+        return Capacitor.getPlatform() === 'ios' ? 'documents' : 'downloads';
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    },
   };
 }

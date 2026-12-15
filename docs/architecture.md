@@ -149,10 +149,10 @@ Token 与连接配置仅存客户端。
   `0.0.0.0`），复用包内 helpers / Vault 视图 / `renderLanShareBrowserPage`
 - 导出：`POST /api/export`、`POST /api/export/library` → zip + ticket；IPC
   `lanShare:prepareLibrarySync` 生成 `pixuli://…&s=replace&sync=1` 深链
-- 导入：包内 `importTransferPackage` + overlay
-  `TransferImportHost`（工具栏 command / 设置 / 深链 / 拖放）
-- Preload：`lanShareAPI`、`pixuliDeepLink`；设置分区 / toolbar command /
-  overlay 由插件贡献，App 只按 registry 挂载
+- 导入：包内 `importTransferPackage` + overlay `TransferImportHost`（Activity
+  / 深链 / 拖放）
+- Preload：`lanShareAPI`、`pixuliDeepLink`；Activity 视图 / commandPalette
+  command / overlay 由插件贡献，App 只按 registry 挂载（无设置分区）
 - 安全：口令；拒绝 `..`；不暴露 `.pixuli` / `.git` / `.metadata`
   目录浏览；票据 TTL
 - 退出应用或插件 `onunload` 时停止服务
@@ -164,7 +164,10 @@ Token 与连接配置仅存客户端。
 - 包：`@pixuli/feature-operation-log`（`feature.operation-log`；全平台；默认开）
 - 契约仍在 `@pixuli/core/operation-log`；UI / store / localStorage 适配在插件包
 - App 库突变经 `PLUGIN_EVENT.operationLogAdd` emit；插件关闭则无订阅、不记录
-- 设置分区经 `registerSettingsSection`；版本页不再嵌日志区块
+- Activity 视图经 `registerActivityView`（无设置分区）；导出经
+  `PluginApi.app.downloadTextFile`（Android「下载」/ iOS「文稿」/
+  Web·Desktop 浏览器下载）
+- 版本页不再嵌日志区块
 
 ---
 

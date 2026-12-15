@@ -35,5 +35,6 @@ export function createDeferredPluginAppApi(): PluginAppApi {
     loadPluginData: pluginId => getPluginAppApi().loadPluginData(pluginId),
     savePluginData: (pluginId, data) =>
       getPluginAppApi().savePluginData(pluginId, data),
+    downloadTextFile: options => getPluginAppApi().downloadTextFile(options),
   };
 }

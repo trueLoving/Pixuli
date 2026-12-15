@@ -21,8 +21,6 @@ import { isStoragePluginRegistered } from '../storage/registry';
 import { useAssetStore } from '@/features/library/assetStore';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { syncRepoConfigToAssetStore } from '@/features/settings/syncSourceRepoToAssetStore';
-import { OPERATION_LOG_SETTINGS_SECTION_ID } from '@pixuli/feature-operation-log';
-import { uiRegistry } from '@/plugins/uiRegistry';
 import { create } from 'zustand';
 
 export type EditingSourceRepoConfig = Pick<
@@ -119,7 +117,6 @@ interface UIState {
   /** 结束同步向导编辑态（清除 editingSource*） */
   closeConfigModal: () => void;
   openVersionInfo: () => void;
-  openOperationLog: () => void;
   openSettingsModal: (section?: SettingsSection) => void;
   closeSettingsModal: () => void;
   openSyncDirectionModal: () => void;
@@ -261,19 +258,6 @@ export const useUIStore = create<UIState>(set => ({
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     }),
-  openOperationLog: () => {
-    const sectionAvailable = uiRegistry
-      .listSettingsSections()
-      .some(section => section.id === OPERATION_LOG_SETTINGS_SECTION_ID);
-    set({
-      showSettingsModal: true,
-      settingsSection: sectionAvailable
-        ? OPERATION_LOG_SETTINGS_SECTION_ID
-        : 'plugins',
-      settingsSyncAddOpen: false,
-      settingsSyncPrefillPluginId: null,
-    });
-  },
   openSettingsModal: (section = 'language') =>
     set({
       showSettingsModal: true,

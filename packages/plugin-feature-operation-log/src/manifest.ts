@@ -1,8 +1,8 @@
 export const operationLogManifest = {
   id: 'feature.operation-log',
   name: 'Operation Log',
-  version: '0.1.0',
+  version: '0.2.0',
 } as const;
 
-/** 设置分区 id（与 contribute 注册一致） */
-export const OPERATION_LOG_SETTINGS_SECTION_ID = operationLogManifest.id;
+/** Activity 视图 id（与 contribute 注册一致） */
+export const OPERATION_LOG_ACTIVITY_VIEW_ID = operationLogManifest.id;

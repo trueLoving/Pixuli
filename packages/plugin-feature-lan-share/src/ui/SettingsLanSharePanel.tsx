@@ -1,4 +1,11 @@
-import { Archive, Copy, RefreshCw, Share2, Wifi } from 'lucide-react';
+import {
+  Archive,
+  Copy,
+  RefreshCw,
+  Share2,
+  StopCircle,
+  Wifi,
+} from 'lucide-react';
 import { lanLocale } from '../locales/keys';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { requireLanSharePluginApp } from '../pluginApp';
@@ -12,10 +19,10 @@ interface SettingsLanSharePanelProps {
 }
 
 function isLanShareAvailable(): boolean {
-  // 设置分区已由插件 platforms 过滤；此处只看 Host IPC 是否存在
   return typeof window !== 'undefined' && Boolean(window.lanShareAPI);
 }
 
+/** Activity 主界面工作台 */
 export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   t,
 }) => {
@@ -162,22 +169,44 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
 
   if (!available) {
     return (
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-gray-900">
-          {t(lanLocale('title'))}
-        </h3>
-        <p className="text-sm text-gray-500">{t(lanLocale('desktopOnly'))}</p>
+      <div className="lan-share-activity-inner">
+        <header className="lan-share-header">
+          <div className="lan-share-title-row">
+            <span className="lan-share-title-icon" aria-hidden>
+              <Wifi size={18} />
+            </span>
+            <h2 className="lan-share-title">{t(lanLocale('title'))}</h2>
+          </div>
+        </header>
+        <div className="lan-share-empty" role="status">
+          <p>{t(lanLocale('desktopOnly'))}</p>
+          <button
+            type="button"
+            className="pix-btn-secondary min-h-10 px-3"
+            onClick={() => openTransferImport()}
+          >
+            <Archive size={14} aria-hidden />
+            {t(lanLocale('importPick'))}
+          </button>
+        </div>
       </div>
     );
   }
 
   if (!workspaceLocalActive) {
     return (
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-gray-900">
-          {t(lanLocale('title'))}
-        </h3>
-        <p className="text-sm text-gray-500">{t(lanLocale('needsLocal'))}</p>
+      <div className="lan-share-activity-inner">
+        <header className="lan-share-header">
+          <div className="lan-share-title-row">
+            <span className="lan-share-title-icon" aria-hidden>
+              <Wifi size={18} />
+            </span>
+            <h2 className="lan-share-title">{t(lanLocale('title'))}</h2>
+          </div>
+        </header>
+        <div className="lan-share-empty" role="status">
+          <p>{t(lanLocale('needsLocal'))}</p>
+        </div>
       </div>
     );
   }
@@ -185,35 +214,28 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   const running = Boolean(status?.running);
 
   return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-          <Wifi size={16} aria-hidden />
-          {t(lanLocale('title'))}
-        </h3>
-        <p className="text-sm text-gray-500">{t(lanLocale('hint'))}</p>
-        <p className="text-xs text-gray-400">{t(lanLocale('readOnlyNote'))}</p>
-        <p className="text-xs text-gray-400">{t(lanLocale('clientHint'))}</p>
-      </div>
+    <div className="lan-share-activity-inner">
+      <header className="lan-share-header">
+        <div className="lan-share-header-top">
+          <div className="lan-share-title-row">
+            <span className="lan-share-title-icon" aria-hidden>
+              <Wifi size={18} />
+            </span>
+            <h2 className="lan-share-title">{t(lanLocale('title'))}</h2>
+            <span
+              className={`lan-share-status ${running ? 'lan-share-status--on' : 'lan-share-status--off'}`}
+            >
+              {running
+                ? `${t(lanLocale('statusRunning'))}${status?.port != null ? ` · :${status.port}` : ''}`
+                : t(lanLocale('statusStopped'))}
+            </span>
+          </div>
+        </div>
+        <p className="lan-share-lead">{t(lanLocale('hint'))}</p>
+        <p className="lan-share-footnote">{t(lanLocale('readOnlyNote'))}</p>
+      </header>
 
-      <div className="rounded-lg border border-dashed border-gray-300 bg-white p-3">
-        <p className="text-sm text-gray-700">
-          {t(lanLocale('importShortcutHint'))}
-        </p>
-        <button
-          type="button"
-          className="pix-btn-secondary mt-2 min-h-10 px-3"
-          onClick={() => {
-            requireLanSharePluginApp().closeSettingsModal();
-            openTransferImport();
-          }}
-        >
-          <Archive size={14} aria-hidden />
-          {t(lanLocale('importPick'))}
-        </button>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
+      <div className="lan-share-toolbar">
         {running ? (
           <button
             type="button"
@@ -221,6 +243,7 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
             onClick={() => void handleStop()}
             className="pix-btn-secondary min-h-10 px-3 disabled:opacity-60"
           >
+            <StopCircle size={14} aria-hidden />
             {t(lanLocale('stop'))}
           </button>
         ) : (
@@ -243,49 +266,44 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
           <RefreshCw size={14} aria-hidden />
           {t(lanLocale('rotateToken'))}
         </button>
+        <span className="lan-share-toolbar-spacer" aria-hidden />
+        <button
+          type="button"
+          className="pix-btn-secondary min-h-10 px-3"
+          onClick={() => openTransferImport()}
+        >
+          <Archive size={14} aria-hidden />
+          {t(lanLocale('importPick'))}
+        </button>
       </div>
 
-      {running && status ? (
-        <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
-          <div className="text-sm text-gray-700">
-            <span className="font-medium">{t(lanLocale('statusRunning'))}</span>
-            {status.port != null ? ` · :${status.port}` : null}
-          </div>
-          {status.token ? (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-gray-500">{t(lanLocale('token'))}</span>
-              <code className="rounded bg-white px-2 py-0.5 font-mono text-gray-900">
-                {status.token}
-              </code>
-              <button
-                type="button"
-                className="pix-link inline-flex items-center gap-1"
-                onClick={() => void copyText(status.token!)}
-              >
-                <Copy size={14} aria-hidden />
-                {t(lanLocale('copy'))}
-              </button>
-            </div>
-          ) : null}
-          {status.urls.length === 0 ? (
-            <p className="text-sm text-gray-500">
-              {t(lanLocale('noLanAddress'))}
-            </p>
-          ) : (
-            <>
-              <div className="flex flex-col items-center gap-2 rounded-md bg-white p-3">
-                <p className="text-sm font-medium text-gray-800">
-                  {t(lanLocale('qrTitle'))}
-                </p>
-                <p className="text-center text-xs text-gray-500">
-                  {t(lanLocale('qrHint'))}
-                </p>
-                {qrUrl ? <LanShareQrCode url={qrUrl} label={qrUrl} /> : null}
+      {!running ? (
+        <div className="lan-share-idle">
+          <p className="lan-share-idle-title">{t(lanLocale('idleTitle'))}</p>
+          <p className="lan-share-card-hint">{t(lanLocale('idleHint'))}</p>
+        </div>
+      ) : status ? (
+        <div className="lan-share-grid">
+          <section
+            className="lan-share-card lan-share-qr-panel"
+            aria-label={t(lanLocale('qrTitle'))}
+          >
+            <h3 className="lan-share-card-title">{t(lanLocale('qrTitle'))}</h3>
+            <p className="lan-share-card-hint">{t(lanLocale('qrHint'))}</p>
+            {status.urls.length === 0 ? (
+              <p className="lan-share-card-hint">
+                {t(lanLocale('noLanAddress'))}
+              </p>
+            ) : (
+              <>
+                {qrUrl ? (
+                  <LanShareQrCode url={qrUrl} label={qrUrl} size={200} />
+                ) : null}
                 {status.urls.length > 1 ? (
-                  <label className="flex w-full flex-col gap-1 text-xs text-gray-600">
+                  <label className="lan-share-select-label">
                     <span>{t(lanLocale('qrSelectUrl'))}</span>
                     <select
-                      className="min-h-9 rounded-md border border-gray-300 bg-white px-2 text-sm text-gray-900"
+                      className="lan-share-select"
                       value={qrUrl}
                       onChange={event => setSelectedUrl(event.target.value)}
                     >
@@ -297,84 +315,116 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
                     </select>
                   </label>
                 ) : null}
-              </div>
-
-              <div className="pix-panel-soft space-y-2 rounded-md p-3">
-                <p className="text-sm font-medium text-gray-800">
-                  {t(lanLocale('librarySyncTitle'))}
-                </p>
-                <p className="text-xs text-gray-500">
-                  {t(lanLocale('librarySyncHint'))}
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void handlePrepareLibrarySync()}
-                  className="pix-btn-primary min-h-10 px-3 disabled:opacity-60"
-                >
-                  <Share2 size={14} aria-hidden />
-                  {t(lanLocale('librarySyncPrepare'))}
-                </button>
-                {matchedSyncDeepLink ? (
-                  <div className="flex flex-col items-center gap-2 pt-1">
-                    {syncItemCount != null ? (
-                      <p className="text-xs text-gray-600">
-                        {t(lanLocale('librarySyncReady'), {
-                          count: syncItemCount,
-                        })}
-                      </p>
-                    ) : null}
-                    <LanShareQrCode
-                      url={matchedSyncDeepLink}
-                      label={matchedSyncDeepLink}
-                    />
-                    <p className="text-center text-xs text-amber-700">
-                      {t(lanLocale('librarySyncWarn'))}
-                    </p>
-                    <button
-                      type="button"
-                      className="pix-link inline-flex items-center gap-1"
-                      onClick={() => void copyText(matchedSyncDeepLink)}
-                    >
-                      <Copy size={14} aria-hidden />
-                      {t(lanLocale('copy'))}
-                    </button>
-                  </div>
+                {qrUrl ? (
+                  <button
+                    type="button"
+                    className="pix-link inline-flex items-center gap-1"
+                    onClick={() => void copyText(qrUrl)}
+                  >
+                    <Copy size={14} aria-hidden />
+                    {t(lanLocale('copy'))}
+                  </button>
                 ) : null}
-              </div>
+              </>
+            )}
+          </section>
 
-              <div className="space-y-2">
-                <div className="text-sm font-medium text-gray-800">
-                  {t(lanLocale('urls'))}
+          <div className="lan-share-side">
+            <section
+              className="lan-share-card"
+              aria-label={t(lanLocale('token'))}
+            >
+              {status.token ? (
+                <div className="lan-share-meta-row">
+                  <span className="lan-share-meta-label">
+                    {t(lanLocale('token'))}
+                  </span>
+                  <code className="lan-share-token">{status.token}</code>
+                  <button
+                    type="button"
+                    className="pix-link inline-flex items-center gap-1"
+                    onClick={() => void copyText(status.token!)}
+                  >
+                    <Copy size={14} aria-hidden />
+                    {t(lanLocale('copy'))}
+                  </button>
                 </div>
-                <ul className="space-y-2">
-                  {status.urls.map(url => (
-                    <li
-                      key={url}
-                      className="flex flex-wrap items-start gap-2 break-all rounded-md bg-white px-2 py-2 text-sm text-gray-800"
-                    >
-                      <span className="min-w-0 flex-1 font-mono text-xs">
-                        {url}
-                      </span>
-                      <button
-                        type="button"
-                        className="pix-link inline-flex shrink-0 items-center gap-1"
-                        onClick={() => void copyText(url)}
-                      >
-                        <Copy size={14} aria-hidden />
-                        {t(lanLocale('copy'))}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </>
-          )}
-          <p className="text-xs text-gray-500">{t(lanLocale('clientHint'))}</p>
+              ) : null}
+
+              {status.urls.length > 0 ? (
+                <div className="lan-share-url-block">
+                  <h3 className="lan-share-card-title">
+                    {t(lanLocale('urls'))}
+                  </h3>
+                  <ul className="lan-share-url-list">
+                    {status.urls.map(url => (
+                      <li key={url} className="lan-share-url-item">
+                        <span className="lan-share-url-text">{url}</span>
+                        <button
+                          type="button"
+                          className="pix-link inline-flex shrink-0 items-center gap-1"
+                          onClick={() => void copyText(url)}
+                        >
+                          <Copy size={14} aria-hidden />
+                          {t(lanLocale('copy'))}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </section>
+
+            <section
+              className="lan-share-card"
+              aria-label={t(lanLocale('librarySyncTitle'))}
+            >
+              <h3 className="lan-share-card-title">
+                {t(lanLocale('librarySyncTitle'))}
+              </h3>
+              <p className="lan-share-card-hint">
+                {t(lanLocale('librarySyncHint'))}
+              </p>
+              <button
+                type="button"
+                disabled={busy || status.urls.length === 0}
+                onClick={() => void handlePrepareLibrarySync()}
+                className="pix-btn-primary min-h-10 px-3 disabled:opacity-60"
+              >
+                <Share2 size={14} aria-hidden />
+                {t(lanLocale('librarySyncPrepare'))}
+              </button>
+              {matchedSyncDeepLink ? (
+                <div className="lan-share-sync-ready">
+                  {syncItemCount != null ? (
+                    <p className="lan-share-card-hint">
+                      {t(lanLocale('librarySyncReady'), {
+                        count: syncItemCount,
+                      })}
+                    </p>
+                  ) : null}
+                  <LanShareQrCode
+                    url={matchedSyncDeepLink}
+                    label={matchedSyncDeepLink}
+                    size={168}
+                  />
+                  <p className="lan-share-warn">
+                    {t(lanLocale('librarySyncWarn'))}
+                  </p>
+                  <button
+                    type="button"
+                    className="pix-link inline-flex items-center gap-1"
+                    onClick={() => void copyText(matchedSyncDeepLink)}
+                  >
+                    <Copy size={14} aria-hidden />
+                    {t(lanLocale('copy'))}
+                  </button>
+                </div>
+              ) : null}
+            </section>
+          </div>
         </div>
-      ) : (
-        <p className="text-sm text-gray-500">{t(lanLocale('statusStopped'))}</p>
-      )}
+      ) : null}
     </div>
   );
 };

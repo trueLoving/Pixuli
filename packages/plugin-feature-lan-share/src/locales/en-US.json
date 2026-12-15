@@ -14,6 +14,8 @@
   "tokenRotated": "Access token rotated — copy the link again",
   "statusRunning": "Sharing",
   "statusStopped": "Not sharing",
+  "idleTitle": "Start sharing to show a QR code",
+  "idleHint": "Phones on the same Wi‑Fi can browse and download in a browser. Edit or delete stays on each device’s own library.",
   "token": "Token",
   "urls": "Links",
   "qrTitle": "Scan to connect",
@@ -55,6 +57,5 @@
   "importConfirmReplace": "Clear and import",
   "importing": "Importing…",
   "importDone": "Imported {{imported}} (skipped {{skipped}}, failed {{failed}}, cleared {{removed}})",
-  "importFailed": "Failed to import transfer pack",
-  "menuLabel": "LAN share"
+  "importFailed": "Failed to import transfer pack"
 }

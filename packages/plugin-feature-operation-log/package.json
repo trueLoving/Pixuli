@@ -1,6 +1,6 @@
 {
   "name": "@pixuli/feature-operation-log",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Pixuli Feature：操作日志（旁路可观测）",

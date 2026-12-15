@@ -11,6 +11,9 @@ export interface PluginWorkspaceSnapshot {
   workspaceRootPath: string | null;
 }
 
+/** 壳侧「导出到本机」落点（供 UI 文案） */
+export type PluginDownloadDestination = 'browser' | 'downloads' | 'documents';
+
 /**
  * App 注入的通用壳能力（非插件专用 bridge）。
  * Feature / Kind 经 PluginApi.app 使用，避免 App 按 pluginId 特判。
@@ -33,6 +36,15 @@ export interface PluginAppApi {
   loadPluginData(pluginId: string): Promise<unknown | null>;
   /** 写本插件在当前工作区的配置；无活动工作区时抛错 */
   savePluginData(pluginId: string, data: unknown): Promise<void>;
+  /**
+   * 将文本内容保存到本机下载目标（Web/Desktop 浏览器下载；
+   * Android「下载」；iOS「文稿」）。
+   */
+  downloadTextFile(options: {
+    name: string;
+    content: string;
+    mimeType: string;
+  }): Promise<PluginDownloadDestination>;
 }
 
 const EMPTY_SNAPSHOT: PluginWorkspaceSnapshot = {
@@ -65,6 +77,7 @@ export function createEmptyPluginAppApi(
     savePluginData: async () => {
       throw new Error('PluginAppApi.savePluginData is not available');
     },
+    downloadTextFile: async () => 'browser',
   };
 }
 

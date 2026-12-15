@@ -36,8 +36,13 @@ describe('app plugin runtime', () => {
         ?.enabled,
     ).toBe(false);
     expect(
-      uiRegistry.resolveSettingsSection('feature.operation-log')?.pluginId,
-    ).toBe('feature.operation-log');
+      uiRegistry
+        .listActivityViews()
+        .some(view => view.id === 'feature.operation-log'),
+    ).toBe(true);
+    expect(
+      uiRegistry.resolveSettingsSection('feature.operation-log'),
+    ).toBeUndefined();
     expect(uiRegistry.resolveConnectionFields('github')?.pluginId).toBe(
       'github',
     );
