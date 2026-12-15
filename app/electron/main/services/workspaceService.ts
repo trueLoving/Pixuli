@@ -120,6 +120,29 @@ export function registerWorkspaceHandlers() {
   });
 
   ipcMain.handle(
+    'workspace:copyFile',
+    (_event, fromRelativePath: string, toRelativePath: string) => {
+      if (!workspaceRoot) {
+        throw new Error('Workspace root is not set');
+      }
+      const fromAbs = resolveSafePath(workspaceRoot, fromRelativePath);
+      const toAbs = resolveSafePath(workspaceRoot, toRelativePath);
+      fs.mkdirSync(path.dirname(toAbs), { recursive: true });
+      fs.copyFileSync(fromAbs, toAbs);
+      return { ok: true };
+    },
+  );
+
+  ipcMain.handle('workspace:removeDir', (_event, relativePath: string) => {
+    if (!workspaceRoot) {
+      throw new Error('Workspace root is not set');
+    }
+    const abs = resolveSafePath(workspaceRoot, relativePath);
+    fs.rmSync(abs, { recursive: true, force: true });
+    return { ok: true };
+  });
+
+  ipcMain.handle(
     'workspace:listFiles',
     (_event, relativeDir: string, recursive?: boolean) => {
       if (!workspaceRoot) {

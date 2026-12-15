@@ -43,6 +43,27 @@ export class MemoryWorkspaceAdapter implements WorkspaceAdapter {
     this.files.delete(normalizeRelativePath(relativePath));
   }
 
+  async copyFile(
+    fromRelativePath: string,
+    toRelativePath: string,
+  ): Promise<void> {
+    const data = await this.readFile(fromRelativePath);
+    await this.writeFile(toRelativePath, data);
+  }
+
+  async removeDir(relativePath: string): Promise<void> {
+    const prefix = normalizeDirPrefix(relativePath);
+    if (!prefix) {
+      this.files.clear();
+      return;
+    }
+    for (const key of [...this.files.keys()]) {
+      if (key === prefix.slice(0, -1) || key.startsWith(prefix)) {
+        this.files.delete(key);
+      }
+    }
+  }
+
   async listFiles(
     relativeDir: string,
     options?: { recursive?: boolean },

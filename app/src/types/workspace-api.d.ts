@@ -10,6 +10,11 @@ interface WorkspaceAPI {
   readFile: (relativePath: string) => Promise<Uint8Array>;
   writeFile: (relativePath: string, data: Uint8Array) => Promise<{ ok: boolean }>;
   deleteFile: (relativePath: string) => Promise<{ ok: boolean }>;
+  copyFile: (
+    fromRelativePath: string,
+    toRelativePath: string,
+  ) => Promise<{ ok: boolean }>;
+  removeDir: (relativePath: string) => Promise<{ ok: boolean }>;
   listFiles: (
     relativeDir: string,
     recursive?: boolean,

@@ -9,10 +9,12 @@ import type {
   LocalVault,
   WorkspaceAdapter,
 } from './types';
-import { createSyncTimingLog } from './syncTiming';
+import { createSyncTimingLog, type SyncTimingPhases } from './syncTiming';
 import { decodeJson, encodeJson, nowIso } from './utils';
 
 const CHECKPOINT_SCHEMA_VERSION = 1;
+/** SAF / Mobile 上串行 IPC 很贵；小并发可重叠等待 */
+const CHECKPOINT_COPY_CONCURRENCY = 4;
 
 export interface SyncCheckpointMeta {
   schemaVersion: number;
@@ -21,6 +23,19 @@ export interface SyncCheckpointMeta {
   treeRevision: string | null;
   fileCount: number;
   folderCount: number;
+}
+
+/** writeLatestSyncCheckpoint 返回值：meta 落盘；phasesMs / clear* 仅诊断用 */
+export interface WriteLatestSyncCheckpointResult {
+  meta: SyncCheckpointMeta;
+  phasesMs: SyncTimingPhases;
+  /** 清旧策略；用于确认 Mobile 是否走到一次 rmdir / 增量 prune */
+  clearMode: 'removeDir' | 'prune';
+  adapterKind: string;
+  /** 工作区根标识（如 mobile://… / mobile-saf://…），便于区分沙箱 vs SAF */
+  adapterRoot: string | null;
+  copied: number;
+  skippedUnchanged: number;
 }
 
 export interface SyncCheckpointIndexFile {
@@ -34,22 +49,71 @@ export interface CreateSyncCheckpointOptions {
   treeRevision?: string | null;
 }
 
+/** 清空目录：优先一次 removeDir（Mobile 可避免数十秒逐文件 IPC） */
 async function clearDirRecursive(
   adapter: WorkspaceAdapter,
   relativeDir: string,
 ): Promise<void> {
-  if (!(await adapter.exists(relativeDir))) {
-    return;
-  }
-  const files = await adapter.listFiles(relativeDir, { recursive: true });
-  for (const relativePath of files) {
-    await adapter.deleteFile(relativePath);
-  }
+  await adapter.removeDir(relativeDir);
 }
 
 function checkpointFilePath(relativePath: string): string {
   const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
   return `${WORKSPACE_PATHS.checkpointLatestFiles}/${normalized}`;
+}
+
+function checkpointRelFromStoredPath(storedPath: string): string {
+  const prefix = `${WORKSPACE_PATHS.checkpointLatestFiles}/`;
+  const normalized = storedPath.replace(/\\/g, '/');
+  return normalized.startsWith(prefix)
+    ? normalized.slice(prefix.length)
+    : normalized;
+}
+
+function isUnchangedEntry(
+  entry: LocalAssetIndexEntry,
+  previous: LocalAssetIndexEntry | undefined,
+): boolean {
+  if (!previous) return false;
+  return (
+    previous.id === entry.id &&
+    previous.size === entry.size &&
+    previous.updatedAt === entry.updatedAt
+  );
+}
+
+async function runPool<T>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> {
+  if (items.length === 0) return;
+  const limit = Math.max(1, Math.min(concurrency, items.length));
+  let next = 0;
+  const runners = Array.from({ length: limit }, async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      await worker(items[index]!);
+    }
+  });
+  await Promise.all(runners);
+}
+
+async function readPreviousCheckpointIndex(
+  adapter: WorkspaceAdapter,
+): Promise<SyncCheckpointIndexFile | null> {
+  if (!(await adapter.exists(WORKSPACE_PATHS.checkpointLatestIndex))) {
+    return null;
+  }
+  try {
+    const raw = await adapter.readFile(WORKSPACE_PATHS.checkpointLatestIndex);
+    const parsed = decodeJson<SyncCheckpointIndexFile>(raw);
+    if (!parsed || !Array.isArray(parsed.entries)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
 }
 
 /** 读取最近一次同步检查点元数据；不存在则 null */
@@ -71,12 +135,13 @@ export async function readLatestCheckpointMeta(
 
 /**
  * 同步成功后写入本地检查点（仅保留 latest）。
+ * 增量：未变文件跳过拷贝；仅 prune 孤儿。首次或无旧索引时仍 removeDir 全量拷。
  * 快照当前未删除条目与文件字节，供本机恢复；永不同步远端。
  */
 export async function writeLatestSyncCheckpoint(
   vault: LocalVault,
   options?: CreateSyncCheckpointOptions,
-): Promise<SyncCheckpointMeta> {
+): Promise<WriteLatestSyncCheckpointResult> {
   const timing = createSyncTimingLog('checkpoint');
   const adapter = vault.adapter;
   const entries = (await vault.list()).map(entry => ({ ...entry }));
@@ -87,26 +152,93 @@ export async function writeLatestSyncCheckpoint(
     adapterKind: adapter.kind,
   });
 
-  await clearDirRecursive(adapter, WORKSPACE_PATHS.checkpointLatest);
-  timing.mark('clearPrevious');
+  const previousIndex = await readPreviousCheckpointIndex(adapter);
+  const previousByPath = new Map(
+    (previousIndex?.entries ?? []).map(entry => [entry.relativePath, entry]),
+  );
+  const neededPaths = new Set(entries.map(entry => entry.relativePath));
+
+  let clearMode: 'removeDir' | 'prune' = 'prune';
+  let pruned = 0;
+
+  if (!previousIndex) {
+    clearMode = 'removeDir';
+    await clearDirRecursive(adapter, WORKSPACE_PATHS.checkpointLatest);
+  } else {
+    // 按旧索引删孤儿；再 list 扫一遍兜住手工残留
+    for (const prevPath of previousByPath.keys()) {
+      if (neededPaths.has(prevPath)) continue;
+      try {
+        await adapter.deleteFile(checkpointFilePath(prevPath));
+        pruned += 1;
+      } catch {
+        // 已不存在则忽略
+      }
+    }
+    try {
+      const listed = await adapter.listFiles(
+        WORKSPACE_PATHS.checkpointLatestFiles,
+        { recursive: true },
+      );
+      for (const stored of listed) {
+        const rel = checkpointRelFromStoredPath(stored);
+        if (neededPaths.has(rel)) continue;
+        try {
+          await adapter.deleteFile(stored);
+          pruned += 1;
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      // files 目录尚不存在
+    }
+  }
+
+  timing.mark('clearPrevious', {
+    clearMode,
+    pruned,
+    adapterKind: adapter.kind,
+    adapterRoot: adapter.getRootPath(),
+  });
 
   let copied = 0;
+  let skippedUnchanged = 0;
   let skippedMissing = 0;
   let copiedBytes = 0;
+
+  const toCopy: LocalAssetIndexEntry[] = [];
   for (const entry of entries) {
-    if (!(await adapter.exists(entry.relativePath))) {
-      skippedMissing += 1;
+    if (
+      previousIndex &&
+      isUnchangedEntry(entry, previousByPath.get(entry.relativePath))
+    ) {
+      skippedUnchanged += 1;
       continue;
     }
-    const bytes = await adapter.readFile(entry.relativePath);
-    await adapter.writeFile(checkpointFilePath(entry.relativePath), bytes);
-    copied += 1;
-    copiedBytes += bytes.byteLength;
+    toCopy.push(entry);
   }
+
+  await runPool(toCopy, CHECKPOINT_COPY_CONCURRENCY, async entry => {
+    try {
+      await adapter.copyFile(
+        entry.relativePath,
+        checkpointFilePath(entry.relativePath),
+      );
+      copied += 1;
+      copiedBytes += entry.size;
+    } catch {
+      // 源缺失或拷贝失败：记 missing，不阻断整次 checkpoint
+      skippedMissing += 1;
+    }
+  });
+
   timing.mark('copyFiles', {
     copied,
+    skippedUnchanged,
     skippedMissing,
     copiedBytes,
+    concurrency: CHECKPOINT_COPY_CONCURRENCY,
   });
 
   const indexFile: SyncCheckpointIndexFile = {
@@ -132,13 +264,23 @@ export async function writeLatestSyncCheckpoint(
     encodeJson(meta),
   );
   timing.mark('writeMeta');
-  timing.done({
+  const { phases: phasesMs } = timing.done({
     fileCount: meta.fileCount,
     folderCount: meta.folderCount,
     copied,
+    skippedUnchanged,
     copiedBytes,
+    clearMode,
   });
-  return meta;
+  return {
+    meta,
+    phasesMs,
+    clearMode,
+    adapterKind: adapter.kind,
+    adapterRoot: adapter.getRootPath(),
+    copied,
+    skippedUnchanged,
+  };
 }
 
 export interface RestoreCheckpointResult {

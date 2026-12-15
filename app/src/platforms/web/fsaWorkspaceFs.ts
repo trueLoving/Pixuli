@@ -229,6 +229,23 @@ export async function fsaDeleteFile(
   await dir.removeEntry(name);
 }
 
+/** 递归删除目录；不存在视为成功 */
+export async function fsaRemoveDir(
+  root: FileSystemDirectoryHandle,
+  relativePath: string,
+): Promise<void> {
+  try {
+    const { dir, name } = await resolveParentInDir(root, relativePath, false);
+    await dir.removeEntry(name, { recursive: true });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : String(error ?? '');
+    if (!/not found|notfound|no such|does not exist/i.test(message)) {
+      throw error;
+    }
+  }
+}
+
 export async function fsaExists(
   root: FileSystemDirectoryHandle,
   relativePath: string,

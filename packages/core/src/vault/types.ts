@@ -13,6 +13,16 @@ export interface WorkspaceAdapter {
   readFile(relativePath: string): Promise<Uint8Array>;
   writeFile(relativePath: string, data: Uint8Array): Promise<void>;
   deleteFile(relativePath: string): Promise<void>;
+  /**
+   * 同工作区内复制文件（目标父目录不存在则创建）。
+   * SAF / 本地 FS 可走原生拷贝，避免经 JS 的整文件 base64。
+   */
+  copyFile(fromRelativePath: string, toRelativePath: string): Promise<void>;
+  /**
+   * 递归删除目录（含内容）。目录不存在视为成功。
+   * Mobile 沙箱应走原生一次 rmdir，避免逐文件 IPC。
+   */
+  removeDir(relativePath: string): Promise<void>;
   listFiles(
     relativeDir: string,
     options?: { recursive?: boolean },
