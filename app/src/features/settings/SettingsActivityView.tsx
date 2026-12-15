@@ -6,13 +6,13 @@ import {
   ChevronRight,
   History,
   Info,
+  Keyboard,
   Palette,
   Puzzle,
   RefreshCw,
   Settings,
-  X,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { getPlatform } from '@/platforms/platform';
@@ -20,18 +20,15 @@ import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
 import { startPluginRuntime } from '@/plugins/runtime';
 import { uiRegistry } from '@/plugins/uiRegistry';
 import { SettingsCheckpointPanel } from './SettingsCheckpointPanel';
+import { SettingsKeyboardPanel } from './SettingsKeyboardPanel';
 import { SettingsPluginsPanel } from './SettingsPluginsPanel';
 import { SettingsPreferencesPanel } from './SettingsPreferencesPanel';
 import { SettingsSyncPanel } from './SettingsSyncPanel';
 import { SettingsVersionPanel } from './SettingsVersionPanel';
 import type { SettingsSection } from './settingsTypes';
+import './SettingsActivityView.css';
 
-interface SettingsModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  t: (key: string) => string;
-  versionInfo: VersionInfo;
-}
+declare const __VERSION_INFO__: VersionInfo;
 
 /**
  * D2.15 分层 settings.json 落地前：不展示「个人配置备份」菜单与面板
@@ -57,15 +54,17 @@ const GENERAL_ITEMS: Array<{
     labelKey: 'settings.menuPlugins',
     icon: <Puzzle size={18} />,
   },
+  {
+    id: 'keyboard',
+    labelKey: 'settings.menuKeyboard',
+    icon: <Keyboard size={18} />,
+  },
 ];
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({
-  isOpen,
-  onClose,
-  t,
-  versionInfo,
-}) => {
+/** Activity Bar 主界面：设置（内置视图，非弹层） */
+export function SettingsActivityView({ t }: { t: (key: string) => string }) {
   const settingsSection = useUIStore(state => state.settingsSection);
+  const closeSettingsModal = useUIStore(state => state.closeSettingsModal);
   const workspaceMode = useWorkspaceStore(state => state.mode);
   const workspaceLocalActive =
     isWorkspaceAvailable() && workspaceMode === 'local';
@@ -73,10 +72,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [activeSection, setActiveSection] =
     useState<SettingsSection>(settingsSection);
   const [showMobileMenu, setShowMobileMenu] = useState(true);
-  const panelRef = useRef<HTMLDivElement>(null);
+  const versionInfo = __VERSION_INFO__;
 
   useEffect(() => {
-    if (!isOpen) return;
     const nextSection =
       settingsSection === 'workspace' ||
       settingsSection === 'userConfig' ||
@@ -84,35 +82,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         ? 'language'
         : settingsSection;
     setActiveSection(nextSection);
-    // 移动端打开设置先看菜单；桌面侧栏常显，不受此项影响
     setShowMobileMenu(isMobile);
-  }, [isOpen, settingsSection, workspaceLocalActive, isMobile]);
+  }, [settingsSection, workspaceLocalActive, isMobile]);
 
   useEffect(() => {
-    if (!isOpen) return;
-    const frame = window.requestAnimationFrame(() => {
-      const panel = panelRef.current;
-      if (!panel) return;
-      const focusable = panel.querySelector<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
-      (focusable ?? panel).focus();
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen || workspaceLocalActive) return;
+    if (workspaceLocalActive) return;
     if (activeSection === 'checkpoint') {
       setActiveSection('language');
     }
-  }, [isOpen, workspaceLocalActive, activeSection]);
+  }, [workspaceLocalActive, activeSection]);
 
   useEscapeKey(() => {
-    if (isOpen) onClose();
-  }, isOpen);
-
-  if (!isOpen) return null;
+    closeSettingsModal();
+  }, true);
 
   startPluginRuntime();
   const platform = getPlatform();
@@ -216,6 +198,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <SettingsVersionPanel t={t} versionInfo={versionInfo} />
       )}
       {activeSection === 'plugins' && <SettingsPluginsPanel t={t} />}
+      {activeSection === 'keyboard' && <SettingsKeyboardPanel t={t} />}
       {activeSection === 'sync' && <SettingsSyncPanel t={t} />}
       {activeSection === 'checkpoint' && <SettingsCheckpointPanel t={t} />}
       {featureSections.map(section => {
@@ -228,132 +211,95 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className={
-        isMobile
-          ? 'fixed inset-0 z-[60] flex bg-white'
-          : 'fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4'
-      }
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="settings-modal-title"
-      onClick={isMobile ? undefined : onClose}
+      className="settings-activity"
+      role="region"
+      aria-labelledby="settings-activity-title"
     >
-      <div
-        ref={panelRef}
-        tabIndex={-1}
-        className={
-          isMobile
-            ? 'flex h-full min-h-0 w-full flex-col bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] outline-none'
-            : 'flex h-[min(90dvh,720px)] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-white shadow-xl outline-none'
-        }
-        onClick={event => event.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-gray-200 px-3 py-3 md:px-5 md:py-4">
-          <div className="flex min-w-0 items-center gap-1">
-            {showingMobileDetail ? (
-              <button
-                type="button"
-                onClick={() => setShowMobileMenu(true)}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-gray-700 hover:bg-gray-100"
-                aria-label={t('settings.back')}
-              >
-                <ChevronLeft size={22} />
-              </button>
-            ) : (
-              <Settings
-                size={20}
-                className={`shrink-0 text-gray-700 ${isMobile ? 'ml-2' : ''}`}
-              />
-            )}
-            <h2
-              id="settings-modal-title"
-              className="truncate text-lg font-semibold text-gray-900"
-            >
-              {headerTitle}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-800"
-            aria-label={t('settings.close')}
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {isMobile && showMobileMenu ? (
-          <nav
-            className="min-h-0 flex-1 overflow-y-auto bg-gray-50 px-4 py-4"
-            aria-label={t('settings.navLabel')}
-          >
-            {groups.map(group => (
-              <section key={group.labelKey} className="mb-5">
-                <p className="px-1 pb-2 text-xs font-medium text-gray-500">
-                  {t(group.labelKey)}
-                </p>
-                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                  {group.items.map((item, index) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => openSection(item.id)}
-                      className={`flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-gray-900 ${
-                        index > 0 ? 'border-t border-gray-100' : ''
-                      }`}
-                    >
-                      <span className="text-gray-600">{item.icon}</span>
-                      <span className="min-w-0 flex-1 font-medium">
-                        {t(item.labelKey)}
-                      </span>
-                      <ChevronRight
-                        size={16}
-                        className="shrink-0 text-gray-400"
-                      />
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </nav>
-        ) : (
-          <div className="flex min-h-0 flex-1">
-            {isMobile ? null : (
-              <nav
-                className="w-48 shrink-0 overflow-y-auto border-r border-gray-200 bg-gray-50 py-3"
-                aria-label={t('settings.navLabel')}
-              >
-                {groups.map(group => (
-                  <div key={group.labelKey}>
-                    <p className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-gray-400 first:pt-0">
-                      {t(group.labelKey)}
-                    </p>
-                    <div>{group.items.map(renderDesktopItem)}</div>
-                  </div>
-                ))}
-              </nav>
-            )}
-
-            <div
-              className={`min-w-0 flex-1 overflow-y-auto ${isMobile ? 'px-4 py-4' : 'px-6 py-5'}`}
-            >
-              {sectionBody}
-            </div>
-          </div>
-        )}
-
-        {isMobile ? null : (
-          <div className="flex justify-end border-t border-gray-200 px-5 py-4">
+      <div className="settings-activity-header">
+        <div className="flex min-w-0 items-center gap-1">
+          {showingMobileDetail ? (
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-md pix-btn-primary px-4 py-2 text-sm"
+              onClick={() => setShowMobileMenu(true)}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-gray-700 hover:bg-gray-100"
+              aria-label={t('settings.back')}
             >
-              {t('settings.close')}
+              <ChevronLeft size={22} />
             </button>
-          </div>
-        )}
+          ) : (
+            <Settings
+              size={20}
+              className={`shrink-0 text-gray-700 ${isMobile ? 'ml-2' : ''}`}
+            />
+          )}
+          <h2
+            id="settings-activity-title"
+            className="truncate text-lg font-semibold text-gray-900"
+          >
+            {headerTitle}
+          </h2>
+        </div>
       </div>
+
+      {isMobile && showMobileMenu ? (
+        <nav
+          className="settings-activity-nav-mobile"
+          aria-label={t('settings.navLabel')}
+        >
+          {groups.map(group => (
+            <section key={group.labelKey} className="mb-5">
+              <p className="px-1 pb-2 text-xs font-medium text-gray-500">
+                {t(group.labelKey)}
+              </p>
+              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                {group.items.map((item, index) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => openSection(item.id)}
+                    className={`flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm text-gray-900 ${
+                      index > 0 ? 'border-t border-gray-100' : ''
+                    }`}
+                  >
+                    <span className="text-gray-600">{item.icon}</span>
+                    <span className="min-w-0 flex-1 font-medium">
+                      {t(item.labelKey)}
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      className="shrink-0 text-gray-400"
+                    />
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </nav>
+      ) : (
+        <div className="settings-activity-body">
+          {isMobile ? null : (
+            <nav
+              className="settings-activity-nav"
+              aria-label={t('settings.navLabel')}
+            >
+              {groups.map(group => (
+                <div key={group.labelKey}>
+                  <p className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-gray-400 first:pt-0">
+                    {t(group.labelKey)}
+                  </p>
+                  <div>{group.items.map(renderDesktopItem)}</div>
+                </div>
+              ))}
+            </nav>
+          )}
+
+          <div
+            className={`settings-activity-panel ${isMobile ? 'px-4 py-4' : 'px-6 py-5'}`}
+          >
+            {sectionBody}
+          </div>
+        </div>
+      )}
     </div>
   );
-};
+}

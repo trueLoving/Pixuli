@@ -5,11 +5,13 @@ export const MOBILE_ACTIVITY_BAR_MAX = 4;
 
 export const ACTIVITY_BAR_CATALOG = [
   { id: 'library', kind: 'view' as const },
-  { id: 'sync', kind: 'action' as const },
-  { id: 'keyboard', kind: 'utility' as const },
+  { id: 'sync', kind: 'view' as const },
   { id: 'workspaces', kind: 'utility' as const },
-  { id: 'settings', kind: 'utility' as const },
+  { id: 'settings', kind: 'view' as const },
 ];
+
+/** 已从活动栏迁走的内置项，读存储时丢弃以免残留。 */
+const REMOVED_ACTIVITY_BAR_IDS = new Set(['keyboard']);
 
 export type ActivityBarItemId = (typeof ACTIVITY_BAR_CATALOG)[number]['id'];
 export type ActivityBarItemKind = (typeof ACTIVITY_BAR_CATALOG)[number]['kind'];
@@ -69,7 +71,7 @@ export function normalizeActivityBarEntries(raw: unknown): ActivityBarEntry[] {
   if (Array.isArray(raw)) {
     for (const item of raw) {
       const id = entryId(item);
-      if (!id || seen.has(id)) continue;
+      if (!id || seen.has(id) || REMOVED_ACTIVITY_BAR_IDS.has(id)) continue;
       seen.add(id);
       entries.push({
         id,
@@ -231,6 +233,43 @@ export function firstVisibleActivityView(
       entry.visible && activityBarItemKind(entry.id, pluginViewIds) === 'view',
   );
   return match?.id ?? null;
+}
+
+/**
+ * 当前 view 是否仍可作为活动栏主界面：
+ * 必须是已知 view，且在活动栏配置里可见。
+ */
+export function isActiveActivityViewAllowed(
+  currentView: string,
+  entries: readonly ActivityBarEntry[],
+  pluginViewIds: readonly string[] = [],
+): boolean {
+  if (activityBarItemKind(currentView, pluginViewIds) !== 'view') {
+    return false;
+  }
+  return entries.some(entry => entry.id === currentView && entry.visible);
+}
+
+/**
+ * 需要切换主界面时返回目标 id；当前已合法则返回 null。
+ * 启动落点 / 隐藏当前项 / 插件卸载后的兜底都走这里。
+ */
+export function resolveActiveActivityView(options: {
+  currentView: string;
+  entries: readonly ActivityBarEntry[];
+  pluginViewIds?: readonly string[];
+}): string | null {
+  const pluginViewIds = options.pluginViewIds ?? [];
+  if (
+    isActiveActivityViewAllowed(
+      options.currentView,
+      options.entries,
+      pluginViewIds,
+    )
+  ) {
+    return null;
+  }
+  return firstVisibleActivityView(options.entries, pluginViewIds);
 }
 
 function safeStorage(): Storage | null {

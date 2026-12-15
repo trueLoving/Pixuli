@@ -45,7 +45,6 @@ export function useWorkspaceSwitcherHotkeys(): void {
         ui.showSettingsModal ||
         ui.showWorkspaceModal ||
         ui.showSyncDirectionModal ||
-        ui.showKeyboardHelp ||
         ui.showUserConfigBackup
       ) {
         return;

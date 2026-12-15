@@ -59,7 +59,7 @@ export function openSyncPanel(
   set: WorkspaceStoreSet,
 ): void {
   const current = get().syncPanel;
-  // 同步进行中：再打开回到进度（不同步锁库时可关掉面板继续浏览）
+  // 同步进行中：再打开回到进度（不同步锁库时可切走继续浏览）
   if (get().syncing) {
     set({
       syncPanel: {
@@ -87,17 +87,13 @@ export function openSyncPanel(
   useUIStore.getState().openSyncDirectionModal();
 }
 
+/** 离开同步视图；进行中保留 panel 以便再进来回看进度。 */
 export function closeSyncPanel(
   get: WorkspaceStoreGet,
   set: WorkspaceStoreSet,
 ): void {
   useUIStore.getState().closeSyncDirectionModal();
   if (get().syncing) {
-    return;
-  }
-  const panel = get().syncPanel;
-  if (panel?.step === 'result') {
-    set({ syncPanel: null, syncProgress: null });
     return;
   }
   set({ syncPanel: null, syncProgress: null });
@@ -112,6 +108,42 @@ export function backToSyncChoose(
     syncPanel: emptyChoosePanel(),
     syncProgress: null,
   });
+}
+
+/** 结果页「完成」：回到选方向，仍留在同步 Activity。 */
+export function dismissSyncResult(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+): void {
+  if (get().syncing) return;
+  set({
+    syncPanel: emptyChoosePanel(),
+    syncProgress: null,
+  });
+}
+
+/**
+ * Esc / 系统返回：预览回选方向；结果回选方向；进行中仅离开视图；
+ * 选方向则离开同步 Activity。
+ */
+export function handleSyncViewBack(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+): void {
+  const step = get().syncPanel?.step ?? 'choose';
+  if (step === 'preview' && !get().syncing) {
+    backToSyncChoose(get, set);
+    return;
+  }
+  if (step === 'result') {
+    dismissSyncResult(get, set);
+    return;
+  }
+  if (step === 'running') {
+    useUIStore.getState().closeSyncDirectionModal();
+    return;
+  }
+  closeSyncPanel(get, set);
 }
 
 export async function loadSyncPreview(

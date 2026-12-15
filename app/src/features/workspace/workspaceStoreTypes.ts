@@ -78,14 +78,18 @@ export interface WorkspaceState {
   pushPendingToRemote: () => Promise<SyncRunOutcome>;
   pullFromRemote: () => Promise<SyncRunOutcome>;
   runSync: (direction?: 'push' | 'pull' | 'both') => Promise<SyncRunOutcome>;
-  /** 打开同步面板：若正在同步或有结果则恢复会话，否则进入选方向 */
+  /** 打开同步 Activity：若正在同步或有结果则恢复会话，否则进入选方向 */
   openSyncPanel: () => void;
-  /** 关闭面板；同步进行中保留会话供再打开 */
+  /** 离开同步视图；同步进行中保留会话供再打开 */
   closeSyncPanel: () => void;
   /** 选方向后加载预览清单 */
   loadSyncPreview: (direction: 'push' | 'pull') => Promise<void>;
   /** 从预览返回选方向 */
   backToSyncChoose: () => void;
+  /** 结果页完成：回到选方向 */
+  dismissSyncResult: () => void;
+  /** Esc / 系统返回在同步视图内的回退 */
+  handleSyncViewBack: () => void;
   /** 最近一次同步检查点元数据 */
   getLatestCheckpointMeta: () => Promise<SyncCheckpointMeta | null>;
   /** 恢复到最近一次同步检查点 */

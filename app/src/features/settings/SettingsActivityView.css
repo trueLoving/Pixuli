@@ -1,0 +1,54 @@
+.settings-activity {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #fff;
+}
+
+.settings-activity-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgb(229 231 235);
+  padding: 0.75rem 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .settings-activity-header {
+    padding: 1rem 1.25rem;
+  }
+}
+
+.settings-activity-nav-mobile {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: rgb(249 250 251);
+  padding: 1rem;
+}
+
+.settings-activity-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.settings-activity-nav {
+  width: 12rem;
+  flex-shrink: 0;
+  overflow-y: auto;
+  border-right: 1px solid rgb(229 231 235);
+  background: rgb(249 250 251);
+  padding: 0.75rem 0;
+}
+
+.settings-activity-panel {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}

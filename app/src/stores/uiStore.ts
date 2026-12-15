@@ -28,17 +28,56 @@ export type EditingSourceRepoConfig = Pick<
   'owner' | 'repo' | 'branch' | 'token' | 'path'
 >;
 
+const SETTINGS_VIEW_ID = 'settings';
+const SYNC_VIEW_ID = 'sync';
+const LIBRARY_VIEW_ID = 'library';
+
+function clearSettingsTransient() {
+  return {
+    settingsSyncAddOpen: false as const,
+    settingsSyncPrefillPluginId: null,
+    editingSourceId: null,
+    editingSourcePluginId: null,
+    editingSourceRepoConfig: null,
+  };
+}
+
+function openSettingsViewState(section: SettingsSection) {
+  return {
+    showSettingsModal: true,
+    showSyncDirectionModal: false,
+    settingsSection: section,
+    currentView: SETTINGS_VIEW_ID,
+    activeMenu: SETTINGS_VIEW_ID,
+  };
+}
+
+function openSyncViewState() {
+  return {
+    showSyncDirectionModal: true,
+    showSettingsModal: false,
+    currentView: SYNC_VIEW_ID,
+    activeMenu: SYNC_VIEW_ID,
+    ...clearSettingsTransient(),
+  };
+}
+
 interface UIState {
   // 模态框状态
+  /**
+   * 是否处于设置视图（与 currentView === 'settings' 同步；
+   * 历史 API 名保留，便于侧栏/快捷键判断）。
+   */
   showSettingsModal: boolean;
-  /** 同步方向：本地到远程 / 远程到本地 */
+  /**
+   * 是否处于同步 Activity（与 currentView === 'sync' 同步；
+   * 历史 API 名保留）。
+   */
   showSyncDirectionModal: boolean;
   showWorkspaceModal: boolean;
-  /** 键盘快捷键帮助浮层 */
-  showKeyboardHelp: boolean;
   /** 个人配置备份浮层 */
   showUserConfigBackup: boolean;
-  /** 设置弹窗左侧默认选中的分区 */
+  /** 设置视图左侧默认选中的分区 */
   settingsSection: SettingsSection;
   /** 打开设置弹窗后自动展开内联「添加远端」选择器 */
   settingsSyncAddOpen: boolean;
@@ -157,10 +196,15 @@ export const useUIStore = create<UIState>(set => ({
   inspectorWidth: INSPECTOR_WIDTH_DEFAULT,
   inspectorCollapsed: false,
   showWorkspaceModal: false,
-  showKeyboardHelp: false,
   showUserConfigBackup: false,
 
-  setShowSettingsModal: (show: boolean) => set({ showSettingsModal: show }),
+  setShowSettingsModal: (show: boolean) => {
+    if (show) {
+      useUIStore.getState().openSettingsModal();
+      return;
+    }
+    useUIStore.getState().closeSettingsModal();
+  },
   setShowWorkspaceModal: (show: boolean) => set({ showWorkspaceModal: show }),
 
   setEditingSourceId: (id: string | null) => set({ editingSourceId: id }),
@@ -178,7 +222,17 @@ export const useUIStore = create<UIState>(set => ({
   setIsFullscreenMode: (isFullscreen: boolean) =>
     set({ isFullscreenMode: isFullscreen }),
 
-  setCurrentView: (view: string) => set({ currentView: view }),
+  setCurrentView: (view: string) =>
+    set(state => {
+      const leavingSettings =
+        state.currentView === SETTINGS_VIEW_ID && view !== SETTINGS_VIEW_ID;
+      return {
+        currentView: view,
+        showSettingsModal: view === SETTINGS_VIEW_ID,
+        showSyncDirectionModal: view === SYNC_VIEW_ID,
+        ...(leavingSettings ? clearSettingsTransient() : {}),
+      };
+    }),
   setSelectedFolderPath: (path: string) => set({ selectedFolderPath: path }),
   setWorkspaceExplorerOpen: (open: boolean) =>
     set({ workspaceExplorerOpen: open }),
@@ -231,11 +285,10 @@ export const useUIStore = create<UIState>(set => ({
       syncRepoConfigToAssetStore(source.pluginId, repoConfig);
     }
     set({
+      ...openSettingsViewState('sync'),
       editingSourceId: sourceId,
       editingSourcePluginId: source.pluginId,
       editingSourceRepoConfig: repoConfig,
-      showSettingsModal: true,
-      settingsSection: 'sync',
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     });
@@ -253,41 +306,62 @@ export const useUIStore = create<UIState>(set => ({
     }),
   openVersionInfo: () =>
     set({
-      showSettingsModal: true,
-      settingsSection: 'version',
+      ...openSettingsViewState('version'),
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     }),
   openSettingsModal: (section = 'language') =>
     set({
-      showSettingsModal: true,
-      settingsSection: section,
+      ...openSettingsViewState(section),
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     }),
   closeSettingsModal: () =>
     set({
       showSettingsModal: false,
-      settingsSyncAddOpen: false,
-      settingsSyncPrefillPluginId: null,
-      editingSourceId: null,
-      editingSourcePluginId: null,
-      editingSourceRepoConfig: null,
+      currentView: LIBRARY_VIEW_ID,
+      activeMenu: LIBRARY_VIEW_ID,
+      ...clearSettingsTransient(),
     }),
-  openSyncDirectionModal: () => set({ showSyncDirectionModal: true }),
-  closeSyncDirectionModal: () => set({ showSyncDirectionModal: false }),
+  openSyncDirectionModal: () => set(openSyncViewState()),
+  closeSyncDirectionModal: () =>
+    set(state => {
+      if (state.currentView !== SYNC_VIEW_ID) {
+        return { showSyncDirectionModal: false };
+      }
+      return {
+        showSyncDirectionModal: false,
+        currentView: LIBRARY_VIEW_ID,
+        activeMenu: LIBRARY_VIEW_ID,
+      };
+    }),
   openWorkspaceModal: () => set({ showWorkspaceModal: true }),
   closeWorkspaceModal: () => set({ showWorkspaceModal: false }),
-  openKeyboardHelp: () => set({ showKeyboardHelp: true }),
-  closeKeyboardHelp: () => set({ showKeyboardHelp: false }),
-  toggleKeyboardHelp: () =>
-    set(state => ({ showKeyboardHelp: !state.showKeyboardHelp })),
+  openKeyboardHelp: () =>
+    set({
+      ...openSettingsViewState('keyboard'),
+      settingsSyncAddOpen: false,
+      settingsSyncPrefillPluginId: null,
+    }),
+  closeKeyboardHelp: () => {
+    const state = useUIStore.getState();
+    if (state.showSettingsModal && state.settingsSection === 'keyboard') {
+      state.closeSettingsModal();
+    }
+  },
+  toggleKeyboardHelp: () => {
+    const state = useUIStore.getState();
+    if (state.showSettingsModal && state.settingsSection === 'keyboard') {
+      state.closeSettingsModal();
+      return;
+    }
+    state.openKeyboardHelp();
+  },
   openUserConfigBackup: () => set({ showUserConfigBackup: true }),
   closeUserConfigBackup: () => set({ showUserConfigBackup: false }),
   openSettingsModalForAddSource: (pluginId?: string) =>
     set({
-      showSettingsModal: true,
-      settingsSection: 'sync',
+      ...openSettingsViewState('sync'),
       settingsSyncAddOpen: true,
       settingsSyncPrefillPluginId: pluginId ?? null,
       editingSourceId: null,

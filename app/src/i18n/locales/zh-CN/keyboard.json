@@ -5,12 +5,11 @@
     "usageTips": {
       "title": "使用提示",
       "tip1": "快捷键在输入框、文本区域等可编辑元素中不会生效",
-      "tip2": "按 F5 打开此帮助；↑↓ 滚动内容",
-      "tip3": "按 Esc 关闭帮助并回到资源库",
-      "tip4": "⌘K / Ctrl+K 打开或重编搜索；⌘⇧K / Ctrl+Shift+K 清除查询",
-      "tip5": "编辑弹窗：Esc 取消；Enter 或 ⌘↵ / Ctrl+Enter 保存到本机",
-      "tip6": "按 M 进入多选；↑↓ 移动焦点，Space 勾选/取消，Esc 退出",
-      "tip7": "⌘⌥W / Ctrl+Alt+W 打开工作区切换器，方向键选择，Enter 确认；⌘1–9 直达"
+      "tip2": "按 Esc 关闭当前设置或模态框",
+      "tip3": "⌘K / Ctrl+K 打开或重编搜索；⌘⇧K / Ctrl+Shift+K 清除查询",
+      "tip4": "编辑弹窗：Esc 取消；Enter 或 ⌘↵ / Ctrl+Enter 保存到本机",
+      "tip5": "按 M 进入多选；↑↓ 移动焦点，Space 勾选/取消，Esc 退出",
+      "tip6": "⌘⌥W / Ctrl+Alt+W 打开工作区切换器，方向键选择，Enter 确认；⌘1–9 直达"
     },
     "categories": {
       "general": "通用操作",

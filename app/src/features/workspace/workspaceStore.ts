@@ -25,7 +25,9 @@ import {
   backToSyncChoose,
   clearWorkspaceCheckpoint,
   closeSyncPanel,
+  dismissSyncResult,
   getLatestCheckpointMeta,
+  handleSyncViewBack,
   loadSyncPreview,
   openSyncPanel,
   pullDirtyFolderIfNeeded,
@@ -117,6 +119,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   loadSyncPreview: direction => loadSyncPreview(get, set, direction),
 
   backToSyncChoose: () => backToSyncChoose(get, set),
+
+  dismissSyncResult: () => dismissSyncResult(get, set),
+
+  handleSyncViewBack: () => handleSyncViewBack(get, set),
 
   getLatestCheckpointMeta: () => getLatestCheckpointMeta(),
 

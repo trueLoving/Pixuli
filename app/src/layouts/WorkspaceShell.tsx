@@ -1,4 +1,6 @@
 import React from 'react';
+import { SettingsActivityView } from '@/features/settings/SettingsActivityView';
+import { SyncActivityView } from '@/features/workspace/SyncActivityView';
 import { WorkspaceFolderTree } from '@/features/workspace/WorkspaceFolderTree';
 import { useWideViewport } from '@/hooks/useMobileViewport';
 import { ActivityBar } from '@/layouts/ActivityBar';
@@ -24,6 +26,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const currentView = useUIStore(state => state.currentView);
   const activityViews = useActivityViews();
   const pluginView = activityViews.find(view => view.id === currentView);
+  const isSettingsView = currentView === 'settings';
+  const isSyncView = currentView === 'sync';
   const workspaceExplorerCollapsed = useUIStore(
     state => state.workspaceExplorerCollapsed,
   );
@@ -33,9 +37,11 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
 
   const overlayExplorer = !isWide;
   const showExplorer =
+    !isSettingsView &&
+    !isSyncView &&
     !pluginView &&
     (isWide ? !workspaceExplorerCollapsed : workspaceExplorerOpen);
-  const View = pluginView?.component;
+  const PluginView = pluginView?.component;
 
   return (
     <div className="workspace-shell">
@@ -50,10 +56,22 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
         />
       ) : null}
       <div className="workspace-shell-main">
-        {View ? (
+        {isSettingsView ? (
           <AppMain>
             <div className="activity-view-host">
-              <View t={t} />
+              <SettingsActivityView t={t} />
+            </div>
+          </AppMain>
+        ) : isSyncView ? (
+          <AppMain>
+            <div className="activity-view-host">
+              <SyncActivityView t={t} />
+            </div>
+          </AppMain>
+        ) : PluginView ? (
+          <AppMain>
+            <div className="activity-view-host">
+              <PluginView t={t} />
             </div>
           </AppMain>
         ) : (
