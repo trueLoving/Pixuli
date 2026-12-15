@@ -33,6 +33,10 @@ contextBridge.exposeInMainWorld('workspaceAPI', {
     ipcRenderer.invoke('workspace:writeFile', relativePath, data),
   deleteFile: (relativePath: string) =>
     ipcRenderer.invoke('workspace:deleteFile', relativePath),
+  copyFile: (fromRelativePath: string, toRelativePath: string) =>
+    ipcRenderer.invoke('workspace:copyFile', fromRelativePath, toRelativePath),
+  removeDir: (relativePath: string) =>
+    ipcRenderer.invoke('workspace:removeDir', relativePath),
   listFiles: (relativeDir: string, recursive?: boolean) =>
     ipcRenderer.invoke('workspace:listFiles', relativeDir, recursive),
   exists: (relativePath: string) =>

@@ -8,6 +8,7 @@ import {
   fsaExists,
   fsaListFiles,
   fsaReadFile,
+  fsaRemoveDir,
   fsaWriteFile,
   isFileSystemAccessSupported,
   loadFsaDirectoryHandle,
@@ -24,6 +25,7 @@ import {
   opfsExists,
   opfsListFiles,
   opfsReadFile,
+  opfsRemoveDir,
   opfsWriteFile,
   parseOpfsRootPath,
 } from './opfsWorkspaceFs';
@@ -197,6 +199,22 @@ export class WebWorkspaceAdapter implements WorkspaceAdapter {
       return;
     }
     await opfsDeleteFile(this.requireWorkspaceId(), relativePath);
+  }
+
+  async copyFile(
+    fromRelativePath: string,
+    toRelativePath: string,
+  ): Promise<void> {
+    const data = await this.readFile(fromRelativePath);
+    await this.writeFile(toRelativePath, data);
+  }
+
+  async removeDir(relativePath: string): Promise<void> {
+    if (this.backend === 'fsa') {
+      await fsaRemoveDir(await this.requireFsaHandle(), relativePath);
+      return;
+    }
+    await opfsRemoveDir(this.requireWorkspaceId(), relativePath);
   }
 
   async listFiles(

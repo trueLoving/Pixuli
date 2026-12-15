@@ -28,6 +28,7 @@ export type {
   CreateSyncCheckpointOptions,
   RestoreCheckpointResult,
   SyncCheckpointMeta,
+  WriteLatestSyncCheckpointResult,
 } from './syncCheckpoint';
 export {
   allocateUniqueRelativePath,

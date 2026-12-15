@@ -406,6 +406,12 @@ export async function runWorkspaceSync(
     }
 
     let checkpointMeta: SyncCheckpointMeta | null = null;
+    let checkpointPhasesMs: Record<string, number> | null = null;
+    let checkpointClearMode: string | null = null;
+    let checkpointAdapterKind: string | null = null;
+    let checkpointAdapterRoot: string | null = null;
+    let checkpointCopied: number | null = null;
+    let checkpointSkippedUnchanged: number | null = null;
     try {
       const bindingId = useSourceStore.getState().selectedSourceId ?? undefined;
       const status = await getWorkspaceSyncEngine().getStatus(bindingId);
@@ -414,13 +420,26 @@ export async function runWorkspaceSync(
         : status.lastSyncAt
           ? (Object.values(status.bindings)[0]?.treeRevision ?? null)
           : null;
-      checkpointMeta = await writeLatestSyncCheckpoint(getWorkspaceVault(), {
+      const checkpoint = await writeLatestSyncCheckpoint(getWorkspaceVault(), {
         bindingId,
         treeRevision,
       });
+      checkpointMeta = checkpoint.meta;
+      checkpointPhasesMs = checkpoint.phasesMs;
+      checkpointClearMode = checkpoint.clearMode;
+      checkpointAdapterKind = checkpoint.adapterKind;
+      checkpointAdapterRoot = checkpoint.adapterRoot;
+      checkpointCopied = checkpoint.copied;
+      checkpointSkippedUnchanged = checkpoint.skippedUnchanged;
       timing.mark('checkpoint', {
         fileCount: checkpointMeta.fileCount,
         folderCount: checkpointMeta.folderCount,
+        phasesMs: checkpointPhasesMs,
+        clearMode: checkpointClearMode,
+        adapterKind: checkpointAdapterKind,
+        adapterRoot: checkpointAdapterRoot,
+        copied: checkpointCopied,
+        skippedUnchanged: checkpointSkippedUnchanged,
       });
     } catch (error) {
       // 检查点失败不阻断同步成功反馈
@@ -461,6 +480,12 @@ export async function runWorkspaceSync(
         phasesMs: timed.phases,
         engineTimings: result.timings ?? null,
         checkpointFiles: checkpointMeta?.fileCount ?? null,
+        checkpointPhasesMs,
+        checkpointClearMode,
+        checkpointAdapterKind,
+        checkpointAdapterRoot,
+        checkpointCopied,
+        checkpointSkippedUnchanged,
       },
     });
     return outcome;
