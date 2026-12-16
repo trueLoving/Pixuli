@@ -1206,7 +1206,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                 type="button"
                 className={[
                   'ext-notes-action',
-                  narrow ? 'ext-notes-action--icon' : '',
+                  'ext-notes-action--icon',
                   dirty ? 'ext-notes-action--dirty' : '',
                 ]
                   .filter(Boolean)
@@ -1220,16 +1220,11 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                 disabled={busy || !selected || !dirty}
                 onClick={() => void flushSave({ toast: true })}
               >
-                {narrow ? <SaveIcon /> : t(textKey('save'))}
+                <SaveIcon />
               </button>
               <button
                 type="button"
-                className={[
-                  'ext-notes-action',
-                  narrow ? 'ext-notes-action--icon' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
+                className="ext-notes-action ext-notes-action--icon"
                 aria-label={t(textKey('copy'))}
                 title={t(textKey('copy'))}
                 disabled={busy || !selected}
@@ -1237,17 +1232,11 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                   if (selected) requestCopy(selected);
                 }}
               >
-                {narrow ? <CopyIcon /> : t(textKey('copy'))}
+                <CopyIcon />
               </button>
               <button
                 type="button"
-                className={[
-                  'ext-notes-action',
-                  'ext-notes-action--danger',
-                  narrow ? 'ext-notes-action--icon' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
+                className="ext-notes-action ext-notes-action--icon ext-notes-action--danger"
                 aria-label={t(textKey('delete'))}
                 title={t(textKey('delete'))}
                 disabled={busy || !selected}
@@ -1255,7 +1244,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                   if (selected) requestDelete(selected);
                 }}
               >
-                {narrow ? <TrashIcon /> : t(textKey('delete'))}
+                <TrashIcon />
               </button>
             </>
           )}
