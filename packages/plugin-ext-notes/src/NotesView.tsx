@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type ReactElement,
+} from 'react';
 import { ConfirmSheet } from './ConfirmSheet';
 import { CreateNoteSheet } from './CreateNoteSheet';
 import { NotesCrepeEditor } from './NotesCrepeEditor';
@@ -13,6 +22,7 @@ import {
   WORKSPACE_ROOT_LABEL,
   assetDisplayName,
   buildFileTree,
+  clampSidebarWidth,
   copyNotePath,
   defaultCreateFolder,
   fileDisplayName,
@@ -24,10 +34,12 @@ import {
   parentDirOfPath,
   readStoredRoot,
   readStoredSidebarOpen,
+  readStoredSidebarWidth,
   sanitizeAssetDisplayName,
   textKey,
   writeStoredRoot,
   writeStoredSidebarOpen,
+  writeStoredSidebarWidth,
   type FileTreeNode,
 } from './helpers';
 import type { PluginApi } from '@pixuli/core/plugin-runtime';
@@ -278,7 +290,9 @@ function TreeNode({
           >
             <span className="ext-notes-tree-toggle" aria-hidden="true" />
             <FileIcon />
-            <span className="ext-notes-tree-label">{node.name}</span>
+            <span className="ext-notes-tree-label" title={node.name}>
+              {node.name}
+            </span>
           </button>
           <button
             type="button"
@@ -349,7 +363,9 @@ function TreeNode({
           aria-hidden="true"
         />
         <FolderIcon open={open} />
-        <span className="ext-notes-tree-label">{node.name}</span>
+        <span className="ext-notes-tree-label" title={node.name}>
+          {node.name}
+        </span>
       </button>
       {open ? (
         <ul className="ext-notes-tree-children">
@@ -394,6 +410,10 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const [busy, setBusy] = useState(false);
   const [pane, setPane] = useState<'tree' | 'edit'>('tree');
   const [sidebarOpen, setSidebarOpen] = useState(() => readStoredSidebarOpen());
+  const [sidebarWidth, setSidebarWidth] = useState(() =>
+    readStoredSidebarWidth(),
+  );
+  const [sidebarResizing, setSidebarResizing] = useState(false);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [zenMode, setZenMode] = useState(false);
   const [bookmarksReady, setBookmarksReady] = useState(false);
@@ -893,15 +913,54 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     });
   }
 
+  const onSidebarResizePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (narrow || event.button !== 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const startX = event.clientX;
+      const startWidth = sidebarWidth;
+      const pointerId = event.pointerId;
+      setSidebarResizing(true);
+
+      const onMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        const next = clampSidebarWidth(startWidth + (ev.clientX - startX));
+        setSidebarWidth(next);
+      };
+      const onUp = (ev: PointerEvent) => {
+        if (ev.pointerId !== pointerId) return;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        setSidebarResizing(false);
+        setSidebarWidth(current => {
+          const clamped = clampSidebarWidth(current);
+          writeStoredSidebarWidth(clamped);
+          return clamped;
+        });
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    },
+    [narrow, sidebarWidth],
+  );
+
   const className = [
     'ext-notes',
     narrow ? 'ext-notes--narrow' : '',
     narrow ? (pane === 'edit' ? 'ext-notes--edit' : 'ext-notes--tree') : '',
     zenMode || (!narrow && !sidebarOpen) ? 'ext-notes--sidebar-hidden' : '',
     zenMode ? 'ext-notes--zen' : '',
+    sidebarResizing ? 'ext-notes--resizing' : '',
   ]
     .filter(Boolean)
     .join(' ');
+
+  const sidebarStyle = {
+    ['--ext-notes-sidebar-width' as string]: `${sidebarWidth}px`,
+  } as CSSProperties;
 
   const bookmarkRows = bookmarks
     .map(path => ({
@@ -921,7 +980,16 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
 
   return (
     <section className={className}>
-      <aside className="ext-notes-sidebar">
+      <aside className="ext-notes-sidebar" style={sidebarStyle}>
+        {!narrow ? (
+          <button
+            type="button"
+            className="ext-notes-sidebar-resize"
+            aria-label={t(textKey('resizeExplorer'))}
+            title={t(textKey('resizeExplorer'))}
+            onPointerDown={onSidebarResizePointerDown}
+          />
+        ) : null}
         <div className="ext-notes-folder">
           <label htmlFor="ext-notes-folder">{t(textKey('folder'))}</label>
           <div className="ext-notes-folder-row">
@@ -988,7 +1056,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                     onClick={() => void openNote(row.path)}
                   >
                     <StarIcon filled />
-                    <span className="ext-notes-tree-label">{row.name}</span>
+                    <span className="ext-notes-tree-label" title={row.name}>
+                      {row.name}
+                    </span>
                   </button>
                   <button
                     type="button"

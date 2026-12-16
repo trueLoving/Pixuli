@@ -7,6 +7,12 @@ export const WORKSPACE_ROOT_LABEL = '/';
 export const STYLE_ID = 'ext-notes-style';
 export const ROOT_STORAGE_KEY = 'pixuli.plugin.ext.notes.root.v1';
 export const SIDEBAR_STORAGE_KEY = 'pixuli.plugin.ext.notes.sidebar.v1';
+export const SIDEBAR_WIDTH_STORAGE_KEY =
+  'pixuli.plugin.ext.notes.sidebar-width.v1';
+/** 默认比旧 16.5rem 更宽，长文件名少被截断 */
+export const SIDEBAR_WIDTH_DEFAULT = 320;
+export const SIDEBAR_WIDTH_MIN = 240;
+export const SIDEBAR_WIDTH_MAX = 520;
 export const AUTOSAVE_MS = 600;
 
 export type FileTreeNode = {
@@ -324,6 +330,37 @@ export function writeStoredSidebarOpen(open: boolean): void {
   try {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(SIDEBAR_STORAGE_KEY, open ? 'open' : 'hidden');
+  } catch {
+    // ignore
+  }
+}
+
+export function clampSidebarWidth(px: number): number {
+  if (!Number.isFinite(px)) return SIDEBAR_WIDTH_DEFAULT;
+  return Math.min(
+    SIDEBAR_WIDTH_MAX,
+    Math.max(SIDEBAR_WIDTH_MIN, Math.round(px)),
+  );
+}
+
+export function readStoredSidebarWidth(): number {
+  try {
+    if (typeof localStorage === 'undefined') return SIDEBAR_WIDTH_DEFAULT;
+    const raw = localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
+    if (raw == null || raw === '') return SIDEBAR_WIDTH_DEFAULT;
+    return clampSidebarWidth(Number(raw));
+  } catch {
+    return SIDEBAR_WIDTH_DEFAULT;
+  }
+}
+
+export function writeStoredSidebarWidth(px: number): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.setItem(
+      SIDEBAR_WIDTH_STORAGE_KEY,
+      String(clampSidebarWidth(px)),
+    );
   } catch {
     // ignore
   }
