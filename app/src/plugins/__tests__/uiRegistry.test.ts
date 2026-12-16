@@ -132,36 +132,52 @@ describe('UiContributionRegistry', () => {
     expect(reg.resolveSourceIcon('github')).toBeUndefined();
   });
 
-  it('resolves and unregisters editor / process contributions', () => {
+  it('resolves kind actions and mirrors editor / process tables', () => {
     const reg = new DefaultUiContributionRegistry();
-    reg.registerEditor({
-      id: 'kind.markdown',
-      priority: 10,
+    reg.registerKindAction({
+      id: 'kind.markdown.edit',
+      order: 10,
       match: input => input.kind === 'markdown',
-      component: () => null,
-      labelKey: 'image.editor.open',
+      labelKey: 'md.edit',
+      panel: 'editor',
       placement: 'modal',
-    });
-    reg.registerProcess({
-      id: 'kind.image',
-      priority: 5,
-      match: input => input.kind === 'image',
       component: () => null,
-      labelKey: 'image.process.open',
+    });
+    reg.registerKindAction({
+      id: 'kind.image.process',
+      order: 5,
+      match: input => input.kind === 'image',
+      labelKey: 'img.process',
+      panel: 'process',
+      component: () => null,
     });
 
     expect(reg.resolveEditor({ name: 'a.md', kind: 'markdown' })?.id).toBe(
-      'kind.markdown',
+      'kind.markdown.edit',
     );
     expect(reg.resolveProcess({ name: 'a.jpg', kind: 'image' })?.id).toBe(
-      'kind.image',
+      'kind.image.process',
     );
 
-    expect(reg.unregisterEditor('kind.markdown')).toBe(true);
+    expect(
+      reg.listKindActions({ name: 'a.md', kind: 'markdown' }, 'single'),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'kind.markdown.edit',
+          panel: 'editor',
+        }),
+      ]),
+    );
+
+    expect(reg.unregisterKindAction('kind.markdown.edit')).toBe(true);
     expect(
       reg.resolveEditor({ name: 'a.md', kind: 'markdown' }),
     ).toBeUndefined();
-    expect(reg.unregisterProcess('kind.image')).toBe(true);
+    expect(
+      reg.listKindActions({ name: 'a.md', kind: 'markdown' }, 'single'),
+    ).toEqual([]);
+    expect(reg.unregisterKindAction('kind.image.process')).toBe(true);
     expect(
       reg.resolveProcess({ name: 'a.jpg', kind: 'image' }),
     ).toBeUndefined();

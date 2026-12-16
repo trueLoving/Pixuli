@@ -56,13 +56,15 @@ export function contributeMarkdownUi(
     },
   });
 
-  ui.registerEditor({
-    id: 'kind.markdown',
-    priority: 10,
+  ui.registerKindAction({
+    id: 'kind.markdown.edit',
+    order: 10,
     match: matchMarkdownUiInput,
-    placement: 'modal',
     labelKey: mdLocale('actionEditContent'),
     titleKey: mdLocale('actionEditContentHint'),
+    selection: 'single',
+    panel: 'editor',
+    placement: 'modal',
     savedMessageKey: mdLocale('saveSuccess'),
     component: MarkdownEditorPanel,
   });
@@ -70,5 +72,5 @@ export function contributeMarkdownUi(
 
 export function unregisterMarkdownUi(ui: PluginUiHost): void {
   ui.unregisterPreview('kind.markdown');
-  ui.unregisterEditor('kind.markdown');
+  ui.unregisterKindAction('kind.markdown.edit');
 }

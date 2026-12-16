@@ -21,13 +21,20 @@ import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useMobileViewport } from '@/hooks/useMobileViewport';
 import { ROUTES } from '@/router/routes';
 import { useActivityViews } from '@/plugins/useActivityViews';
+import { externalPluginsRegistered } from '@/plugins/runtime';
+import {
+  subscribeWorkspacePlugins,
+  whenWorkspacePluginsIdle,
+} from '@/plugins/workspacePlugins';
 import { useUIStore } from '@/stores/uiStore';
+import { useActivityBarStore } from './activityBarStore';
 import { useResolvedActivityBar } from './useResolvedActivityBar';
 import {
   firstVisibleActivityView,
   isBuiltinActivityBarId,
   MOBILE_ACTIVITY_BAR_MAX,
   resolveActiveActivityView,
+  resolveStartupActivityTarget,
   type ActivityBarItemId,
 } from './activityBarPrefs';
 import './ActivityBar.css';
@@ -63,9 +70,15 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   const currentView = useUIStore(state => state.currentView);
   const openWorkspaceModal = useUIStore(state => state.openWorkspaceModal);
   const { entries, pluginViewIds } = useResolvedActivityBar();
+  const storedEntries = useActivityBarStore(state => state.entries);
   const activityViews = useActivityViews();
   /** 已按「第一个可见 view」完成过启动落点；无可见 view 时保持 false 以等待插件注册 */
   const bootedRef = useRef(false);
+  /**
+   * 第三方插件按工作区加载完成后，再允许跳过「仍未出现」的保存插件位，
+   * 避免启动瞬间把 notes 等尚未 onload 的首位误激活成第二项。
+   */
+  const [pluginViewsReady, setPluginViewsReady] = useState(false);
   const sources = useSourceStore(state => state.sources);
   const selectedSourceId = useSourceStore(state => state.selectedSourceId);
   const pushing = useWorkspaceStore(state => state.pushing);
@@ -191,6 +204,31 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   }, [isMobile, visibleItems.length]);
 
   useEffect(() => {
+    let cancelled = false;
+    const markReady = async () => {
+      await externalPluginsRegistered;
+      await whenWorkspacePluginsIdle();
+      // reconcile 里 onload 已注册 UI，再等两帧让 useSyncExternalStore / retain 刷完
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      });
+      if (!cancelled) setPluginViewsReady(true);
+    };
+    setPluginViewsReady(false);
+    void markReady();
+    const unsub = subscribeWorkspacePlugins(() => {
+      setPluginViewsReady(false);
+      void markReady();
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, []);
+
+  useEffect(() => {
     const activateView = (id: string) => {
       setActiveMenu(id);
       setCurrentView(id);
@@ -199,11 +237,26 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
       }
     };
 
-    const firstViewId = firstVisibleActivityView(entries, pluginViewIds);
-
     if (!bootedRef.current) {
-      // 藏掉资源库且插件尚未挂上时，先等可见 view 出现，避免误激活已隐藏的库
-      if (!firstViewId) return;
+      const preferred = resolveStartupActivityTarget(
+        storedEntries,
+        pluginViewIds,
+      );
+      if (preferred?.kind === 'pending') {
+        // 首位是尚未加载的插件视图：等加载；就绪后仍没有则回退到当前可见项
+        if (!pluginViewsReady) return;
+      } else if (preferred?.kind === 'view') {
+        bootedRef.current = true;
+        activateView(preferred.id);
+        return;
+      }
+
+      const firstViewId = firstVisibleActivityView(entries, pluginViewIds);
+      // 藏掉资源库且插件尚未挂上时，先等可见 view 出现
+      if (!firstViewId) {
+        if (!pluginViewsReady) return;
+        return;
+      }
       bootedRef.current = true;
       activateView(firstViewId);
       return;
@@ -222,8 +275,10 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
     entries,
     navigate,
     pluginViewIds,
+    pluginViewsReady,
     setActiveMenu,
     setCurrentView,
+    storedEntries,
   ]);
 
   const renderBarItem = (item: ActivityItem, opts?: { expanded?: boolean }) => {

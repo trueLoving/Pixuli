@@ -56,7 +56,7 @@ UI 分层：L1 `features/`+`stores/` · L2 薄 `src/ui` · L3
    push；不锁库。推送前若远端 sync-tree
    revision 相对本地已前进，则拒绝推送并要求先拉取。
 4. **本地检查点**：同步成功后写入
-   `.pixuli/checkpoints/latest`（永不同步，只留最近一次）；设置中可恢复整库到该时间点。
+   `.pixuli/checkpoints/latest`（永不同步，只留最近一次）；同步台（Activity）可恢复整库到该时间点。
 5. **外链**：已同步资源用 `publicUrl` / `buildPublicUrl`；与同步分离。
 
 Token 与连接配置仅存客户端。
@@ -109,7 +109,7 @@ Token 与连接配置仅存客户端。
   描述本层文件并参与同步。
 - 用户同步忽略：`.pixuli/sync-ignore.json`（本机）；匹配路径不参与 push/pull，库内仍可见（D5）。
 - UI：含根「/」在内，选中目录只看本层文件 + 子文件夹入口；进子夹再看里面（可懒拉取脏层）。整库摊平仅用于「在全部中搜索」。
-- 设置 ·「同步检查点」可恢复到最近一次同步成功时的本机快照。
+- 同步台 ·「同步检查点」可恢复到最近一次同步成功时的本机快照。
 - 无历史路径迁移负担（产品路径已按现行模型）。
 
 ---
@@ -125,18 +125,20 @@ Token 与连接配置仅存客户端。
 
 ## 7. 图片处理
 
-- 入口：库内 `kind.process`（`@pixuli/kind-image` → `KindProcessHost`）。
+- 入口：库内 `kind.action`（`@pixuli/kind-image` → `kind.image.process` →
+  `KindActionHost`，`panel: process`）。
 - 实现：Canvas（包内 `compressImage` / `imageProcessor` /
   `processEngine`）；产物经 `saveProcessedAsset`
   旁路写回 Vault（仅本机，不入同步队列，不覆盖原件）。
-- **上传流不做处理**：选文件 → 确认 → 直接入库；裁剪/压缩等走 process。
+- **上传流不做处理**：选文件 → 确认 → 直接入库；裁剪/压缩等走 process 面板。
 - 位图处理类型与 Canvas 工具均在 `@pixuli/kind-image`；core **不含**
   Kind 处理逻辑。
 - Kind `manifest.ingest` 声明 upload accept；App 按已注册 Kind 与平台能力取交。
 - core 资产中立面：`StorageProvider.listAssets/uploadAsset/...`、共享
   `utils/mime`（MIME / 默认同步扩展名）、`AssetCaptureMetadata`（sidecar）、
   `PlatformAdapter.getImageDimensions`（栅格宽高探测，失败为 0×0）。
-- 对比 `kind.editor`：编辑是原地改内容（如 Markdown），不产新文件。
+- 对比 `panel: editor`：编辑是原地改内容（如
+  `kind.markdown.edit`），不产新文件。
 
 ---
 

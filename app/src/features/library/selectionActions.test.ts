@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AssetItem } from '@pixuli/core/types';
+import { uiRegistry } from '@/plugins/uiRegistry';
 import {
   buildBatchSelectionActions,
   buildSingleSelectionActions,
@@ -64,48 +65,53 @@ describe('buildBatchSelectionActions move', () => {
 describe('buildBatchSelectionActions process', () => {
   const t = (key: string) => key;
 
-  it('hides process outside the local library', () => {
+  it('hides kind actions outside the local library', () => {
     const actions = buildBatchSelectionActions(
       [asset],
       t,
       {
-        onSendConvert: vi.fn(),
+        onKindAction: vi.fn(),
         onBatchDelete: vi.fn(),
       },
-      { convertInLibrary: false },
+      { kindActionInLibrary: false },
     );
-    expect(actions.grid.some(action => action.id === 'convert')).toBe(false);
-    expect(actions.grid.some(action => action.id === 'compress')).toBe(false);
+    expect(
+      actions.grid.some(action => action.id.startsWith('kind-action:')),
+    ).toBe(false);
   });
 
-  it('shows process for images in the local library', () => {
-    const onSendConvert = vi.fn();
+  it('shows process kind action for images in the local library', () => {
+    const onKindAction = vi.fn();
     const actions = buildBatchSelectionActions(
       [asset],
       t,
       {
-        onSendConvert,
+        onKindAction,
         onBatchDelete: vi.fn(),
       },
-      { convertInLibrary: true },
+      { kindActionInLibrary: true },
     );
-    const convert = actions.grid.find(action => action.id === 'convert');
-    expect(convert?.disabled).toBe(false);
-    convert?.onClick();
-    expect(onSendConvert).toHaveBeenCalled();
+    const process = actions.grid.find(
+      action => action.id === 'kind-action:kind.image.process',
+    );
+    expect(process).toBeTruthy();
+    process?.onClick();
+    expect(onKindAction).toHaveBeenCalledWith('kind.image.process');
   });
 
-  it('hides process when the selection has no processable files', () => {
+  it('hides kind actions when the selection has no matching files', () => {
     const actions = buildBatchSelectionActions(
       [pdf],
       t,
       {
-        onSendConvert: vi.fn(),
+        onKindAction: vi.fn(),
         onBatchDelete: vi.fn(),
       },
-      { convertInLibrary: true },
+      { kindActionInLibrary: true },
     );
-    expect(actions.grid.some(action => action.id === 'convert')).toBe(false);
+    expect(
+      actions.grid.some(action => action.id.startsWith('kind-action:')),
+    ).toBe(false);
   });
 });
 
@@ -146,10 +152,10 @@ describe('buildBatchSelectionActions copy-link guidance', () => {
   });
 });
 
-describe('buildSingleSelectionActions process', () => {
+describe('buildSingleSelectionActions kind actions', () => {
   const t = (key: string) => key;
 
-  it('hides process outside the local library', () => {
+  it('hides kind actions outside the local library', () => {
     const actions = buildSingleSelectionActions(
       asset,
       t,
@@ -161,53 +167,58 @@ describe('buildSingleSelectionActions process', () => {
         canEdit: false,
         canShare: false,
         canDelete: true,
-        convertInLibrary: false,
+        kindActionInLibrary: false,
       },
     );
-    expect(actions.grid.some(action => action.id === 'compress')).toBe(false);
-    expect(actions.grid.some(action => action.id === 'convert')).toBe(false);
+    expect(
+      actions.grid.some(action => action.id.startsWith('kind-action:')),
+    ).toBe(false);
   });
 
-  it('shows process for an image in the local library', () => {
-    const onSendConvert = vi.fn();
+  it('shows process kind action for an image', () => {
+    const onKindAction = vi.fn();
     const actions = buildSingleSelectionActions(
       asset,
       t,
       {
         onCopy: vi.fn(),
-        onSendConvert,
+        onKindAction,
         onDelete: vi.fn(),
       },
       {
         canEdit: false,
         canShare: false,
         canDelete: true,
-        convertInLibrary: true,
+        kindActionInLibrary: true,
       },
     );
-    const convert = actions.grid.find(action => action.id === 'convert');
-    expect(convert?.disabled).toBe(false);
-    convert?.onClick();
-    expect(onSendConvert).toHaveBeenCalled();
+    const process = actions.grid.find(
+      action => action.id === 'kind-action:kind.image.process',
+    );
+    expect(process).toBeTruthy();
+    process?.onClick();
+    expect(onKindAction).toHaveBeenCalledWith('kind.image.process');
   });
 
-  it('hides process for a pdf', () => {
+  it('hides kind actions for a pdf', () => {
     const actions = buildSingleSelectionActions(
       pdf,
       t,
       {
         onCopy: vi.fn(),
-        onSendConvert: vi.fn(),
+        onKindAction: vi.fn(),
         onDelete: vi.fn(),
       },
       {
         canEdit: false,
         canShare: false,
         canDelete: true,
-        convertInLibrary: true,
+        kindActionInLibrary: true,
       },
     );
-    expect(actions.grid.some(action => action.id === 'convert')).toBe(false);
+    expect(
+      actions.grid.some(action => action.id.startsWith('kind-action:')),
+    ).toBe(false);
   });
 
   it('keeps copy clickable when no public url', () => {
@@ -248,49 +259,64 @@ describe('buildSingleSelectionActions process', () => {
     expect(onPreview).toHaveBeenCalled();
   });
 
-  it('shows content editor for markdown in the local library', () => {
-    const onEditContent = vi.fn();
+  it('shows markdown editor action from plugin contribution', () => {
+    const onKindAction = vi.fn();
     const actions = buildSingleSelectionActions(
       markdown,
       t,
       {
         onCopy: vi.fn(),
-        onEditContent,
+        onKindAction,
         onDelete: vi.fn(),
       },
       {
         canEdit: false,
         canShare: false,
         canDelete: true,
-        editContentInLibrary: true,
+        kindActionInLibrary: true,
       },
     );
     const editContent = actions.grid.find(
-      action => action.id === 'edit-content',
+      action => action.id === 'kind-action:kind.markdown.edit',
     );
     expect(editContent).toBeTruthy();
     editContent?.onClick();
-    expect(onEditContent).toHaveBeenCalled();
+    expect(onKindAction).toHaveBeenCalledWith('kind.markdown.edit');
   });
 
-  it('hides content editor outside the local library', () => {
-    const actions = buildSingleSelectionActions(
-      markdown,
-      t,
-      {
-        onCopy: vi.fn(),
-        onEditContent: vi.fn(),
-        onDelete: vi.fn(),
-      },
-      {
-        canEdit: false,
-        canShare: false,
-        canDelete: true,
-        editContentInLibrary: false,
-      },
-    );
-    expect(actions.grid.some(action => action.id === 'edit-content')).toBe(
-      false,
-    );
+  it('renders every contributed action instead of a fixed app slot', () => {
+    uiRegistry.registerKindAction({
+      id: 'test.extra',
+      match: input => /\.md$/i.test(input.name ?? ''),
+      labelKey: 'test.extra',
+      selection: 'single',
+      panel: 'editor',
+      component: () => null,
+      order: 20,
+    });
+    try {
+      const actions = buildSingleSelectionActions(
+        markdown,
+        t,
+        {
+          onCopy: vi.fn(),
+          onKindAction: vi.fn(),
+          onDelete: vi.fn(),
+        },
+        {
+          canEdit: false,
+          canShare: false,
+          canDelete: true,
+          kindActionInLibrary: true,
+        },
+      );
+      const kindIds = actions.grid
+        .filter(action => action.id.startsWith('kind-action:'))
+        .map(action => action.id);
+      expect(kindIds).toContain('kind-action:kind.markdown.edit');
+      expect(kindIds).toContain('kind-action:test.extra');
+    } finally {
+      uiRegistry.unregisterKindAction('test.extra');
+    }
   });
 });

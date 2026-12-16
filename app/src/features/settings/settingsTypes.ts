@@ -6,7 +6,6 @@ export type BuiltinSettingsSection =
   | 'plugins'
   | 'keyboard'
   | 'userConfig'
-  | 'sync'
-  | 'checkpoint';
+  | 'sync';
 
 export type SettingsSection = BuiltinSettingsSection | (string & {});

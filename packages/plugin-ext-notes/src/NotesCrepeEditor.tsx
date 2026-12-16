@@ -107,7 +107,8 @@ function NotesCrepeEditorInner({
         [Crepe.Feature.Latex]: false,
         [Crepe.Feature.AI]: false,
         [Crepe.Feature.TopBar]: !isPreview,
-        [Crepe.Feature.Toolbar]: !isPreview,
+        // 选区悬浮工具栏与顶部 TopBar 重复，关掉
+        [Crepe.Feature.Toolbar]: false,
       },
       featureConfigs: {
         [Crepe.Feature.Placeholder]: {

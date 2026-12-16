@@ -12,6 +12,7 @@ import { useAssetStore } from '@/features/library/assetStore';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
+import { SyncCheckpointCard } from './SyncCheckpointCard';
 import { runSyncWithFeedback } from './syncFeedback';
 import { formatSyncOutcome } from './syncOutcome';
 import { formatSyncTargetLabel } from './syncTargetLabel';
@@ -457,6 +458,8 @@ export function SyncActivityView({
             </div>
           ) : null}
         </div>
+
+        <SyncCheckpointCard t={t} />
       </div>
     </div>
   );

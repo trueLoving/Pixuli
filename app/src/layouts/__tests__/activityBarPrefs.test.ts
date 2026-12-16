@@ -3,6 +3,7 @@ import {
   firstVisibleActivityView,
   isActiveActivityViewAllowed,
   resolveActiveActivityView,
+  resolveStartupActivityTarget,
   moveActivityBarEntry,
   normalizeActivityBarEntries,
   placeActivityBarEntry,
@@ -158,6 +159,31 @@ describe('activity bar prefs', () => {
     expect(firstVisibleActivityView([{ id: 'sync', visible: true }])).toBe(
       'sync',
     );
+  });
+
+  it('waits for a leading plugin view that is not registered yet', () => {
+    const stored = [
+      { id: 'ext.notes', visible: true },
+      { id: 'library', visible: true },
+      { id: 'sync', visible: true },
+    ];
+    expect(resolveStartupActivityTarget(stored, [])).toEqual({
+      kind: 'pending',
+      id: 'ext.notes',
+    });
+    expect(resolveStartupActivityTarget(stored, ['ext.notes'])).toEqual({
+      kind: 'view',
+      id: 'ext.notes',
+    });
+    expect(
+      resolveStartupActivityTarget(
+        [
+          { id: 'workspaces', visible: true },
+          { id: 'library', visible: true },
+        ],
+        [],
+      ),
+    ).toEqual({ kind: 'view', id: 'library' });
   });
 
   it('rejects hidden or unknown current views when resolving active view', () => {
