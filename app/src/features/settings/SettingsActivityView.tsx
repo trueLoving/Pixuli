@@ -34,6 +34,8 @@ const GENERAL_ITEMS: Array<{
   id: SettingsSection;
   labelKey: string;
   icon: React.ReactNode;
+  /** 缺省全端；移动端无物理键盘快捷键，不展示「快捷键」 */
+  platforms?: Array<'web' | 'desktop' | 'mobile'>;
 }> = [
   {
     id: 'language',
@@ -54,6 +56,7 @@ const GENERAL_ITEMS: Array<{
     id: 'keyboard',
     labelKey: 'settings.menuKeyboard',
     icon: <Keyboard size={18} />,
+    platforms: ['web', 'desktop'],
   },
 ];
 
@@ -62,6 +65,7 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
   const settingsSection = useUIStore(state => state.settingsSection);
   const closeSettingsModal = useUIStore(state => state.closeSettingsModal);
   const isMobile = useMobileViewport();
+  const platform = getPlatform();
   const [activeSection, setActiveSection] =
     useState<SettingsSection>(settingsSection);
   const [showMobileMenu, setShowMobileMenu] = useState(true);
@@ -71,19 +75,24 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
     const nextSection =
       settingsSection === 'workspace' ||
       settingsSection === 'userConfig' ||
-      settingsSection === 'checkpoint'
+      settingsSection === 'checkpoint' ||
+      (settingsSection === 'keyboard' && platform === 'mobile')
         ? 'language'
         : settingsSection;
     setActiveSection(nextSection);
     setShowMobileMenu(isMobile);
-  }, [settingsSection, isMobile]);
+  }, [settingsSection, isMobile, platform]);
+
+  useEffect(() => {
+    if (platform !== 'mobile') return;
+    if (activeSection === 'keyboard') setActiveSection('language');
+  }, [platform, activeSection]);
 
   useEscapeKey(() => {
     closeSettingsModal();
   }, true);
 
   startPluginRuntime();
-  const platform = getPlatform();
   const featureSections = uiRegistry
     .listSettingsSections()
     .filter(
@@ -93,6 +102,13 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
         section.platforms.includes(platform),
     );
 
+  const generalItems = GENERAL_ITEMS.filter(
+    item =>
+      !item.platforms ||
+      item.platforms.length === 0 ||
+      item.platforms.includes(platform),
+  );
+
   const groups: Array<{
     labelKey: string;
     items: Array<{
@@ -101,7 +117,7 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
       icon: React.ReactNode;
     }>;
   }> = [
-    { labelKey: 'settings.groupGeneral', items: GENERAL_ITEMS },
+    { labelKey: 'settings.groupGeneral', items: generalItems },
     {
       labelKey: 'settings.groupSync',
       items: [
@@ -175,7 +191,9 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
         <SettingsVersionPanel t={t} versionInfo={versionInfo} />
       )}
       {activeSection === 'plugins' && <SettingsPluginsPanel t={t} />}
-      {activeSection === 'keyboard' && <SettingsKeyboardPanel t={t} />}
+      {activeSection === 'keyboard' && platform !== 'mobile' && (
+        <SettingsKeyboardPanel t={t} />
+      )}
       {activeSection === 'sync' && <SettingsSyncPanel t={t} />}
       {featureSections.map(section => {
         if (activeSection !== section.id) return null;
