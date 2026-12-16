@@ -7,10 +7,6 @@ import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useI18n } from '@/i18n/useI18n';
 import { showSuccess } from '@/ui/feedback/toast';
 
-interface SettingsCheckpointPanelProps {
-  t: (key: string, params?: Record<string, string | number>) => string;
-}
-
 function formatCheckpointTime(iso: string, locale: string): string {
   try {
     return new Intl.DateTimeFormat(locale, {
@@ -22,9 +18,12 @@ function formatCheckpointTime(iso: string, locale: string): string {
   }
 }
 
-export const SettingsCheckpointPanel: React.FC<
-  SettingsCheckpointPanelProps
-> = ({ t }) => {
+/** Sync Activity 附属：最近一次同步成功检查点的恢复 / 清除 */
+export function SyncCheckpointCard({
+  t,
+}: {
+  t: (key: string, params?: Record<string, string | number>) => string;
+}) {
   const { getCurrentLanguage } = useI18n();
   const mode = useWorkspaceStore(state => state.mode);
   const syncing = useWorkspaceStore(state => state.syncing);
@@ -47,25 +46,20 @@ export const SettingsCheckpointPanel: React.FC<
   }, [getLatestCheckpointMeta]);
 
   useEffect(() => {
+    if (mode !== 'local') {
+      setMeta(null);
+      setLoadingMeta(false);
+      return;
+    }
+    if (syncing) return;
     void refreshMeta();
-  }, [refreshMeta]);
+  }, [mode, refreshMeta, syncing]);
 
-  if (mode !== 'local') {
-    return (
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-gray-900">
-          {t('settings.checkpoint.title')}
-        </h3>
-        <p className="text-sm text-gray-500">
-          {t('settings.checkpoint.needsLocal')}
-        </p>
-      </div>
-    );
-  }
+  if (mode !== 'local') return null;
 
   const handleRestore = async () => {
     if (busy || syncing || !meta) return;
-    if (!window.confirm(t('settings.checkpoint.restoreConfirm'))) return;
+    if (!window.confirm(t('workspace.checkpoint.restoreConfirm'))) return;
     setBusy(true);
     try {
       await runRestoreCheckpointWithFeedback(t);
@@ -78,11 +72,11 @@ export const SettingsCheckpointPanel: React.FC<
 
   const handleClear = async () => {
     if (busy || syncing || !meta) return;
-    if (!window.confirm(t('settings.checkpoint.clearConfirm'))) return;
+    if (!window.confirm(t('workspace.checkpoint.clearConfirm'))) return;
     setBusy(true);
     try {
       await clearCheckpoint();
-      showSuccess(t('settings.checkpoint.clearDone'));
+      showSuccess(t('workspace.checkpoint.clearDone'));
       await refreshMeta();
     } finally {
       setBusy(false);
@@ -90,39 +84,45 @@ export const SettingsCheckpointPanel: React.FC<
   };
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-gray-900">
-          {t('settings.checkpoint.title')}
+    <section
+      className="sync-activity-card sync-activity-checkpoint"
+      aria-labelledby="sync-checkpoint-title"
+    >
+      <div className="sync-activity-checkpoint-head">
+        <h3
+          id="sync-checkpoint-title"
+          className="sync-activity-checkpoint-title"
+        >
+          {t('workspace.checkpoint.title')}
         </h3>
-        <p className="mt-1 text-xs text-gray-500">
-          {t('settings.checkpoint.hint')}
+        <p className="sync-activity-checkpoint-hint">
+          {t('workspace.checkpoint.hint')}
         </p>
       </div>
 
       {loadingMeta ? (
-        <div className="flex items-center gap-2 text-sm text-gray-500">
+        <div className="sync-activity-checkpoint-status">
           <Loader2 size={16} className="animate-spin" aria-hidden />
-          {t('settings.checkpoint.loading')}
+          {t('workspace.checkpoint.loading')}
         </div>
       ) : !meta ? (
-        <p className="rounded-lg border border-dashed border-gray-200 px-4 py-6 text-center text-sm text-gray-500">
-          {t('settings.checkpoint.empty')}
+        <p className="sync-activity-checkpoint-empty">
+          {t('workspace.checkpoint.empty')}
         </p>
       ) : (
-        <div className="rounded-lg border border-gray-200 px-4 py-3">
-          <div className="flex items-start gap-3">
+        <div className="sync-activity-checkpoint-body">
+          <div className="sync-activity-checkpoint-meta">
             <History
-              size={20}
-              className="mt-0.5 shrink-0 pix-icon-accent"
+              size={18}
+              className="sync-activity-checkpoint-icon pix-icon-accent"
               aria-hidden
             />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-gray-900">
-                {t('settings.checkpoint.latestLabel')}
+              <p className="sync-activity-checkpoint-label">
+                {t('workspace.checkpoint.latestLabel')}
               </p>
-              <p className="mt-1 text-xs text-gray-500">
-                {t('settings.checkpoint.latestMeta', {
+              <p className="sync-activity-checkpoint-detail">
+                {t('workspace.checkpoint.latestMeta', {
                   time: formatCheckpointTime(
                     meta.createdAt,
                     getCurrentLanguage(),
@@ -133,30 +133,30 @@ export const SettingsCheckpointPanel: React.FC<
               </p>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="sync-activity-checkpoint-actions">
             <button
               type="button"
               disabled={busy || syncing}
               onClick={() => void handleRestore()}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50 sm:min-h-0 sm:py-1.5"
+              className="sync-activity-checkpoint-btn"
             >
               {busy || syncing ? (
                 <Loader2 size={14} className="animate-spin" aria-hidden />
               ) : null}
-              {t('settings.checkpoint.restore')}
+              {t('workspace.checkpoint.restore')}
             </button>
             <button
               type="button"
               disabled={busy || syncing}
               onClick={() => void handleClear()}
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 sm:min-h-0 sm:py-1.5"
+              className="sync-activity-checkpoint-btn sync-activity-checkpoint-btn--danger"
             >
               <Trash2 size={14} aria-hidden />
-              {t('settings.checkpoint.clear')}
+              {t('workspace.checkpoint.clear')}
             </button>
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
-};
+}

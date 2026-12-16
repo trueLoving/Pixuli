@@ -16,6 +16,7 @@ import {
   type FeatureCommandContribution,
   type FeatureOverlayContribution,
   type FeatureSettingsSectionContribution,
+  type KindActionContribution,
   type KindEditorContribution,
   type KindPreviewContribution,
   type KindProcessContribution,
@@ -40,6 +41,9 @@ export function createAppPluginUiHost(
     },
     registerProcess(contribution) {
       uiRegistry.registerProcess(contribution as KindProcessContribution);
+    },
+    registerKindAction(contribution) {
+      uiRegistry.registerKindAction(contribution as KindActionContribution);
     },
     registerConnectionFields(contribution) {
       uiRegistry.registerConnectionFields(
@@ -79,6 +83,9 @@ export function createAppPluginUiHost(
     },
     unregisterProcess(id) {
       return uiRegistry.unregisterProcess(id);
+    },
+    unregisterKindAction(id) {
+      return uiRegistry.unregisterKindAction(id);
     },
     unregisterConnectionFields(pluginId) {
       return uiRegistry.unregisterConnectionFields(pluginId);

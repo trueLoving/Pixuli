@@ -9,23 +9,8 @@
     "groupAccess": "访问",
     "groupExtensions": "扩展",
     "menuSync": "远端与同步",
-    "menuCheckpoint": "同步检查点",
     "menuAccess": "外链与访问",
     "syncOnClickHint": "点击「同步」时：尚未配置远端则打开本页添加仓库；已配置则选择同步方向。",
-    "checkpoint": {
-      "title": "同步检查点",
-      "hint": "每次同步成功后，本机只保留最近一次检查点（不同步到远端）。可在此恢复到该时间点。",
-      "needsLocal": "请先打开本地工作区后再管理检查点。",
-      "loading": "正在读取检查点…",
-      "empty": "还没有检查点。完成一次同步后会自动生成。",
-      "latestLabel": "最近一次同步",
-      "latestMeta": "{{time}} · {{files}} 个文件 · {{folders}} 个文件夹",
-      "restore": "恢复到此检查点",
-      "restoreConfirm": "确定将工作区恢复到最近一次同步检查点？之后的仅本地新增会被删除，已修改文件会回到检查点内容。",
-      "clear": "删除检查点",
-      "clearConfirm": "确定删除本机同步检查点？此操作不可恢复。",
-      "clearDone": "已删除同步检查点"
-    },
     "syncIgnore": {
       "title": "同步忽略规则",
       "hint": "匹配的工作区文件仍可在库内浏览与编辑，但不会参与推送或拉取。规则仅保存在本机 .pixuli。",

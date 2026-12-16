@@ -882,8 +882,36 @@ html.dark .ext-notes-mermaid-error {
 }
 
 html.dark .ext-notes-crepe--editor .milkdown-top-bar {
-  border-bottom-color: rgba(255, 255, 255, 0.12);
-  background: color-mix(in srgb, #0b1220 92%, transparent);
+  border-bottom-color: var(--pix-border, rgba(255, 255, 255, 0.12));
+  background: color-mix(in srgb, var(--pix-bg, #1e1b4b) 92%, transparent);
+}
+
+/*
+ * Crepe frame.css 默认浅色变量；夜间跟宿主 --pix-*，避免正文/工具栏仍黑字白底。
+ */
+html.dark .ext-notes-crepe .milkdown {
+  --crepe-color-background: var(--pix-bg, #1e1b4b);
+  --crepe-color-on-background: var(--pix-fg, #f5f3ff);
+  --crepe-color-surface: var(--pix-bg-elevated, #322c58);
+  --crepe-color-surface-low: var(--pix-bg-muted, #282450);
+  --crepe-color-on-surface: var(--pix-fg, #f5f3ff);
+  --crepe-color-on-surface-variant: var(--pix-fg-muted, #bab4d6);
+  --crepe-color-outline: var(--pix-border, #4a4282);
+  --crepe-color-primary: var(--pix-fg-secondary, #dcd6f5);
+  --crepe-color-secondary: var(--pix-bg-subtle, #363068);
+  --crepe-color-on-secondary: var(--pix-fg, #f5f3ff);
+  --crepe-color-inverse: var(--pix-fg, #f5f3ff);
+  --crepe-color-on-inverse: var(--pix-bg, #1e1b4b);
+  --crepe-color-inline-code: #fca5a5;
+  --crepe-color-error: #f87171;
+  --crepe-color-hover: var(--pix-bg-subtle, #363068);
+  --crepe-color-selected: var(--pix-violet-soft, #3c3480);
+  --crepe-color-inline-area: var(--pix-bg-muted, #282450);
+  --crepe-shadow-1:
+    0px 1px 2px 0px rgba(0, 0, 0, 0.35), 0px 1px 3px 1px rgba(0, 0, 0, 0.25);
+  --crepe-shadow-2:
+    0px 1px 2px 0px rgba(0, 0, 0, 0.4), 0px 2px 6px 2px rgba(0, 0, 0, 0.3);
+  color: var(--crepe-color-on-background);
 }
 
 @media (max-width: 720px) {

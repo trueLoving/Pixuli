@@ -236,6 +236,33 @@ export function firstVisibleActivityView(
 }
 
 /**
+ * 启动落点：按**已保存顺序**找第一个可见 view。
+ * - 内置 view / 已注册插件 view → `{ kind: 'view', id }`
+ * - 保存了插件位但尚未注册 → `{ kind: 'pending', id }`（应继续等待加载）
+ * - 没有可选 view → `null`
+ */
+export function resolveStartupActivityTarget(
+  storedEntries: readonly ActivityBarEntry[],
+  pluginViewIds: readonly string[] = [],
+): { kind: 'view'; id: string } | { kind: 'pending'; id: string } | null {
+  const live = collectPluginViewIds(pluginViewIds);
+  for (const entry of storedEntries) {
+    if (!entry.visible) continue;
+    if (isBuiltinActivityBarId(entry.id)) {
+      if (activityBarItemKind(entry.id, pluginViewIds) === 'view') {
+        return { kind: 'view', id: entry.id };
+      }
+      continue;
+    }
+    if (live.has(entry.id)) {
+      return { kind: 'view', id: entry.id };
+    }
+    return { kind: 'pending', id: entry.id };
+  }
+  return null;
+}
+
+/**
  * 当前 view 是否仍可作为活动栏主界面：
  * 必须是已知 view，且在活动栏配置里可见。
  */

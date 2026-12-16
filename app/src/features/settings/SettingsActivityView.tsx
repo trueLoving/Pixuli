@@ -4,7 +4,6 @@ import { useMobileViewport } from '@/hooks/useMobileViewport';
 import {
   ChevronLeft,
   ChevronRight,
-  History,
   Info,
   Keyboard,
   Palette,
@@ -14,12 +13,9 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useUIStore } from '@/stores/uiStore';
-import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { getPlatform } from '@/platforms/platform';
-import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
 import { startPluginRuntime } from '@/plugins/runtime';
 import { uiRegistry } from '@/plugins/uiRegistry';
-import { SettingsCheckpointPanel } from './SettingsCheckpointPanel';
 import { SettingsKeyboardPanel } from './SettingsKeyboardPanel';
 import { SettingsPluginsPanel } from './SettingsPluginsPanel';
 import { SettingsPreferencesPanel } from './SettingsPreferencesPanel';
@@ -65,9 +61,6 @@ const GENERAL_ITEMS: Array<{
 export function SettingsActivityView({ t }: { t: (key: string) => string }) {
   const settingsSection = useUIStore(state => state.settingsSection);
   const closeSettingsModal = useUIStore(state => state.closeSettingsModal);
-  const workspaceMode = useWorkspaceStore(state => state.mode);
-  const workspaceLocalActive =
-    isWorkspaceAvailable() && workspaceMode === 'local';
   const isMobile = useMobileViewport();
   const [activeSection, setActiveSection] =
     useState<SettingsSection>(settingsSection);
@@ -78,19 +71,12 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
     const nextSection =
       settingsSection === 'workspace' ||
       settingsSection === 'userConfig' ||
-      (settingsSection === 'checkpoint' && !workspaceLocalActive)
+      settingsSection === 'checkpoint'
         ? 'language'
         : settingsSection;
     setActiveSection(nextSection);
     setShowMobileMenu(isMobile);
-  }, [settingsSection, workspaceLocalActive, isMobile]);
-
-  useEffect(() => {
-    if (workspaceLocalActive) return;
-    if (activeSection === 'checkpoint') {
-      setActiveSection('language');
-    }
-  }, [workspaceLocalActive, activeSection]);
+  }, [settingsSection, isMobile]);
 
   useEscapeKey(() => {
     closeSettingsModal();
@@ -124,15 +110,6 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
           labelKey: 'settings.menuSync',
           icon: <RefreshCw size={18} />,
         },
-        ...(workspaceLocalActive
-          ? [
-              {
-                id: 'checkpoint' as const,
-                labelKey: 'settings.menuCheckpoint',
-                icon: <History size={18} />,
-              },
-            ]
-          : []),
       ],
     },
   ];
@@ -180,7 +157,7 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
       onClick={() => openSection(item.id)}
       className={`flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm transition-colors ${
         navSection === item.id
-          ? 'border-r-2 border-[color:var(--pix-violet)] bg-white font-medium pix-text-brand'
+          ? 'border-r-2 border-[color:var(--pix-violet)] bg-[var(--pix-bg-elevated)] font-medium pix-text-brand'
           : 'text-gray-700 hover:bg-gray-100'
       }`}
     >
@@ -200,7 +177,6 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
       {activeSection === 'plugins' && <SettingsPluginsPanel t={t} />}
       {activeSection === 'keyboard' && <SettingsKeyboardPanel t={t} />}
       {activeSection === 'sync' && <SettingsSyncPanel t={t} />}
-      {activeSection === 'checkpoint' && <SettingsCheckpointPanel t={t} />}
       {featureSections.map(section => {
         if (activeSection !== section.id) return null;
         const Panel = section.component;
@@ -251,7 +227,7 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
               <p className="px-1 pb-2 text-xs font-medium text-gray-500">
                 {t(group.labelKey)}
               </p>
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+              <div className="overflow-hidden rounded-xl border border-gray-200 bg-[var(--pix-bg-elevated)]">
                 {group.items.map((item, index) => (
                   <button
                     key={item.id}

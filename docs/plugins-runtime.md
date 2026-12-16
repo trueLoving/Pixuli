@@ -99,26 +99,26 @@ command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
 
 ### 1.1 UI 槽位（App 拥有，core 无 React）
 
-| 槽                         | 用途                          | 注册方                                               |
-| -------------------------- | ----------------------------- | ---------------------------------------------------- |
-| `kind.preview`             | Inspector / Modal 预览        | Kind 插件 `contribute*Ui`、`contributeBuiltinKindUi` |
-| `kind.thumbnail`           | 列表缩略图                    | image/video/pdf 等由 Kind 插件贡献                   |
-| `kind.editor`              | 原地改内容（Markdown / txt…） | Kind 插件；`writeFile` 写回原路径；不产新文件        |
-| `kind.process`             | 文件变换（裁剪/压缩/转换…）   | Kind 插件；`saveProcessedAsset` 旁路新文件           |
-| `storage.connectionFields` | 添加/编辑源表单               | `contributeGitHubUi` / `contributeGiteeUi`           |
-| `storage.sourceIcon`       | 源列表 / 向导图标             | 同上                                                 |
+| 槽                         | 用途                               | 注册方                                               |
+| -------------------------- | ---------------------------------- | ---------------------------------------------------- |
+| `kind.preview`             | Inspector / Modal 预览             | Kind 插件 `contribute*Ui`、`contributeBuiltinKindUi` |
+| `kind.thumbnail`           | 列表缩略图                         | image/video/pdf 等由 Kind 插件贡献                   |
+| `kind.action`              | Inspector 类型操作入口（N 个按钮） | Kind 插件 `registerKindAction`；文案/图标/数量自定   |
+| `storage.connectionFields` | 添加/编辑源表单                    | `contributeGitHubUi` / `contributeGiteeUi`           |
+| `storage.sourceIcon`       | 源列表 / 向导图标                  | 同上                                                 |
 
-- App 壳：`KindPreviewHost`、`KindEditorHost`、`KindProcessHost`、
+- App 壳：`KindPreviewHost`、`KindActionHost`、
   `ConnectionWizard`、`StorageSourceIcon` —
   **按 registry 解析，不按 pluginId/kind 写死业务分支**；Wizard 持有不透明
   `StorageProviderConfig`。
 - 无匹配预览时降级 `builtin.other`（下载打开）。
-- **editor vs
-  process**：editor 改原文件内容（`readFile`/`writeFile`）；process变换文件本体并旁路产新文件（`readAssetBytes`/`saveProcessedAsset`）。Inspector用
-  `hasKindEditor` / `hasKindProcess`
-  决定入口；写回本机、**不自动 push**。元数据编辑（名称/标签）仍为 App 通用能力，不走 Kind 槽。
-- 图片压缩/转换/尺寸工具与处理类型均在 `@pixuli/kind-image`（经
-  `kind.process`；**上传流不做预压缩/裁剪**）；**core 不含**具体文件类型的处理逻辑。采集元数据（`AssetCaptureMetadata`）属资产/sidecar 契约，仍在 core。Kind
+- **类型操作**：内置 Markdown（`kind.markdown.edit`）与 Image（`kind.image.process`）经
+  `registerKindAction` 贡献；`panel: editor | process`
+  只告诉宿主如何接线（原地写回 vs 旁路产物）。`registerEditor` /
+  `registerProcess` 为兼容糖，内部转到
+  `registerKindAction`。写回本机、**不自动 push**。元数据编辑（名称/标签）仍为 App 通用能力，不走 Kind 槽。无 App 侧独立 convert 槽位。
+- 图片压缩/转换/尺寸工具与处理类型均在 `@pixuli/kind-image`（经 `kind.action` /
+  `kind.image.process`；**上传流不做预压缩/裁剪**）；**core 不含**具体文件类型的处理逻辑。采集元数据（`AssetCaptureMetadata`）属资产/sidecar 契约，仍在 core。Kind
   `manifest.ingest` 声明 upload accept 与逻辑采集来源 `preferredSources`（`file`
   / `gallery` /
   `camera`）；**平台能力由 App 适配器提供**，二者取交后展示入口。确认后直接入库，文案展示由 accept 推导的扩展名。

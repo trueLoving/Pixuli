@@ -1,4 +1,5 @@
 import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import { Wand2 } from 'lucide-react';
 import { imgLocale } from '../locales/keys';
 import { matchImageKind } from '../match';
 import { ImageDocumentView } from './ImageDocumentView';
@@ -42,17 +43,20 @@ export function contributeImageUi(ui: PluginUiHost): void {
     capture: async url => url || null,
   });
 
-  ui.registerProcess({
-    id: 'kind.image',
-    priority: 10,
+  ui.registerKindAction({
+    id: 'kind.image.process',
+    order: 10,
     match: matchImageUiInput,
+    labelKey: imgLocale('actionProcess'),
+    titleKey: imgLocale('actionProcessHint'),
+    icon: Wand2,
+    selection: 'both',
+    panel: 'process',
     placement: 'modal',
-    labelKey: imgLocale('actionConvert'),
-    titleKey: imgLocale('actionConvertHint'),
     resultKeys: {
-      success: imgLocale('convertSuccess'),
-      partial: imgLocale('convertPartial'),
-      failed: imgLocale('convertFailed'),
+      success: imgLocale('processSuccess'),
+      partial: imgLocale('processPartial'),
+      failed: imgLocale('processFailed'),
       emptyFailed: imgLocale('cropFailed'),
     },
     component: ImageProcessPanel,
@@ -62,5 +66,5 @@ export function contributeImageUi(ui: PluginUiHost): void {
 export function unregisterImageUi(ui: PluginUiHost): void {
   ui.unregisterPreview('kind.image');
   ui.unregisterThumbnail('kind.image');
-  ui.unregisterProcess('kind.image');
+  ui.unregisterKindAction('kind.image.process');
 }

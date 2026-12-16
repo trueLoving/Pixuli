@@ -71,7 +71,8 @@ export function createRuntimePlugin() {
 `onload` 里常用：
 
 - `api.kinds.register(kindManifest, factory)` / `unregister(id)`
-- `api.ui.registerPreview` / `registerProcess` / …（进阶；组件类型需宿主可渲染）
+- `api.ui.registerPreview` / `registerKindAction` /
+  …（进阶；组件类型需宿主可渲染）
 - **不要**在插件内调用 Capacitor / Electron API
 
 本示例会：
@@ -147,7 +148,7 @@ Loader / discover 自动化测试也指向本目录的 `plugin/`（见
 
 ## 进阶：预览 / 处理 UI
 
-外部插件若要贡献真正的 React 预览或 `kind.process`：
+外部插件若要贡献真正的 React 预览或 `kind.action`：
 
 1. 用打包器把 UI **打进同一个 `main.mjs`**（IIFE/ESM bundle，无外部相对 import）
 2. 或等待宿主提供稳定的 UI runtime（尚未作为外部插件契约）

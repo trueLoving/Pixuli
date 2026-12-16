@@ -88,6 +88,11 @@ function schedule(): Promise<void> {
   return queue;
 }
 
+/** 等待当前工作区第三方插件启停队列跑完（含正在进行的 reconcile） */
+export function whenWorkspacePluginsIdle(): Promise<void> {
+  return queue;
+}
+
 /** 活动工作区变化（`null` = 无工作区）；同一 key 重复调用不触发 */
 export function setActiveWorkspaceForPlugins(key: string | null): void {
   if (key === activeKey) return;

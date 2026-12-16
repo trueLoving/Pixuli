@@ -3,7 +3,8 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: #fff;
+  background: var(--pix-bg-elevated, #fff);
+  color: var(--pix-fg, #111827);
 }
 
 .settings-activity-header {
@@ -12,7 +13,7 @@
   justify-content: space-between;
   gap: 0.5rem;
   flex-shrink: 0;
-  border-bottom: 1px solid rgb(229 231 235);
+  border-bottom: 1px solid var(--pix-border, #e5e7eb);
   padding: 0.75rem 0.75rem;
 }
 
@@ -26,7 +27,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  background: rgb(249 250 251);
+  background: var(--pix-bg-muted, #f9fafb);
   padding: 1rem;
 }
 
@@ -41,8 +42,8 @@
   width: 12rem;
   flex-shrink: 0;
   overflow-y: auto;
-  border-right: 1px solid rgb(229 231 235);
-  background: rgb(249 250 251);
+  border-right: 1px solid var(--pix-border, #e5e7eb);
+  background: var(--pix-bg-muted, #f9fafb);
   padding: 0.75rem 0;
 }
 
@@ -51,4 +52,5 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  background: var(--pix-bg-elevated, #fff);
 }
