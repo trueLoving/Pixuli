@@ -13,8 +13,10 @@
 }
 
 .ext-notes-sidebar {
-  width: 16.5rem;
-  flex: 0 0 16.5rem;
+  --ext-notes-sidebar-width: 20rem;
+  position: relative;
+  width: var(--ext-notes-sidebar-width);
+  flex: 0 0 var(--ext-notes-sidebar-width);
   align-self: stretch;
   display: flex;
   flex-direction: column;
@@ -24,6 +26,36 @@
   overflow: hidden;
   border-right: 1px solid var(--pix-border, #e5e7eb);
   background: color-mix(in srgb, var(--pix-bg, #fff) 94%, #64748b 6%);
+}
+
+.ext-notes-sidebar-resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  z-index: 2;
+  width: 6px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.ext-notes-sidebar-resize:hover,
+.ext-notes-sidebar-resize:focus-visible,
+.ext-notes--resizing .ext-notes-sidebar-resize {
+  background: color-mix(in srgb, var(--pix-accent, #4f46e5) 45%, transparent);
+}
+
+.ext-notes--resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.ext-notes--resizing .ext-notes-crepe {
+  pointer-events: none;
 }
 
 .ext-notes-folder {
@@ -172,8 +204,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: 1.65rem;
+  height: 1.65rem;
   margin: 0;
   padding: 0;
   border: 0;

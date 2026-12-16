@@ -24,6 +24,7 @@ const LOCALES = {
     collapse: '折叠',
     hideExplorer: '隐藏文件目录',
     showExplorer: '显示文件目录',
+    resizeExplorer: '拖拽调整文件目录宽度',
     bookmarks: '书签',
     bookmark: '加入书签',
     unbookmark: '取消书签',
@@ -71,6 +72,7 @@ const LOCALES = {
     collapse: 'Collapse',
     hideExplorer: 'Hide file explorer',
     showExplorer: 'Show file explorer',
+    resizeExplorer: 'Drag to resize file explorer',
     bookmarks: 'Bookmarks',
     bookmark: 'Add bookmark',
     unbookmark: 'Remove bookmark',
@@ -133,7 +135,7 @@ export function createRuntimePlugin(): RuntimePlugin {
   return {
     manifest: {
       id: PLUGIN_ID,
-      name: '笔记',
+      name: 'Notes',
       version: '0.4.0',
       origin: 'external',
       capabilities: ['feature'],

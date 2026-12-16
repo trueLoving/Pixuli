@@ -22,10 +22,14 @@ import {
   noteFilePath,
   normalizeRoot,
   parentDirOfPath,
+  clampSidebarWidth,
   readStoredSidebarOpen,
+  readStoredSidebarWidth,
   resolveCreateFolder,
   sanitizeNoteTitle,
+  SIDEBAR_WIDTH_DEFAULT,
   writeStoredSidebarOpen,
+  writeStoredSidebarWidth,
 } from '../src/helpers';
 import { renderMermaidPreview } from '../src/mermaidPreview';
 
@@ -79,6 +83,15 @@ describe('@pixuli/ext-notes', () => {
     expect(readStoredSidebarOpen()).toBe(false);
     writeStoredSidebarOpen(true);
     expect(readStoredSidebarOpen()).toBe(true);
+  });
+
+  it('remembers file explorer width within bounds', () => {
+    localStorage.clear();
+    expect(readStoredSidebarWidth()).toBe(SIDEBAR_WIDTH_DEFAULT);
+    expect(clampSidebarWidth(100)).toBe(240);
+    expect(clampSidebarWidth(9999)).toBe(520);
+    writeStoredSidebarWidth(360);
+    expect(readStoredSidebarWidth()).toBe(360);
   });
 
   it('builds note paths under a chosen root folder', () => {
