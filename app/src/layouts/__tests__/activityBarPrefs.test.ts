@@ -183,7 +183,7 @@ describe('activity bar prefs', () => {
         ],
         [],
       ),
-    ).toEqual({ kind: 'view', id: 'library' });
+    ).toEqual({ kind: 'view', id: 'workspaces' });
   });
 
   it('rejects hidden or unknown current views when resolving active view', () => {

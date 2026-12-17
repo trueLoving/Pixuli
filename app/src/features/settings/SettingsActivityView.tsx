@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Info,
-  Keyboard,
   Palette,
   Puzzle,
   RefreshCw,
@@ -16,7 +15,6 @@ import { useUIStore } from '@/stores/uiStore';
 import { getPlatform } from '@/platforms/platform';
 import { startPluginRuntime } from '@/plugins/runtime';
 import { uiRegistry } from '@/plugins/uiRegistry';
-import { SettingsKeyboardPanel } from './SettingsKeyboardPanel';
 import { SettingsPluginsPanel } from './SettingsPluginsPanel';
 import { SettingsPreferencesPanel } from './SettingsPreferencesPanel';
 import { SettingsSyncPanel } from './SettingsSyncPanel';
@@ -34,7 +32,6 @@ const GENERAL_ITEMS: Array<{
   id: SettingsSection;
   labelKey: string;
   icon: React.ReactNode;
-  /** 缺省全端；移动端无物理键盘快捷键，不展示「快捷键」 */
   platforms?: Array<'web' | 'desktop' | 'mobile'>;
 }> = [
   {
@@ -51,12 +48,6 @@ const GENERAL_ITEMS: Array<{
     id: 'plugins',
     labelKey: 'settings.menuPlugins',
     icon: <Puzzle size={18} />,
-  },
-  {
-    id: 'keyboard',
-    labelKey: 'settings.menuKeyboard',
-    icon: <Keyboard size={18} />,
-    platforms: ['web', 'desktop'],
   },
 ];
 
@@ -75,18 +66,12 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
     const nextSection =
       settingsSection === 'workspace' ||
       settingsSection === 'userConfig' ||
-      settingsSection === 'checkpoint' ||
-      (settingsSection === 'keyboard' && platform === 'mobile')
+      settingsSection === 'checkpoint'
         ? 'language'
         : settingsSection;
     setActiveSection(nextSection);
     setShowMobileMenu(isMobile);
-  }, [settingsSection, isMobile, platform]);
-
-  useEffect(() => {
-    if (platform !== 'mobile') return;
-    if (activeSection === 'keyboard') setActiveSection('language');
-  }, [platform, activeSection]);
+  }, [settingsSection, isMobile]);
 
   useEscapeKey(() => {
     closeSettingsModal();
@@ -191,9 +176,6 @@ export function SettingsActivityView({ t }: { t: (key: string) => string }) {
         <SettingsVersionPanel t={t} versionInfo={versionInfo} />
       )}
       {activeSection === 'plugins' && <SettingsPluginsPanel t={t} />}
-      {activeSection === 'keyboard' && platform !== 'mobile' && (
-        <SettingsKeyboardPanel t={t} />
-      )}
       {activeSection === 'sync' && <SettingsSyncPanel t={t} />}
       {featureSections.map(section => {
         if (activeSection !== section.id) return null;

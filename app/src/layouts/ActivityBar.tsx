@@ -26,6 +26,7 @@ import {
   subscribeWorkspacePlugins,
   whenWorkspacePluginsIdle,
 } from '@/plugins/workspacePlugins';
+import { hasOpenModalDialog } from '@/features/library/libraryShortcutGate';
 import { useUIStore } from '@/stores/uiStore';
 import { useActivityBarStore } from './activityBarStore';
 import { useResolvedActivityBar } from './useResolvedActivityBar';
@@ -37,7 +38,19 @@ import {
   resolveStartupActivityTarget,
   type ActivityBarItemId,
 } from './activityBarPrefs';
+import {
+  activityViewIndexFromFunctionKey,
+  pickActivityItemAtIndex,
+} from './activityBarHotkeys';
 import './ActivityBar.css';
+
+function isEditableHotkeyTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (!target.isConnected) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return target.isContentEditable;
+}
 
 interface ActivityBarProps {
   t: (key: string, options?: Record<string, unknown>) => string;
@@ -68,7 +81,6 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   const setActiveMenu = useUIStore(state => state.setActiveMenu);
   const setCurrentView = useUIStore(state => state.setCurrentView);
   const currentView = useUIStore(state => state.currentView);
-  const openWorkspaceModal = useUIStore(state => state.openWorkspaceModal);
   const { entries, pluginViewIds } = useResolvedActivityBar();
   const storedEntries = useActivityBarStore(state => state.entries);
   const activityViews = useActivityViews();
@@ -150,9 +162,10 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
         icon: FolderCog,
         onClick: () => {
           setMoreOpen(false);
-          openWorkspaceModal();
+          setActiveMenu('workspaces');
+          setCurrentView('workspaces');
         },
-        kind: 'utility',
+        kind: 'view',
       },
       settings: {
         id: 'settings',
@@ -167,14 +180,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
       },
     };
     return items;
-  }, [
-    navigateToLibrary,
-    openWorkspaceModal,
-    setActiveMenu,
-    setCurrentView,
-    syncLabel,
-    t,
-  ]);
+  }, [navigateToLibrary, setActiveMenu, setCurrentView, syncLabel, t]);
 
   const visibleItems = useMemo(() => {
     const viewsById = new Map(activityViews.map(view => [view.id, view]));
@@ -280,6 +286,26 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
     setCurrentView,
     storedEntries,
   ]);
+
+  /** F1–F12：按可见活动栏顺序激活对应项（不含「更多」） */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isEditableHotkeyTarget(event.target)) return;
+      const ui = useUIStore.getState();
+      if (ui.showKeyboardHelp || hasOpenModalDialog()) return;
+      const index = activityViewIndexFromFunctionKey(event.key);
+      if (index === null) return;
+      const item = pickActivityItemAtIndex(visibleItems, index);
+      if (!item) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMoreOpen(false);
+      item.onClick();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visibleItems]);
 
   const renderBarItem = (item: ActivityItem, opts?: { expanded?: boolean }) => {
     const Icon = item.icon;

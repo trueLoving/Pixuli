@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useUIStore } from '@/stores/uiStore';
 
-/** Desktop 菜单 F5 → 打开设置 · 快捷键 */
+/** Desktop 菜单 ? → 库场景快捷键帮助浮层 */
 export function KeyboardHelpIpcBridge() {
   useEffect(() => {
     const ipc = window.ipcRenderer;

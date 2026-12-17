@@ -5,11 +5,13 @@
     "usageTips": {
       "title": "Usage Tips",
       "tip1": "Shortcuts won't work in input fields, text areas and other editable elements",
-      "tip2": "Press Esc to close the current settings or modal",
-      "tip3": "⌘K / Ctrl+K opens or re-edits search; ⌘⇧K / Ctrl+Shift+K clears the query",
-      "tip4": "Edit dialog: Esc cancels; Enter or ⌘↵ / Ctrl+Enter saves locally",
-      "tip5": "Press M to enter multi-select; ↑↓ moves focus, Space toggles, Esc exits",
-      "tip6": "⌘⌥W / Ctrl+Alt+W opens workspace switcher; arrows select, Enter confirms; ⌘1–9 jumps"
+      "tip2": "Press ? (Shift+/) to open this help (available anywhere after opening a vault); ↑↓ scrolls the list",
+      "tip3": "Press Esc or ? again to close help",
+      "tip4": "⌘K / Ctrl+K opens or re-edits search; ⌘⇧K / Ctrl+Shift+K clears the query",
+      "tip5": "Edit dialog: Esc cancels; Enter or ⌘↵ / Ctrl+Enter saves locally",
+      "tip6": "Press M to enter multi-select; ↑↓ moves focus, Space toggles, Esc exits",
+      "tip7": "Shift+W opens workspace switcher (available anywhere after opening a vault); arrows select, Enter confirms; ⌘1–9 jumps",
+      "tip8": "F1–F12 switch activity bar items in order (F1 = first visible)"
     },
     "categories": {
       "general": "General",
@@ -24,8 +26,8 @@
       "closeModal": "Close current modal",
       "openOperationLog": "Open operation log",
       "showHelp": "Show keyboard shortcuts help",
+      "switchActivityByIndex": "Switch to activity bar item n (F1 = first)",
       "refresh": "Refresh resource list",
-      "openConfig": "Open settings",
       "focusSearch": "Open or re-edit search",
       "clearSearch": "Clear search query",
       "toggleFolderPanel": "Show/hide folder outline",

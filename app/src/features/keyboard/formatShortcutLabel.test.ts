@@ -41,7 +41,7 @@ describe('buildShortcutHelpRows', () => {
         category: 'search',
       }),
       base({
-        key: 'F5',
+        key: '?',
         description: 'Help',
         category: 'help',
       }),
@@ -50,6 +50,6 @@ describe('buildShortcutHelpRows', () => {
     expect(rows).toHaveLength(2);
     const search = rows.find(r => r.description === 'Search');
     expect(search?.chord).toBe('⌘K / Ctrl+K');
-    expect(rows.find(r => r.description === 'Help')?.chord).toBe('F5');
+    expect(rows.find(r => r.description === 'Help')?.chord).toBe('?');
   });
 });

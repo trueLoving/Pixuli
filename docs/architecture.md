@@ -98,8 +98,9 @@ Token 与连接配置仅存客户端。
 
 - **工作区会话**：`@pixuli/core/workspace-session` + App
   `workspaceSessionStore`；持久化
-  `pixuli.workspace-sessions.v1`（与 v1 单根双写）。**新建 / 打开 / 切换工作区**经「管理工作区」弹窗。每会话独立
-  `rootPath` / `boundSourceIds`；语言·主题等壳层偏好全局共享。
+  `pixuli.workspace-sessions.v1`（与 v1 单根双写）。**新建 / 打开 / 切换工作区**经 Activity
+  Bar「管理工作区」视图。每会话独立 `rootPath` /
+  `boundSourceIds`；语言·主题等壳层偏好全局共享。
 - **同库多视图页签**：`workspaceViewStore`（`pixuli.workspace-views.v1`，按
   `workspaceId` 分桶）+
   `WorkspaceSessionTabBar`（Desk/宽屏）。页签只切换浏览路径，不换库。运行时仍单Vault。**SceneProfile 过滤尚未接线**。

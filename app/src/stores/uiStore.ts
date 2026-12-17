@@ -30,6 +30,7 @@ export type EditingSourceRepoConfig = Pick<
 
 const SETTINGS_VIEW_ID = 'settings';
 const SYNC_VIEW_ID = 'sync';
+const WORKSPACES_VIEW_ID = 'workspaces';
 const LIBRARY_VIEW_ID = 'library';
 
 function clearSettingsTransient() {
@@ -46,6 +47,8 @@ function openSettingsViewState(section: SettingsSection) {
   return {
     showSettingsModal: true,
     showSyncDirectionModal: false,
+    showWorkspaceModal: false,
+    showKeyboardHelp: false,
     settingsSection: section,
     currentView: SETTINGS_VIEW_ID,
     activeMenu: SETTINGS_VIEW_ID,
@@ -56,8 +59,22 @@ function openSyncViewState() {
   return {
     showSyncDirectionModal: true,
     showSettingsModal: false,
+    showWorkspaceModal: false,
+    showKeyboardHelp: false,
     currentView: SYNC_VIEW_ID,
     activeMenu: SYNC_VIEW_ID,
+    ...clearSettingsTransient(),
+  };
+}
+
+function openWorkspacesViewState() {
+  return {
+    showWorkspaceModal: true,
+    showSettingsModal: false,
+    showSyncDirectionModal: false,
+    showKeyboardHelp: false,
+    currentView: WORKSPACES_VIEW_ID,
+    activeMenu: WORKSPACES_VIEW_ID,
     ...clearSettingsTransient(),
   };
 }
@@ -74,7 +91,13 @@ interface UIState {
    * 历史 API 名保留）。
    */
   showSyncDirectionModal: boolean;
+  /**
+   * 是否处于工作区管理 Activity（与 currentView === 'workspaces' 同步；
+   * 历史 API 名保留，原为弹层）。
+   */
   showWorkspaceModal: boolean;
+  /** 开库后壳层级快捷键帮助浮层（? / Shift+/） */
+  showKeyboardHelp: boolean;
   /** 个人配置备份浮层 */
   showUserConfigBackup: boolean;
   /** 设置视图左侧默认选中的分区 */
@@ -196,6 +219,7 @@ export const useUIStore = create<UIState>(set => ({
   inspectorWidth: INSPECTOR_WIDTH_DEFAULT,
   inspectorCollapsed: false,
   showWorkspaceModal: false,
+  showKeyboardHelp: false,
   showUserConfigBackup: false,
 
   setShowSettingsModal: (show: boolean) => {
@@ -205,7 +229,13 @@ export const useUIStore = create<UIState>(set => ({
     }
     useUIStore.getState().closeSettingsModal();
   },
-  setShowWorkspaceModal: (show: boolean) => set({ showWorkspaceModal: show }),
+  setShowWorkspaceModal: (show: boolean) => {
+    if (show) {
+      useUIStore.getState().openWorkspaceModal();
+      return;
+    }
+    useUIStore.getState().closeWorkspaceModal();
+  },
 
   setEditingSourceId: (id: string | null) => set({ editingSourceId: id }),
 
@@ -230,6 +260,7 @@ export const useUIStore = create<UIState>(set => ({
         currentView: view,
         showSettingsModal: view === SETTINGS_VIEW_ID,
         showSyncDirectionModal: view === SYNC_VIEW_ID,
+        showWorkspaceModal: view === WORKSPACES_VIEW_ID,
         ...(leavingSettings ? clearSettingsTransient() : {}),
       };
     }),
@@ -319,6 +350,8 @@ export const useUIStore = create<UIState>(set => ({
   closeSettingsModal: () =>
     set({
       showSettingsModal: false,
+      showSyncDirectionModal: false,
+      showWorkspaceModal: false,
       currentView: LIBRARY_VIEW_ID,
       activeMenu: LIBRARY_VIEW_ID,
       ...clearSettingsTransient(),
@@ -335,28 +368,22 @@ export const useUIStore = create<UIState>(set => ({
         activeMenu: LIBRARY_VIEW_ID,
       };
     }),
-  openWorkspaceModal: () => set({ showWorkspaceModal: true }),
-  closeWorkspaceModal: () => set({ showWorkspaceModal: false }),
-  openKeyboardHelp: () =>
-    set({
-      ...openSettingsViewState('keyboard'),
-      settingsSyncAddOpen: false,
-      settingsSyncPrefillPluginId: null,
+  openWorkspaceModal: () => set(openWorkspacesViewState()),
+  closeWorkspaceModal: () =>
+    set(state => {
+      if (state.currentView !== WORKSPACES_VIEW_ID) {
+        return { showWorkspaceModal: false };
+      }
+      return {
+        showWorkspaceModal: false,
+        currentView: LIBRARY_VIEW_ID,
+        activeMenu: LIBRARY_VIEW_ID,
+      };
     }),
-  closeKeyboardHelp: () => {
-    const state = useUIStore.getState();
-    if (state.showSettingsModal && state.settingsSection === 'keyboard') {
-      state.closeSettingsModal();
-    }
-  },
-  toggleKeyboardHelp: () => {
-    const state = useUIStore.getState();
-    if (state.showSettingsModal && state.settingsSection === 'keyboard') {
-      state.closeSettingsModal();
-      return;
-    }
-    state.openKeyboardHelp();
-  },
+  openKeyboardHelp: () => set({ showKeyboardHelp: true }),
+  closeKeyboardHelp: () => set({ showKeyboardHelp: false }),
+  toggleKeyboardHelp: () =>
+    set(state => ({ showKeyboardHelp: !state.showKeyboardHelp })),
   openUserConfigBackup: () => set({ showUserConfigBackup: true }),
   closeUserConfigBackup: () => set({ showUserConfigBackup: false }),
   openSettingsModalForAddSource: (pluginId?: string) =>

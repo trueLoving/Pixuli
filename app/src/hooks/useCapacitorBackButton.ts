@@ -53,6 +53,10 @@ export function useCapacitorBackButton(): void {
           switcher.cancel();
           return;
         }
+        if (ui.showKeyboardHelp) {
+          ui.closeKeyboardHelp();
+          return;
+        }
         if (ui.showUserConfigBackup) {
           ui.closeUserConfigBackup();
           return;

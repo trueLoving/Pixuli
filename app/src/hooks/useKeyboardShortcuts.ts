@@ -24,6 +24,10 @@ export function useKeyboardShortcuts(
         return;
       }
       const ui = useUIStore.getState();
+      if (ui.showKeyboardHelp) {
+        ui.closeKeyboardHelp();
+        return;
+      }
       if (ui.showUserConfigBackup) {
         ui.closeUserConfigBackup();
         return;

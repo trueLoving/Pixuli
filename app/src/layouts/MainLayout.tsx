@@ -7,6 +7,7 @@ import type { AppMainLayoutProps } from '@/hooks/useAppOrchestration';
 import React, { useEffect } from 'react';
 import { SettingsActivityView } from '@/features/settings/SettingsActivityView';
 import { SyncActivityView } from '@/features/workspace/SyncActivityView';
+import { WorkspaceActivityView } from '@/features/workspace/WorkspaceActivityView';
 import { useRouteSync } from '@/hooks/useRouteSync';
 import { useI18n } from '@/i18n/useI18n';
 import { useSourceSelection } from '@/features/library/useSourceSelection';
@@ -47,6 +48,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
   const currentView = useUIStore(state => state.currentView);
   const settingsViewOpen = currentView === 'settings';
   const syncViewOpen = currentView === 'sync';
+  const workspacesViewOpen = currentView === 'workspaces';
 
   useRouteSync();
 
@@ -76,6 +78,10 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         {settingsViewOpen ? (
           <div className="activity-view-host min-h-0 flex-1">
             <SettingsActivityView t={t} />
+          </div>
+        ) : workspacesViewOpen ? (
+          <div className="activity-view-host min-h-0 flex-1">
+            <WorkspaceActivityView t={t} />
           </div>
         ) : (
           <WorkspaceWelcomeScreen />
@@ -131,6 +137,12 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
         <AppMain>
           <div className="activity-view-host">
             <SyncActivityView t={t} />
+          </div>
+        </AppMain>
+      ) : workspacesViewOpen ? (
+        <AppMain>
+          <div className="activity-view-host">
+            <WorkspaceActivityView t={t} />
           </div>
         </AppMain>
       ) : (
