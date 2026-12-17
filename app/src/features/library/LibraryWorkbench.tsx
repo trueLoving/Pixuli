@@ -1,5 +1,4 @@
 import type { BatchMetadataPatch } from '@/features/library/assetMutationService';
-import { EmptyState } from '@/features/library/empty-state';
 import type { LibrarySearchConfig } from '@/features/library/librarySearchTypes';
 import type {
   AssetEditData,
@@ -23,6 +22,7 @@ import { copyAssetPublicLinks } from '@/features/library/copyAssetLink';
 import { requestWorkspaceSync } from '@/features/workspace/syncFeedback';
 import { buildBatchSelectionActions } from '@/features/library/selectionActions';
 import { shouldResetOnFolderChange } from '@/features/library/utils/folderScopeReset';
+import { resolveAssetErrorMessage } from '@/features/library/utils/resolveAssetErrorMessage';
 import { KindActionHost } from '@/features/inspector/KindActionHost';
 import {
   assetsMatchingKindAction,
@@ -45,8 +45,7 @@ import {
 } from '@/features/library/useNativeAssetActions';
 import { useAssetStore } from '@/features/library/assetStore';
 import { registerWorkspaceSessionSwitchListener } from '@/features/library/workspaceAssetBridge';
-import { uiRegistry } from '@/plugins/uiRegistry';
-import { listStoragePluginManifests } from '@/storage/registry';
+import { LibraryNoConfigState } from './LibraryNoConfigState';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useSourceStore } from '@/features/settings/sourceStore';
@@ -71,20 +70,6 @@ export interface LibraryWorkbenchProps {
   ) => Promise<{ updated: number; failed: number }>;
   t: (key: string, options?: Record<string, unknown>) => string;
   search?: LibrarySearchConfig;
-}
-
-function resolveAssetErrorMessage(
-  error: string,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
-  if (error.includes('|')) {
-    const [key, provider] = error.split('|');
-    return t(key, { provider });
-  }
-  if (error.startsWith('errors.')) {
-    return t(error);
-  }
-  return error;
 }
 
 export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
@@ -623,21 +608,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
   }, [handleClearSelection]);
 
   if (!hasConfig) {
-    return (
-      <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
-        <EmptyState
-          providers={listStoragePluginManifests()
-            .filter(m => uiRegistry.resolveConnectionFields(m.id))
-            .map(m => ({
-              pluginId: m.id,
-              name: m.name,
-              onAdd: () =>
-                useUIStore.getState().openSettingsModalForAddSource(m.id),
-            }))}
-          t={t}
-        />
-      </div>
-    );
+    return <LibraryNoConfigState t={t} />;
   }
 
   const inspector = (

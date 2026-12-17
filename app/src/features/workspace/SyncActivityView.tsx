@@ -13,54 +13,17 @@ import { useSourceStore } from '@/features/settings/sourceStore';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { SyncCheckpointCard } from './SyncCheckpointCard';
+import {
+  formatBytes,
+  syncActionLabel,
+  syncPhaseLabel,
+} from './syncActivityLabels';
 import { runSyncWithFeedback } from './syncFeedback';
 import { formatSyncOutcome } from './syncOutcome';
 import { formatSyncTargetLabel } from './syncTargetLabel';
-import type { SyncPendingAction, SyncProgressPhase } from '@pixuli/core/vault';
 import './SyncActivityView.css';
 
 export type SyncDirectionChoice = 'pull' | 'push';
-
-function formatBytes(size: number | undefined): string {
-  if (size == null || Number.isNaN(size)) return '';
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function actionLabel(
-  action: SyncPendingAction,
-  t: (key: string) => string,
-): string {
-  switch (action) {
-    case 'upload':
-      return t('workspace.syncActionUpload');
-    case 'update':
-      return t('workspace.syncActionUpdate');
-    case 'delete':
-      return t('workspace.syncActionDelete');
-    case 'metadata':
-      return t('workspace.syncActionMetadata');
-    default:
-      return action;
-  }
-}
-
-function phaseLabel(
-  phase: SyncProgressPhase,
-  t: (key: string) => string,
-): string {
-  switch (phase) {
-    case 'negotiate':
-      return t('workspace.syncPhaseNegotiate');
-    case 'pull':
-      return t('workspace.syncPhasePull');
-    case 'push':
-      return t('workspace.syncPhasePush');
-    default:
-      return t('workspace.syncing');
-  }
-}
 
 /**
  * Activity Bar 同步台：选方向 → 预览 → 进度 → 结果。
@@ -256,7 +219,7 @@ export function SyncActivityView({
                             {item.relativePath}
                           </span>
                           <span className="shrink-0 text-xs text-gray-500">
-                            {actionLabel(item.action, t)}
+                            {syncActionLabel(item.action, t)}
                             {item.size != null
                               ? ` · ${formatBytes(item.size)}`
                               : ''}
@@ -339,7 +302,7 @@ export function SyncActivityView({
                 <div>
                   <p className="text-sm font-medium text-gray-900">
                     {syncProgress
-                      ? phaseLabel(syncProgress.phase, t)
+                      ? syncPhaseLabel(syncProgress.phase, t)
                       : t('workspace.syncing')}
                   </p>
                   {syncProgress && syncProgress.total > 0 ? (

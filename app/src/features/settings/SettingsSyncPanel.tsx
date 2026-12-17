@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CapabilityChips } from '@/features/source-type/CapabilityChips';
 import type { StorageProviderConfig } from '@pixuli/core/plugins';
 import { ConnectionWizard } from '@/features/settings/connection-wizard/ConnectionWizard';
+import { openConfigModalForEdit } from '@/features/settings/settingsConnectionActions';
 import { useSourceManagement } from '@/features/settings/useSourceManagement';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { StorageSourceIcon } from '@/plugins/storageUi';
@@ -28,9 +29,6 @@ export const SettingsSyncPanel: React.FC<SettingsSyncPanelProps> = ({ t }) => {
   );
   const clearSettingsSyncAddOpen = useUIStore(
     state => state.clearSettingsSyncAddOpen,
-  );
-  const openConfigModalForEdit = useUIStore(
-    state => state.openConfigModalForEdit,
   );
   const closeConfigModal = useUIStore(state => state.closeConfigModal);
   const editingSourceId = useUIStore(state => state.editingSourceId);

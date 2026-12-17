@@ -17,7 +17,6 @@ import {
   nextSelectedIds,
   pruneSelectedIds,
 } from '@/features/library/utils/librarySelection';
-import { BrandPixelMark } from '@/ui/brand/BrandPixelMark';
 import {
   getVirtualWindow,
   LIBRARY_ROW_HEIGHT,
@@ -26,7 +25,11 @@ import { AssetLibraryStatusBar } from './AssetLibraryStatusBar';
 import { sumListedFileSize } from './libraryListStats';
 import { SelectionActionBar } from './SelectionActionBar';
 import { AssetLibraryContextMenu } from './AssetLibraryContextMenu';
+import { AssetLibraryDropHint } from './AssetLibraryDropHint';
 import { AssetLibraryEmptyState } from './AssetLibraryEmptyState';
+import { AssetLibraryLoadingState } from './AssetLibraryLoadingState';
+import { AssetLibraryPullPlaceholder } from './AssetLibraryPullPlaceholder';
+import { AssetLibrarySearchScopeBanner } from './AssetLibrarySearchScopeBanner';
 import { AssetLibraryTable } from './AssetLibraryTable';
 import { AssetLibraryToolbar } from './AssetLibraryToolbar';
 import { LibraryFolderNav } from './LibraryFolderNav';
@@ -848,28 +851,7 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
         />
       ) : null}
 
-      {search?.searchQuery && search.canSearchInAll ? (
-        <div
-          className="asset-library-search-scope"
-          role="status"
-          aria-live="polite"
-        >
-          <span>
-            {search.searchScope === 'workspace'
-              ? t('image.library.searchScopeAll')
-              : t('image.library.searchScopeFolder')}
-          </span>
-          {search.searchScope === 'workspace' && search.onSearchInFolder ? (
-            <button
-              type="button"
-              className="asset-library-search-scope-btn"
-              onClick={search.onSearchInFolder}
-            >
-              {t('image.library.searchInFolder')}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {search ? <AssetLibrarySearchScopeBanner search={search} t={t} /> : null}
 
       <div
         className={`asset-library-content${libraryDragOver ? ' is-drag-over' : ''}${showStatusBar ? ' has-status-bar' : ''}${showFolders && files.length > 0 ? ' has-folders' : ''}`}
@@ -878,11 +860,7 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
         onDragLeave={handleLibraryDragLeave}
         onDrop={handleLibraryDrop}
       >
-        {libraryDragOver ? (
-          <div className="asset-library-drop-hint" aria-hidden>
-            {t('image.upload.dragActive')}
-          </div>
-        ) : null}
+        {libraryDragOver ? <AssetLibraryDropHint t={t} /> : null}
         {activeFolderPull ? (
           <FolderPullBanner
             state={activeFolderPull}
@@ -913,18 +891,9 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
           onOpenFolder={setSelectedFolderPath}
         />
         {folderPulling && files.length === 0 ? (
-          <div className="folder-pull-placeholder" aria-hidden>
-            <div className="folder-pull-placeholder-row" />
-            <div className="folder-pull-placeholder-row" />
-            <div className="folder-pull-placeholder-row" />
-          </div>
+          <AssetLibraryPullPlaceholder />
         ) : loading && files.length === 0 && !showFolders ? (
-          <div className="asset-library-loading" aria-busy="true">
-            <BrandPixelMark variant="loading" size={72} />
-            <p className="mt-3 text-sm text-gray-500">
-              {t('image.library.loading')}
-            </p>
-          </div>
+          <AssetLibraryLoadingState t={t} />
         ) : showEmpty ? (
           <AssetLibraryEmptyState
             isFilteredEmpty={isFilteredEmpty}
