@@ -17,15 +17,16 @@ function hasPrimaryMod(event: KeyboardEvent): boolean {
   return event.metaKey || event.ctrlKey;
 }
 
-/** ⌘⌥W / Ctrl+Alt+W：打开工作区切换器（避开系统 ⌘`） */
+/** Shift+W：打开工作区切换器（与帮助 ? 同为 Shift 单键） */
 function isOpenSwitcherChord(event: KeyboardEvent): boolean {
-  if (!hasPrimaryMod(event) || !event.altKey || event.shiftKey) return false;
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  if (!event.shiftKey) return false;
   return event.code === 'KeyW' || event.key.toLowerCase() === 'w';
 }
 
 /**
- * 工作区切换器热键：
- * - ⌘⌥W / Ctrl+Alt+W 打开切换器
+ * 工作区切换器热键（开库后壳层级，不限 library Activity）：
+ * - Shift+W 打开切换器
  * - 打开后由 Overlay 用方向键选择、Enter 确认、Esc 取消
  * - ⌘1…9 / Ctrl+1…9 直达（切换器未打开时）
  */
@@ -40,13 +41,9 @@ export function useWorkspaceSwitcherHotkeys(): void {
       // 切换器已打开时，快捷键交给 Overlay 处理
       if (switcher.open) return;
 
+      // 仅挡真正浮层；设置/同步/工作区等 Activity 视图不拦截
       const ui = useUIStore.getState();
-      if (
-        ui.showSettingsModal ||
-        ui.showWorkspaceModal ||
-        ui.showSyncDirectionModal ||
-        ui.showUserConfigBackup
-      ) {
+      if (ui.showKeyboardHelp || ui.showUserConfigBackup) {
         return;
       }
 

@@ -48,7 +48,7 @@ import {
 } from '@pixuli/core/vault';
 import type { WorkspacePersist } from '@/features/workspace/workspacePersist';
 
-/** 关设置/工作区弹窗并同步提交绘制，避免系统选夹对话框背后仍叠着设置页 */
+/** 关设置/工作区 Activity 并同步提交绘制，避免系统选夹对话框背后仍叠着设置页 */
 function dismissOverlaysBeforeNativePicker(): void {
   flushSync(() => {
     const ui = useUIStore.getState();

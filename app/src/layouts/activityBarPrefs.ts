@@ -6,7 +6,7 @@ export const MOBILE_ACTIVITY_BAR_MAX = 4;
 export const ACTIVITY_BAR_CATALOG = [
   { id: 'library', kind: 'view' as const },
   { id: 'sync', kind: 'view' as const },
-  { id: 'workspaces', kind: 'utility' as const },
+  { id: 'workspaces', kind: 'view' as const },
   { id: 'settings', kind: 'view' as const },
 ];
 

@@ -5,11 +5,13 @@
     "usageTips": {
       "title": "使用提示",
       "tip1": "快捷键在输入框、文本区域等可编辑元素中不会生效",
-      "tip2": "按 Esc 关闭当前设置或模态框",
-      "tip3": "⌘K / Ctrl+K 打开或重编搜索；⌘⇧K / Ctrl+Shift+K 清除查询",
-      "tip4": "编辑弹窗：Esc 取消；Enter 或 ⌘↵ / Ctrl+Enter 保存到本机",
-      "tip5": "按 M 进入多选；↑↓ 移动焦点，Space 勾选/取消，Esc 退出",
-      "tip6": "⌘⌥W / Ctrl+Alt+W 打开工作区切换器，方向键选择，Enter 确认；⌘1–9 直达"
+      "tip2": "按 ?（Shift+/）打开此帮助（开库后全局可用）；↑↓ 滚动内容",
+      "tip3": "按 Esc 或再按 ? 关闭帮助",
+      "tip4": "⌘K / Ctrl+K 打开或重编搜索；⌘⇧K / Ctrl+Shift+K 清除查询",
+      "tip5": "编辑弹窗：Esc 取消；Enter 或 ⌘↵ / Ctrl+Enter 保存到本机",
+      "tip6": "按 M 进入多选；↑↓ 移动焦点，Space 勾选/取消，Esc 退出",
+      "tip7": "Shift+W 打开工作区切换器（开库后全局可用），方向键选择，Enter 确认；⌘1–9 直达",
+      "tip8": "F1–F12 按顺序切换活动栏可见项（第 1 项、第 2 项…）"
     },
     "categories": {
       "general": "通用操作",
@@ -24,8 +26,8 @@
       "closeModal": "关闭当前模态框",
       "openOperationLog": "打开操作日志",
       "showHelp": "显示键盘快捷键帮助",
+      "switchActivityByIndex": "切换活动栏第 n 项（F1=第 1 项）",
       "refresh": "刷新资源列表",
-      "openConfig": "打开设置",
       "focusSearch": "打开或重新编辑搜索",
       "clearSearch": "清除搜索查询",
       "toggleFolderPanel": "显示/隐藏文件夹大纲",

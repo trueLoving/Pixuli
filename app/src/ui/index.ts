@@ -20,6 +20,8 @@ export {
   keyboardManager,
   COMMON_SHORTCUTS,
   SHORTCUT_CATEGORIES,
+  normalizeShortcutEvent,
+  isKeyboardHelpChord,
 } from './utils/keyboardShortcuts';
 export type {
   KeyboardShortcut,

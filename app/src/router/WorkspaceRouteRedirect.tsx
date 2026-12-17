@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useUIStore } from '@/stores/uiStore';
 import { ROUTES } from './routes';
 
-/** 旧 /workspace 路由：打开工作区弹窗后回到资源库 */
+/** 旧 /workspace 路由：打开工作区 Activity 后回到资源库 */
 export const WorkspaceRouteRedirect: React.FC = () => {
   const openWorkspaceModal = useUIStore(state => state.openWorkspaceModal);
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { SettingsActivityView } from '@/features/settings/SettingsActivityView';
 import { SyncActivityView } from '@/features/workspace/SyncActivityView';
+import { WorkspaceActivityView } from '@/features/workspace/WorkspaceActivityView';
 import { WorkspaceFolderTree } from '@/features/workspace/WorkspaceFolderTree';
 import { useWideViewport } from '@/hooks/useMobileViewport';
 import { ActivityBar } from '@/layouts/ActivityBar';
@@ -28,6 +29,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const pluginView = activityViews.find(view => view.id === currentView);
   const isSettingsView = currentView === 'settings';
   const isSyncView = currentView === 'sync';
+  const isWorkspacesView = currentView === 'workspaces';
   const workspaceExplorerCollapsed = useUIStore(
     state => state.workspaceExplorerCollapsed,
   );
@@ -39,6 +41,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
   const showExplorer =
     !isSettingsView &&
     !isSyncView &&
+    !isWorkspacesView &&
     !pluginView &&
     (isWide ? !workspaceExplorerCollapsed : workspaceExplorerOpen);
   const PluginView = pluginView?.component;
@@ -66,6 +69,12 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({
           <AppMain>
             <div className="activity-view-host">
               <SyncActivityView t={t} />
+            </div>
+          </AppMain>
+        ) : isWorkspacesView ? (
+          <AppMain>
+            <div className="activity-view-host">
+              <WorkspaceActivityView t={t} />
             </div>
           </AppMain>
         ) : PluginView ? (
