@@ -3,7 +3,11 @@ import { createKindPluginRegistry } from '../../kinds';
 import { createStoragePluginRegistry } from '../../plugins';
 import { MemoryPluginStateStore } from '../memoryStateStore';
 import { createPluginRuntime } from '../runtime';
-import type { RuntimePlugin, RuntimePluginManifest } from '../types';
+import {
+  isWorkspaceScopedPlugin,
+  type RuntimePlugin,
+  type RuntimePluginManifest,
+} from '../types';
 import { createEmptyPluginUiHost } from '../uiHost';
 
 function api() {
@@ -80,7 +84,12 @@ describe('PluginRuntime', () => {
 
     const results = await runtime.start();
     expect(results.every(r => r.ok)).toBe(true);
-    expect(runtime.getLoadedIds().sort()).toEqual(['a', 'b']);
+    // optional 不在 start 装载，由工作区 / setEnabled 显式加载
+    expect(runtime.getLoadedIds()).toEqual(['b']);
+    expect(onloadA).not.toHaveBeenCalled();
+
+    await runtime.setEnabled('a', true);
+    expect(onloadA).toHaveBeenCalledTimes(1);
     expect(storage.getManifest('a')?.id).toBe('a');
 
     await runtime.setEnabled('a', false);
@@ -286,6 +295,54 @@ describe('PluginRuntime', () => {
     runtime.seedEnabled('opt', true);
     await runtime.setEnabled('opt', true);
     expect(onload).toHaveBeenCalled();
+  });
+
+  it('skips workspace-scoped optional plugins on start even if store enabled', async () => {
+    const store = new MemoryPluginStateStore();
+    for (const id of ['feature.lan', 'gitee-like'] as const) {
+      store.set({
+        id,
+        enabled: true,
+        origin: 'builtin',
+        version: '1.0.0',
+      });
+    }
+    const onloadLan = vi.fn();
+    const onloadGitee = vi.fn();
+    const runtime = createPluginRuntime(api(), store);
+    runtime.registerBuiltin(() =>
+      makePlugin(
+        {
+          id: 'feature.lan',
+          tier: 'optional',
+          defaultEnabled: false,
+          capabilities: ['feature'],
+        },
+        { onload: onloadLan },
+      ),
+    );
+    runtime.registerBuiltin(() =>
+      makePlugin(
+        {
+          id: 'gitee-like',
+          tier: 'optional',
+          defaultEnabled: false,
+          capabilities: ['storage'],
+        },
+        { onload: onloadGitee },
+      ),
+    );
+    expect(isWorkspaceScopedPlugin(runtime.getManifest('feature.lan')!)).toBe(
+      true,
+    );
+    expect(isWorkspaceScopedPlugin(runtime.getManifest('gitee-like')!)).toBe(
+      true,
+    );
+    await runtime.start();
+    expect(onloadLan).not.toHaveBeenCalled();
+    expect(onloadGitee).not.toHaveBeenCalled();
+    expect(runtime.getLoadedIds()).not.toContain('feature.lan');
+    expect(runtime.getLoadedIds()).not.toContain('gitee-like');
   });
 
   it('skips load when manifest.platforms excludes current platform', async () => {

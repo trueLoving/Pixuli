@@ -134,3 +134,16 @@ export function resolvePluginTier(
   if (manifest.origin === 'external') return 'third-party';
   return manifest.tier ?? 'core';
 }
+
+/**
+ * 启停是否落各库 `.pixuli/plugins.json`（进程内按活动库 load/unload）：
+ * - 第三方：一律是
+ * - 官方可选（Feature 如 LAN、Storage 如 Gitee）：是
+ * - core：否
+ */
+export function isWorkspaceScopedPlugin(
+  manifest: Pick<RuntimePluginManifest, 'origin' | 'tier'>,
+): boolean {
+  const tier = resolvePluginTier(manifest);
+  return tier === 'third-party' || tier === 'optional';
+}

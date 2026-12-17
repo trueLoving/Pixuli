@@ -147,7 +147,7 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 | --------------------------- | ------------------------------------------------------------------------------------------------- |
 | 第三方插件代码              | 应用全局：Desktop `userData/plugins/<id>/`；Mobile `Directory.Data/plugins/<id>/`；**不进工作区** |
 | 核心 / 官方可选的应用级偏好 | 应用全局（与语言、主题同级）                                                                      |
-| 官方可选启停态              | 应用全局；工作区绑定的 Storage 插件在该工作区内**强制保持启用**                                   |
+| 官方可选启停态              | 工作区 `.pixuli/plugins.json`（与第三方同；含 Gitee / LAN）                                       |
 | 第三方启停态                | 工作区 `.pixuli/plugins.json`（永不同步，D3）                                                     |
 | 第三方插件配置              | 工作区 `.pixuli/plugins/<id>/`，经 Runtime 提供的数据读写接口，插件不自行拼路径                   |
 | 属于库的插件数据            | 该工作区 `.pixuli/`（如操作日志记录）                                                             |
@@ -161,9 +161,8 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 - 第三方启停与配置落
   `.pixuli/`：天然按工作区隔离、不随同步外泄、三端同一 Vault 读写。
 
-**运行时口径：** App 启动加载核心与已启用的官方可选；工作区挂载后按
-`.pixuli/plugins.json`
-加载第三方；切换工作区时只增减第三方。工作区启用了本机未安装的插件时仅提示，**不自动安装**。
+**运行时口径：** App 启动只加载核心；工作区挂载后按 `.pixuli/plugins.json`
+加载第三方与官方可选；切换工作区时按差集 load/unload。工作区启用了本机未安装的插件时仅提示，**不自动安装**。
 
 **已定细则：**
 

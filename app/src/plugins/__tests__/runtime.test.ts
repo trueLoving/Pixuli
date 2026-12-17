@@ -48,6 +48,7 @@ describe('app plugin runtime', () => {
     );
     expect(uiRegistry.resolveConnectionFields('gitee')).toBeUndefined();
 
+    // 直接 setEnabled 仍可装载（设置 UI 走工作区协调器）
     await pluginRuntime.setEnabled('gitee', true);
     expect(storageRegistry.getManifest('gitee')?.id).toBe('gitee');
     expect(uiRegistry.resolveConnectionFields('gitee')?.pluginId).toBe('gitee');

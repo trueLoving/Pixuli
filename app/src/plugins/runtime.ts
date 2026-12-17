@@ -1,6 +1,7 @@
 import {
   composeRuntimePlugins,
   createPluginRuntime,
+  isWorkspaceScopedPlugin,
   type PluginLoadResult,
   type PluginRuntime,
 } from '@pixuli/core/plugin-runtime';
@@ -14,7 +15,10 @@ import { createVideoRuntimePlugin } from '@pixuli/kind-video/runtime';
 import { createGitHubRuntimePlugin } from '@pixuli/storage-github/runtime';
 import { createGiteeRuntimePlugin } from '@pixuli/storage-gitee/runtime';
 import { contributeAllPluginUi } from './contributeUi';
-import { captureLegacyEnabledExternalPlugins } from './legacyExternalPlugins';
+import {
+  captureLegacyEnabledExternalPlugins,
+  captureLegacyEnabledOptionalFeatures,
+} from './legacyExternalPlugins';
 import { loadExternalPlugins } from './loadExternalPlugins';
 import { LocalStoragePluginStateStore } from './localStorageStateStore';
 import { enablePersistedStoragePlugins } from './migratePersistedStoragePlugins';
@@ -70,6 +74,12 @@ pluginRuntime.registerBuiltin(createLanShareRuntimePlugin);
 pluginRuntime.registerBuiltin(createOperationLogRuntimePlugin);
 
 enablePersistedStoragePlugins(pluginRuntime);
+
+// 须在 seed（含已有 Gitee 源）之后拍快照，供无 plugins.json 的库迁移
+captureLegacyEnabledOptionalFeatures(stateStore.list(), id => {
+  const manifest = pluginRuntime.getManifest(id);
+  return manifest != null && isWorkspaceScopedPlugin(manifest);
+});
 
 let bootResults: PluginLoadResult[] | null = null;
 let resolveExternalRegistered: () => void = () => {};

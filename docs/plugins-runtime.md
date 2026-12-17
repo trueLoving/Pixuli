@@ -13,7 +13,7 @@
 |                   | 含义                                                                                                                                                   |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | App               | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                                                           |
-| 插件三层（D2.14） | 核心（随包，不可关）· 官方可选（随包，默认关，三端含 Web，如 Gitee）· 第三方（Desk/Mobile 离线安装，默认关，启停与配置落工作区 `.pixuli/`）            |
+| 插件三层（D2.14） | 核心（随包，不可关）· 官方可选（Gitee / LAN 等，**按工作区**启停）· 第三方（Desk/Mobile 离线安装，按工作区）                                           |
 | Feature 插件      | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）与 **操作日志**（`@pixuli/feature-operation-log`）已迁入；**Web 不做 PWA**（D2.10）             |
 | 场景包            | 后置：`SceneProfile`（命名启停组合）**挂工作区会话**（[product.md](./product.md) §4.1 页签）；Runtime 按活动会话过滤贡献；建立在单插件生命周期稳定之后 |
 
@@ -40,9 +40,12 @@ SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置�
 抛错，设置内只展示「始终启用」；third-party 注册时默认关闭，安装后由用户确认启用。基础 Kind 经
 `composeRuntimePlugins` 合并为一个核心插件 `core.files`（各 Kind 包仍独立）。
 
-第三方按工作区启停（`app/src/plugins/workspacePlugins.ts`）：启动时只
-`registerExternal` 不加载；工作区挂载完成后读 `.pixuli/plugins.json`
-（`{ version, enabled: string[] }`）加载差集，切换 / 关闭工作区时卸载多余。无该文件时按升级前的全局启用态迁移一次。工作区启用但本机未安装的 id 只在设置内提示，不自动安装。插件配置经
+工作区作用域启停（`app/src/plugins/workspacePlugins.ts`）：含**第三方**与**官方可选**（LAN
+Share、Gitee 等）。启动时第三方只 `registerExternal`、官方可选不在 `start`
+装载；工作区挂载后读**该库** `.pixuli/plugins.json`
+（`{ version, enabled: string[] }`）加载差集，切换 / 关闭时卸载多余。各库启用列表彼此独立。换库前先
+`pauseWorkspacePlugins()` 再 reset
+vault，并钉住当前库 adapter，避免启停写串库。无该文件时按升级前的全局启用快照（第三方 + 官方可选）迁移一次；已有 Gitee 源会先 seed 再入快照。工作区启用但本机未安装的 id 只在设置内提示，不自动安装。插件配置经
 `app.loadPluginData(id)` / `app.savePluginData(id, data)` 落
 `.pixuli/plugins/<id>/data.json`；`.pixuli/` 不参与同步，勿存明文密钥。
 
