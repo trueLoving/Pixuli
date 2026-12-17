@@ -216,5 +216,18 @@ describe('@pixuli/ext-notes', () => {
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);
+
+    // unload 会摘掉 style；再次 load 必须补回，否则工作区切换后布局错位
+    expect(document.querySelectorAll('style[data-ext-notes-css]').length).toBe(
+      0,
+    );
+    await expect(desk.runtime.load('ext.notes')).resolves.toEqual({
+      id: 'ext.notes',
+      ok: true,
+    });
+    expect(
+      document.querySelectorAll('style[data-ext-notes-css]').length,
+    ).toBeGreaterThan(0);
+    await desk.runtime.unload('ext.notes');
   }, 60_000);
 });

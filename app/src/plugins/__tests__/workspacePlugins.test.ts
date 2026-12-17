@@ -37,6 +37,7 @@ import {
   hasActiveWorkspaceForPlugins,
   isThirdPartyEnabledInWorkspace,
   listMissingWorkspacePlugins,
+  pauseWorkspacePlugins,
   refreshWorkspacePlugins,
   resetWorkspacePluginsForTest,
   setActiveWorkspaceForPlugins,
@@ -51,6 +52,36 @@ function externalPlugin(id: string): () => RuntimePlugin {
       version: '1.0.0',
       origin: 'external',
       capabilities: [],
+    },
+    onload: () => {},
+  });
+}
+
+function optionalFeaturePlugin(id: string): () => RuntimePlugin {
+  return () => ({
+    manifest: {
+      id,
+      name: id,
+      version: '1.0.0',
+      origin: 'builtin',
+      tier: 'optional',
+      capabilities: ['feature'],
+      defaultEnabled: false,
+    },
+    onload: () => {},
+  });
+}
+
+function optionalStoragePlugin(id: string): () => RuntimePlugin {
+  return () => ({
+    manifest: {
+      id,
+      name: id,
+      version: '1.0.0',
+      origin: 'builtin',
+      tier: 'optional',
+      capabilities: ['storage'],
+      defaultEnabled: false,
     },
     onload: () => {},
   });
@@ -71,6 +102,8 @@ describe('workspace plugin coordinator', () => {
     });
     mocks.runtime.registerExternal(externalPlugin('ext.a'));
     mocks.runtime.registerExternal(externalPlugin('ext.b'));
+    mocks.runtime.registerBuiltin(optionalFeaturePlugin('feature.lan-share'));
+    mocks.runtime.registerBuiltin(optionalStoragePlugin('gitee'));
     mocks.adapter = new MemoryWorkspaceAdapter();
     await mocks.adapter.pickRoot();
     mocks.legacy = [];
@@ -135,5 +168,59 @@ describe('workspace plugin coordinator', () => {
     await writeWorkspacePlugins(mocks.adapter, ['ext.a', 'ext.missing']);
     await openWorkspace('/ws1');
     expect(listMissingWorkspacePlugins()).toEqual(['ext.missing']);
+  });
+
+  it('keeps enable lists isolated when vault adapter swaps before key updates', async () => {
+    const adapterA = new MemoryWorkspaceAdapter();
+    await adapterA.pickRoot();
+    await writeWorkspacePlugins(adapterA, ['ext.a']);
+    mocks.adapter = adapterA;
+    await openWorkspace('/ws1');
+    expect(mocks.runtime.getLoadedIds()).toEqual(['ext.a']);
+
+    // 模拟换库窗口：vault 已指 B，但插件 key 仍是 A
+    const adapterB = new MemoryWorkspaceAdapter();
+    await adapterB.pickRoot();
+    await writeWorkspacePlugins(adapterB, ['ext.b']);
+    mocks.adapter = adapterB;
+
+    await setThirdPartyEnabledInWorkspace('ext.a', false);
+    expect(await readWorkspacePlugins(adapterA)).toEqual([]);
+    expect(await readWorkspacePlugins(adapterB)).toEqual(['ext.b']);
+
+    await openWorkspace('/ws2');
+    expect(mocks.runtime.getLoadedIds()).toEqual(['ext.b']);
+    expect(await readWorkspacePlugins(adapterA)).toEqual([]);
+  });
+
+  it('pause unloads third-party before vault reset', async () => {
+    await writeWorkspacePlugins(mocks.adapter, ['ext.a']);
+    await openWorkspace('/ws1');
+    expect(mocks.runtime.getLoadedIds()).toEqual(['ext.a']);
+
+    await pauseWorkspacePlugins();
+    expect(mocks.runtime.getLoadedIds()).toEqual([]);
+    expect(hasActiveWorkspaceForPlugins()).toBe(false);
+  });
+
+  it('scopes official optional plugins per workspace (LAN / Gitee)', async () => {
+    await writeWorkspacePlugins(mocks.adapter, ['feature.lan-share', 'gitee']);
+    await openWorkspace('/ws1');
+    expect(mocks.runtime.getLoadedIds().sort()).toEqual([
+      'feature.lan-share',
+      'gitee',
+    ]);
+
+    const adapterB = new MemoryWorkspaceAdapter();
+    await adapterB.pickRoot();
+    await writeWorkspacePlugins(adapterB, []);
+    mocks.adapter = adapterB;
+    await openWorkspace('/ws2');
+    expect(mocks.runtime.getLoadedIds()).toEqual([]);
+    expect(isThirdPartyEnabledInWorkspace('gitee')).toBe(false);
+
+    await setThirdPartyEnabledInWorkspace('gitee', true);
+    expect(await readWorkspacePlugins(adapterB)).toEqual(['gitee']);
+    expect(mocks.runtime.getLoadedIds()).toEqual(['gitee']);
   });
 });

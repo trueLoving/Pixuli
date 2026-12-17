@@ -16,12 +16,18 @@ const cssInlinePlugin = {
   setup(build) {
     build.onLoad({ filter: /\.css$/ }, async args => {
       const css = await fs.promises.readFile(args.path, 'utf8');
+      const name = JSON.stringify(path.basename(args.path));
+      // 写入 global bag：模块只求值一次，工作区切换 unload 删 style 后需 ensureStyle 再注入
       return {
         contents: `
 const css = ${JSON.stringify(css)};
-if (typeof document !== 'undefined') {
+const name = ${name};
+const bag = (globalThis.__pixuliExtNotesCssBag =
+  globalThis.__pixuliExtNotesCssBag || Object.create(null));
+bag[name] = css;
+if (typeof document !== 'undefined' && !document.querySelector('style[data-ext-notes-css="' + name + '"]')) {
   const style = document.createElement('style');
-  style.setAttribute('data-ext-notes-css', ${JSON.stringify(path.basename(args.path))});
+  style.setAttribute('data-ext-notes-css', name);
   style.textContent = css;
   document.head.appendChild(style);
 }

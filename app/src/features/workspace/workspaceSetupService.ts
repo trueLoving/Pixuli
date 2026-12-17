@@ -41,6 +41,7 @@ import {
   type WorkspaceReconnectHint,
 } from '@/features/workspace/fsaReconnect';
 import { useUIStore } from '@/stores/uiStore';
+import { pauseWorkspacePlugins } from '@/plugins/workspacePlugins';
 import { getActiveWorkspaceSession } from '@pixuli/core/workspace-session';
 import {
   storedSourcesToWorkspaceBindings,
@@ -253,6 +254,7 @@ export async function resumeLocalWorkspace(
 
   set({ loading: true, error: null, reconnect: null });
   try {
+    await pauseWorkspacePlugins();
     resetWorkspaceRuntime();
     const vault = await openVaultWithRoot(persisted.rootPath);
     const config = vault.getConfig();
@@ -338,6 +340,7 @@ async function reconnectFsaWorkspace(
 
   set({ loading: true, error: null });
   try {
+    await pauseWorkspacePlugins();
     resetWorkspaceRuntime();
     const adapter = getAdapter();
     if (!isWebWorkspaceAdapter(adapter)) {
@@ -394,6 +397,7 @@ async function reconnectSafWorkspace(
 
   set({ loading: true, error: null });
   try {
+    await pauseWorkspacePlugins();
     resetWorkspaceRuntime();
     const adapter = getAdapter();
     if (!isMobileWorkspaceAdapter(adapter)) {
@@ -526,6 +530,7 @@ export async function pickWorkspace(
   dismissOverlaysBeforeNativePicker();
   set({ loading: true, error: null, reconnect: null });
   try {
+    await pauseWorkspacePlugins();
     resetWorkspaceRuntime();
     const adapter = getAdapter();
     const picked = await pickAdapterRoot(adapter, options?.backend);
@@ -636,6 +641,7 @@ export async function clearWorkspace(
   const { rootPath } = get();
   await cleanupDetachedWorkspaceRoot(rootPath);
   clearPersistedWorkspace();
+  await pauseWorkspacePlugins();
   resetWorkspaceRuntime();
   set({
     mode: 'unset',

@@ -1,5 +1,6 @@
 import {
   isManifestAvailableOnPlatform,
+  isWorkspaceScopedPlugin,
   resolvePluginTier,
   type PluginStateRecord,
   type PluginTier,
@@ -67,11 +68,11 @@ export function listManagedPlugins(): ManagedPluginRow[] {
     const tier = resolvePluginTier(manifest ?? state);
     return {
       ...state,
-      // core 恒启用（旧版本可能存过关闭态）；第三方按当前工作区
+      // core 恒启用；工作区作用域（第三方 / 官方可选）按当前库
       enabled:
         tier === 'core'
           ? true
-          : tier === 'third-party'
+          : manifest && isWorkspaceScopedPlugin(manifest)
             ? isThirdPartyEnabledInWorkspace(state.id)
             : state.enabled,
       name: manifest?.name ?? state.id,
@@ -100,7 +101,7 @@ export async function setPluginEnabled(
   enabled: boolean,
 ): Promise<void> {
   const manifest = pluginRuntime.getManifest(id);
-  if (manifest && resolvePluginTier(manifest) === 'third-party') {
+  if (manifest && isWorkspaceScopedPlugin(manifest)) {
     await setThirdPartyEnabledInWorkspace(id, enabled);
     return;
   }

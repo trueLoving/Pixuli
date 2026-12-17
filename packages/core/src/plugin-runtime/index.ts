@@ -12,7 +12,7 @@ export type {
   RuntimePluginFactory,
   RuntimePluginManifest,
 } from './types';
-export { resolvePluginTier } from './types';
+export { isWorkspaceScopedPlugin, resolvePluginTier } from './types';
 export { composeRuntimePlugins } from './compose';
 export type { DiskPluginManifest } from './manifestFile';
 export { parseDiskPluginManifest } from './manifestFile';

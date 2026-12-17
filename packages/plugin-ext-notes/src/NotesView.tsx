@@ -50,9 +50,34 @@ type NotesViewProps = {
   api: PluginApi;
 };
 
+type ExtNotesCssBag = Record<string, string>;
+
+function cssBag(): ExtNotesCssBag {
+  const g = globalThis as typeof globalThis & {
+    __pixuliExtNotesCssBag?: ExtNotesCssBag;
+  };
+  if (!g.__pixuliExtNotesCssBag) {
+    g.__pixuliExtNotesCssBag = Object.create(null) as ExtNotesCssBag;
+  }
+  return g.__pixuliExtNotesCssBag;
+}
+
+/**
+ * 注入 / 补回笔记 CSS。
+ * 打包产物在模块求值时写入 `__pixuliExtNotesCssBag`；onunload 会删掉 style，
+ * 工作区切换后再 load 时模块不再求值，必须由此重新挂上，否则布局错位。
+ */
 function ensureStyle(): void {
   if (typeof document === 'undefined') return;
-  // styles.css is injected by the build css-inline plugin; keep id for cleanup
+  for (const [name, css] of Object.entries(cssBag())) {
+    if (document.querySelector(`style[data-ext-notes-css="${name}"]`)) {
+      continue;
+    }
+    const style = document.createElement('style');
+    style.setAttribute('data-ext-notes-css', name);
+    style.textContent = css;
+    document.head.appendChild(style);
+  }
   if (!document.getElementById(STYLE_ID)) {
     const marker = document.createElement('meta');
     marker.id = STYLE_ID;
@@ -578,13 +603,44 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       const next = api.app.getWorkspaceSnapshot()?.workspaceRootPath ?? null;
       if (next === rootPath) return;
       rootPath = next;
+      // 换库：补回可能被 unload 掉的 CSS，并重置编辑器 / 树，避免错位与脏状态
+      ensureStyle();
+      if (autosaveRef.current) {
+        clearTimeout(autosaveRef.current);
+        autosaveRef.current = null;
+      }
       setZenMode(false);
+      setBusy(false);
+      setMessage('');
+      setSelected(null);
+      setDraft('');
+      setBaseline('');
+      setTitle('');
+      setNameBaseline('');
+      nameBaselineRef.current = '';
+      setTree(null);
+      setMdPaths([]);
+      setNamesByPath({});
+      setFolderSheet(null);
+      setCopySourcePath(null);
+      setDeletePath(null);
+      setPane('tree');
+      setEditorKey(key => key + 1);
+      const nextRoot = readStoredRoot();
+      setRoot(nextRoot);
+      setRootDraft(formatRootInput(nextRoot));
+      setExpanded(new Set([nextRoot]));
       refreshBookmarks();
+      if (!next) return;
+      void bootstrap(nextRoot).catch(() => {
+        if (!cancelled) setMessage(t(textKey('unavailable')));
+      });
     });
     return () => {
       cancelled = true;
       unsub?.();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
   async function flushSave(options: { toast?: boolean } = {}) {

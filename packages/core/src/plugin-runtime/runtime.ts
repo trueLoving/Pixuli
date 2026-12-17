@@ -17,7 +17,7 @@ import type {
   RuntimePlugin,
   RuntimePluginFactory,
 } from './types';
-import { resolvePluginTier } from './types';
+import { isWorkspaceScopedPlugin, resolvePluginTier } from './types';
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
@@ -138,10 +138,16 @@ export class DefaultPluginRuntime implements PluginRuntime {
     return manifest != null && resolvePluginTier(manifest) === 'core';
   }
 
-  /** core 无视持久化的关闭态（旧版本可能关过） */
+  /**
+   * core 无视持久化的关闭态（旧版本可能关过）。
+   * 工作区作用域插件（第三方 / 官方可选）不在 start 时装载，
+   * 等 vault 就绪后由工作区协调器按 plugins.json 加载。
+   */
   private shouldSkipOnStart(id: string): boolean {
     if (!this.isAvailable(id)) return true;
     if (this.isCore(id)) return false;
+    const manifest = this.manifests.get(id);
+    if (manifest && isWorkspaceScopedPlugin(manifest)) return true;
     const state = this.store.get(id);
     return Boolean(state && !state.enabled);
   }
