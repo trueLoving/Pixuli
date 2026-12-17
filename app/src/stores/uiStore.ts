@@ -3,10 +3,6 @@
  * 管理全局 UI 状态，如模态框、侧边栏、全屏模式等
  */
 
-import { getRepoConfigFromSource } from '@pixuli/core/sources';
-import type { GitHubConfig } from '@pixuli/storage-github';
-import type { ConnectionPurpose } from '@/features/source-type/connectionPurpose';
-import type { SettingsSection } from '@/features/settings/settingsTypes';
 import {
   EXPLORER_WIDTH_DEFAULT,
   EXPLORER_WIDTH_MAX,
@@ -17,16 +13,18 @@ import {
   clampPanelWidth,
 } from '../constants/panelWidth';
 import { WIDE_BREAKPOINT_PX } from '@/hooks/useMobileViewport';
-import { isStoragePluginRegistered } from '../storage/registry';
-import { useAssetStore } from '@/features/library/assetStore';
-import { useSourceStore } from '@/features/settings/sourceStore';
-import { syncRepoConfigToAssetStore } from '@/features/settings/syncSourceRepoToAssetStore';
 import { create } from 'zustand';
+import type {
+  ConnectionPurpose,
+  EditingSourceRepoConfig,
+  SettingsSection,
+} from './uiTypes';
 
-export type EditingSourceRepoConfig = Pick<
-  GitHubConfig,
-  'owner' | 'repo' | 'branch' | 'token' | 'path'
->;
+export type {
+  ConnectionPurpose,
+  EditingSourceRepoConfig,
+  SettingsSection,
+} from './uiTypes';
 
 const SETTINGS_VIEW_ID = 'settings';
 const SYNC_VIEW_ID = 'sync';
@@ -141,9 +139,6 @@ interface UIState {
   // Actions - 模态框
   setShowSettingsModal: (show: boolean) => void;
 
-  // Actions - 编辑
-  setEditingSourceId: (id: string | null) => void;
-
   // Actions - 侧边栏
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
@@ -172,10 +167,7 @@ interface UIState {
   // Actions - 模态框
   setShowWorkspaceModal: (show: boolean) => void;
 
-  // Helper actions
-  /** 编辑连接：打开设置 · 同步分区内的统一向导 */
-  openConfigModalForEdit: (sourceId: string) => boolean;
-  openConfigModal: () => void;
+  // Helper actions（壳层纯 UI；跨 feature 编排见 settingsConnectionActions）
   /** 结束同步向导编辑态（清除 editingSource*） */
   closeConfigModal: () => void;
   openVersionInfo: () => void;
@@ -192,9 +184,6 @@ interface UIState {
   closeUserConfigBackup: () => void;
   openSettingsModalForAddSource: (pluginId?: string) => void;
   clearSettingsSyncAddOpen: () => void;
-  beginNewSource: (pluginId: string, purpose?: ConnectionPurpose) => void;
-  /** 向导保存前写入 plugin 与用途，不打开分云大表单 */
-  prepareNewSource: (pluginId: string, purpose?: ConnectionPurpose) => void;
 }
 
 export const useUIStore = create<UIState>(set => ({
@@ -236,8 +225,6 @@ export const useUIStore = create<UIState>(set => ({
     }
     useUIStore.getState().closeWorkspaceModal();
   },
-
-  setEditingSourceId: (id: string | null) => set({ editingSourceId: id }),
 
   setSidebarCollapsed: (collapsed: boolean) =>
     set({ sidebarCollapsed: collapsed }),
@@ -306,29 +293,6 @@ export const useUIStore = create<UIState>(set => ({
   toggleInspectorCollapsed: () =>
     set(state => ({ inspectorCollapsed: !state.inspectorCollapsed })),
 
-  openConfigModalForEdit: (sourceId: string) => {
-    const source = useSourceStore.getState().getSourceById(sourceId);
-    if (!source || !isStoragePluginRegistered(source.pluginId)) {
-      return false;
-    }
-    const repoConfig = getRepoConfigFromSource(source);
-    if (repoConfig) {
-      syncRepoConfigToAssetStore(source.pluginId, repoConfig);
-    }
-    set({
-      ...openSettingsViewState('sync'),
-      editingSourceId: sourceId,
-      editingSourcePluginId: source.pluginId,
-      editingSourceRepoConfig: repoConfig,
-      settingsSyncAddOpen: false,
-      settingsSyncPrefillPluginId: null,
-    });
-    return true;
-  },
-
-  openConfigModal: () => {
-    useUIStore.getState().openSettingsModalForAddSource();
-  },
   closeConfigModal: () =>
     set({
       editingSourceId: null,
@@ -400,21 +364,4 @@ export const useUIStore = create<UIState>(set => ({
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     }),
-  prepareNewSource: (pluginId: string, purpose?: ConnectionPurpose) => {
-    useAssetStore.setState({
-      storageType: pluginId,
-    });
-    set({
-      editingSourceId: null,
-      editingSourcePluginId: null,
-      editingSourceRepoConfig: null,
-      pendingConnectionPurpose: purpose ?? 'defaultSync',
-    });
-  },
-  beginNewSource: (pluginId: string, purpose?: ConnectionPurpose) => {
-    useUIStore.getState().openSettingsModalForAddSource(pluginId);
-    if (purpose) {
-      set({ pendingConnectionPurpose: purpose });
-    }
-  },
 }));

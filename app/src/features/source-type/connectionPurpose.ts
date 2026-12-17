@@ -1,1 +1,1 @@
-export type ConnectionPurpose = 'backup' | 'defaultSync' | 'publishChannel';
+export type { ConnectionPurpose } from '@/stores/uiTypes';

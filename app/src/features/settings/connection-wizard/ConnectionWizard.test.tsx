@@ -10,7 +10,9 @@ import {
 } from '../__tests__/modalTestFixtures';
 
 const handleSaveConfig = vi.fn();
-const prepareNewSource = vi.fn();
+const { prepareNewSource } = vi.hoisted(() => ({
+  prepareNewSource: vi.fn(),
+}));
 const closeSettingsModal = vi.fn();
 const onComplete = vi.fn();
 
@@ -18,10 +20,13 @@ vi.mock('@/features/settings/useConfigManagement', () => ({
   useConfigManagement: () => ({ handleSaveConfig }),
 }));
 
+vi.mock('@/features/settings/settingsConnectionActions', () => ({
+  prepareNewSource,
+}));
+
 vi.mock('@/stores/uiStore', () => ({
   useUIStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector({
-      prepareNewSource,
       closeSettingsModal,
     }),
 }));

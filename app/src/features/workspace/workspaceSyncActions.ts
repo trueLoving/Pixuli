@@ -11,7 +11,6 @@ import {
 } from '@/features/workspace/workspaceRuntime';
 import { useUIStore } from '@/stores/uiStore';
 import type {
-  SyncPanelState,
   WorkspaceStoreGet,
   WorkspaceStoreSet,
 } from '@/features/workspace/workspaceStoreTypes';
@@ -25,34 +24,16 @@ import {
 } from '@pixuli/core/vault';
 import { LogActionType, LogStatus } from '@pixuli/core/types';
 import { recordOperationLog } from '@/plugins/recordOperationLog';
-import { normalizeFolderSyncKey } from '@/features/workspace/folderSyncUi';
-
-function dirtyFoldersFromStatus(
-  status: Awaited<
-    ReturnType<ReturnType<typeof getWorkspaceSyncEngine>['getStatus']>
-  >,
-  bindingId: string | undefined,
-): string[] {
-  if (bindingId) {
-    return status.bindings[bindingId]?.dirtyFolders ?? [];
-  }
-  return [
-    ...new Set(
-      Object.values(status.bindings).flatMap(item => item.dirtyFolders),
-    ),
-  ].sort();
-}
-
-function emptyChoosePanel(): SyncPanelState {
-  return {
-    step: 'choose',
-    direction: null,
-    preview: null,
-    previewLoading: false,
-    previewError: null,
-    outcome: null,
-  };
-}
+import {
+  dirtyFoldersFromStatus,
+  normalizeFolderSyncKey,
+} from '@/features/workspace/folderSyncUi';
+import { resolveSyncViewBackAction } from '@/features/workspace/syncPanelNavigation';
+import { createEmptySyncPanelState } from '@/features/workspace/syncPanelState';
+import {
+  hasPushableVaultEntries,
+  shouldSkipEmptyPush,
+} from '@/features/workspace/syncPushGuards';
 
 export function openSyncPanel(
   get: WorkspaceStoreGet,
@@ -63,7 +44,7 @@ export function openSyncPanel(
   if (get().syncing) {
     set({
       syncPanel: {
-        ...(current ?? emptyChoosePanel()),
+        ...(current ?? createEmptySyncPanelState()),
         step: 'running',
         outcome: null,
       },
@@ -81,7 +62,7 @@ export function openSyncPanel(
     return;
   }
   set({
-    syncPanel: emptyChoosePanel(),
+    syncPanel: createEmptySyncPanelState(),
     syncProgress: null,
   });
   useUIStore.getState().openSyncDirectionModal();
@@ -105,7 +86,7 @@ export function backToSyncChoose(
 ): void {
   if (get().syncing) return;
   set({
-    syncPanel: emptyChoosePanel(),
+    syncPanel: createEmptySyncPanelState(),
     syncProgress: null,
   });
 }
@@ -117,7 +98,7 @@ export function dismissSyncResult(
 ): void {
   if (get().syncing) return;
   set({
-    syncPanel: emptyChoosePanel(),
+    syncPanel: createEmptySyncPanelState(),
     syncProgress: null,
   });
 }
@@ -131,15 +112,16 @@ export function handleSyncViewBack(
   set: WorkspaceStoreSet,
 ): void {
   const step = get().syncPanel?.step ?? 'choose';
-  if (step === 'preview' && !get().syncing) {
+  const action = resolveSyncViewBackAction(step, get().syncing);
+  if (action === 'backToChoose') {
     backToSyncChoose(get, set);
     return;
   }
-  if (step === 'result') {
+  if (action === 'dismissResult') {
     dismissSyncResult(get, set);
     return;
   }
-  if (step === 'running') {
+  if (action === 'closeModalOnly') {
     useUIStore.getState().closeSyncDirectionModal();
     return;
   }
@@ -297,16 +279,10 @@ export async function runWorkspaceSync(
 
   if (direction === 'push') {
     const entries = await getWorkspaceVault().list({ includeDeleted: true });
-    const hasPushable =
-      entries.some(entry => !entry.deletedAt) ||
-      entries.some(
-        entry =>
-          entry.deletedAt &&
-          (entry.remotePath || entry.syncState === 'pending-push'),
-      );
+    const hasPushable = hasPushableVaultEntries(entries);
     const bindingId = useSourceStore.getState().selectedSourceId ?? undefined;
     const status = await getWorkspaceSyncEngine().getStatus(bindingId);
-    if (!hasPushable && status.pendingPush === 0) {
+    if (shouldSkipEmptyPush(hasPushable, status.pendingPush)) {
       const outcome: SyncRunOutcome = {
         kind: 'info',
         parts: [{ key: 'workspace.syncNothingToPush' }],

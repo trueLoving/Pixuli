@@ -43,9 +43,8 @@ export const pluginRuntime: PluginRuntime = createPluginRuntime(
   stateStore,
 );
 
-/** Feature 插件与 App 共用的事件总线 / host 注册表 */
+/** Feature 插件与 App 共用的事件总线 */
 export const pluginEvents = pluginRuntime.api.events;
-export const pluginHost = pluginRuntime.api.host;
 
 /** D2.14：基础 Kind 对外合并为一个核心插件，代码仍按类型分包 */
 export const FILES_PLUGIN_ID = 'core.files';

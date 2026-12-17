@@ -175,10 +175,3 @@ export function destroyTray() {
   }
   mainWindow = null;
 }
-
-/**
- * 获取主窗口引用
- */
-export function getMainWindow(): BrowserWindow | null {
-  return mainWindow;
-}
