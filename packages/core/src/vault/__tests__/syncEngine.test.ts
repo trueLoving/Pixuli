@@ -640,6 +640,77 @@ describe('createSyncEngine', () => {
     expect(await engine.listDirtyFolders()).not.toContain('images');
   });
 
+  it('pullMode all-dirty pulls nested folders without entering them', async () => {
+    const adapter = new MemoryWorkspaceAdapter('desktop');
+    await adapter.pickRoot();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+    await vault.importFile(
+      new File([new Uint8Array([9])], 'keep.jpg', { type: 'image/jpeg' }),
+      'keep.jpg',
+      { syncState: 'synced' },
+    );
+    const remoteBytes = new Uint8Array([1, 2, 3]);
+    const pullCalls: string[] = [];
+    const tree = {
+      version: 1 as const,
+      revision: 'tree-all-dirty',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+      folders: {
+        '': { revision: 'r0', updatedAt: '2026-01-02T00:00:00.000Z' },
+        images: { revision: 'r1', updatedAt: '2026-01-02T00:00:00.000Z' },
+        'images/trip': {
+          revision: 'r2',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        },
+      },
+    };
+    const provider = createMockSyncProvider({
+      readSyncTree: async () => tree,
+      syncPull: async options => {
+        pullCalls.push(options?.pathPrefix ?? '');
+        if (options?.pathPrefix === 'images/trip') {
+          return {
+            items: [
+              {
+                remotePath: 'images/trip/a.jpg',
+                action: 'add' as const,
+                metadata: {
+                  name: 'a.jpg',
+                  updatedAt: '2026-01-02T00:00:00.000Z',
+                  url: 'https://example.test/images/trip/a.jpg',
+                },
+              },
+            ],
+            folderKeys: [],
+          };
+        }
+        if (options?.pathPrefix === 'images') {
+          return { items: [], folderKeys: ['images/trip'] };
+        }
+        return { items: [], folderKeys: ['images'] };
+      },
+      downloadRemoteFile: async () => remoteBytes,
+    });
+    const engine = createSyncEngine({
+      vault,
+      getBindings: () => [{ bindingId: 'binding-1', provider }],
+    });
+
+    const result = await engine.run({
+      direction: 'pull',
+      pullMode: 'all-dirty',
+      pathPrefix: '',
+    });
+    expect(result.pulled).toBe(1);
+    expect(result.dirtyFolders).toEqual([]);
+    expect((await vault.getByPath('keep.jpg'))?.relativePath).toBe('keep.jpg');
+    expect((await vault.getByPath('images/trip/a.jpg'))?.syncState).toBe(
+      'synced',
+    );
+    expect(pullCalls).toEqual(['', 'images', 'images/trip']);
+  });
+
   it('push removes a locally deleted folder from the remote tree so pull does not recreate it', async () => {
     const adapter = new MemoryWorkspaceAdapter('desktop');
     await adapter.pickRoot();

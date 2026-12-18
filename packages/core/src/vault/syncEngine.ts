@@ -191,11 +191,67 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     return { ...applied, remotePaths };
   }
 
+  async function pullAllDirtyFolders(params: {
+    binding: SyncEngineBinding;
+    provider: StorageProvider & StorageProviderSync;
+    remoteTree: NonNullable<Awaited<ReturnType<typeof fetchRemoteSyncTree>>>;
+    dirty: string[];
+    result: SyncRunResult;
+    ignorePatterns: string[];
+    onProgress?: SyncRunOptions['onProgress'];
+  }): Promise<void> {
+    const {
+      binding,
+      provider,
+      remoteTree,
+      dirty,
+      result,
+      ignorePatterns,
+      onProgress,
+    } = params;
+    const pending = new Set(dirty);
+    const pulledKeys = new Set<string>();
+    const totalHint = Math.max(dirty.length, 1);
+    while (pending.size > 0) {
+      const key = [...pending].sort()[0] ?? '';
+      pending.delete(key);
+      if (pulledKeys.has(key)) {
+        continue;
+      }
+      pulledKeys.add(key);
+      reportProgress(onProgress, {
+        phase: 'pull',
+        currentPath: key || '/',
+        completed: pulledKeys.size - 1,
+        total: Math.max(totalHint, pulledKeys.size + pending.size),
+      });
+      const folderRev = remoteTree.folders[key]?.revision ?? null;
+      const applied = await pullFolderLayer(binding, provider, key, folderRev, {
+        ignorePatterns,
+      });
+      result.pulled += applied.pulled;
+      result.conflicts.push(...applied.conflicts);
+      const still = await listDirtyFoldersRemaining(vault, binding.bindingId);
+      for (const next of still) {
+        if (!pulledKeys.has(next)) {
+          pending.add(next);
+        }
+      }
+      reportProgress(onProgress, {
+        phase: 'pull',
+        currentPath: key || '/',
+        completed: pulledKeys.size,
+        total: Math.max(totalHint, pulledKeys.size + pending.size),
+      });
+    }
+  }
+
   async function negotiatePull(
     binding: SyncEngineBinding,
     provider: StorageProvider & StorageProviderSync,
     pathPrefix?: string,
     onProgress?: SyncRunOptions['onProgress'],
+    pullMode: SyncRunOptions['pullMode'] = 'lazy',
   ): Promise<SyncRunResult> {
     const result = emptyResult();
     const ignorePatterns = await readSyncIgnorePatterns(vault.adapter);
@@ -204,6 +260,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       binding.bindingId,
     );
     const immediateKey = normalizeFolderKey(pathPrefix ?? '');
+    const mode = pullMode ?? 'lazy';
 
     reportProgress(onProgress, {
       phase: 'negotiate',
@@ -267,46 +324,17 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     );
 
     const localFiles = await vault.list();
-    if (localFiles.length === 0) {
-      const pending = new Set(dirty);
-      const pulledKeys = new Set<string>();
-      const totalHint = Math.max(dirty.length, 1);
-      while (pending.size > 0) {
-        const key = [...pending].sort()[0] ?? '';
-        pending.delete(key);
-        if (pulledKeys.has(key)) {
-          continue;
-        }
-        pulledKeys.add(key);
-        reportProgress(onProgress, {
-          phase: 'pull',
-          currentPath: key || '/',
-          completed: pulledKeys.size - 1,
-          total: Math.max(totalHint, pulledKeys.size + pending.size),
-        });
-        const folderRev = remoteTree.folders[key]?.revision ?? null;
-        const applied = await pullFolderLayer(
-          binding,
-          provider,
-          key,
-          folderRev,
-          { ignorePatterns },
-        );
-        result.pulled += applied.pulled;
-        result.conflicts.push(...applied.conflicts);
-        const still = await listDirtyFoldersRemaining(vault, binding.bindingId);
-        for (const next of still) {
-          if (!pulledKeys.has(next)) {
-            pending.add(next);
-          }
-        }
-        reportProgress(onProgress, {
-          phase: 'pull',
-          currentPath: key || '/',
-          completed: pulledKeys.size,
-          total: Math.max(totalHint, pulledKeys.size + pending.size),
-        });
-      }
+    const pullAllDirty = mode === 'all-dirty' || localFiles.length === 0;
+    if (pullAllDirty) {
+      await pullAllDirtyFolders({
+        binding,
+        provider,
+        remoteTree,
+        dirty,
+        result,
+        ignorePatterns,
+        onProgress,
+      });
     } else if (dirty.includes(immediateKey)) {
       reportProgress(onProgress, {
         phase: 'pull',
@@ -820,8 +848,11 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
           const negotiated = await negotiatePull(
             binding,
             provider,
-            runOptions?.pathPrefix,
+            runOptions?.pullMode === 'all-dirty'
+              ? undefined
+              : runOptions?.pathPrefix,
             onProgress,
+            runOptions?.pullMode,
           );
           result.pulled += negotiated.pulled;
           result.conflicts.push(...negotiated.conflicts);

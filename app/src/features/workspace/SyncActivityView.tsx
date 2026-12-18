@@ -35,6 +35,7 @@ export function SyncActivityView({
   t: (key: string, params?: Record<string, string | number>) => string;
 }) {
   const loadSyncPreview = useWorkspaceStore(state => state.loadSyncPreview);
+  const setSyncPullMode = useWorkspaceStore(state => state.setSyncPullMode);
   const backToSyncChoose = useWorkspaceStore(state => state.backToSyncChoose);
   const dismissSyncResult = useWorkspaceStore(state => state.dismissSyncResult);
   const syncing = useWorkspaceStore(state => state.syncing);
@@ -60,6 +61,12 @@ export function SyncActivityView({
   const direction = syncPanel?.direction;
   const preview = syncPanel?.preview;
   const outcome = syncPanel?.outcome;
+  const pullMode = syncPanel?.pullMode ?? 'lazy';
+  const showPullModeChooser =
+    direction === 'pull' &&
+    preview &&
+    !preview.legacyPull &&
+    preview.pullFolderEstimate > 1;
 
   const title = useMemo(() => {
     if (step === 'preview') return t('workspace.syncPreviewTitle');
@@ -244,6 +251,49 @@ export function SyncActivityView({
                       })}
                     </p>
                   )}
+                  {showPullModeChooser ? (
+                    <fieldset className="space-y-2 rounded-lg border border-gray-200 p-3">
+                      <legend className="px-1 text-xs font-medium uppercase tracking-wide text-gray-500">
+                        {t('workspace.syncPullModeLabel')}
+                      </legend>
+                      <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-gray-50">
+                        <input
+                          type="radio"
+                          name="sync-pull-mode"
+                          className="mt-1"
+                          checked={pullMode === 'lazy'}
+                          disabled={syncing}
+                          onChange={() => setSyncPullMode('lazy')}
+                        />
+                        <span>
+                          <span className="block text-sm text-gray-900">
+                            {t('workspace.syncPullModeLazy')}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-gray-500">
+                            {t('workspace.syncPullModeLazyHint')}
+                          </span>
+                        </span>
+                      </label>
+                      <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 hover:bg-gray-50">
+                        <input
+                          type="radio"
+                          name="sync-pull-mode"
+                          className="mt-1"
+                          checked={pullMode === 'all-dirty'}
+                          disabled={syncing}
+                          onChange={() => setSyncPullMode('all-dirty')}
+                        />
+                        <span>
+                          <span className="block text-sm text-gray-900">
+                            {t('workspace.syncPullModeAll')}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-gray-500">
+                            {t('workspace.syncPullModeAllHint')}
+                          </span>
+                        </span>
+                      </label>
+                    </fieldset>
+                  ) : null}
                   {preview.dirtyFolders.length > 0 ? (
                     <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-gray-200 p-2">
                       {preview.dirtyFolders.map(folder => (

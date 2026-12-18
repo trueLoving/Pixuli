@@ -10,6 +10,7 @@ describe('createEmptySyncPanelState', () => {
       previewLoading: false,
       previewError: null,
       outcome: null,
+      pullMode: 'lazy',
     });
   });
 });

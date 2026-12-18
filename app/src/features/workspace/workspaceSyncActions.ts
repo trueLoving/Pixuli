@@ -174,6 +174,7 @@ export async function loadSyncPreview(
       previewLoading: true,
       previewError: null,
       outcome: null,
+      pullMode: 'lazy',
     },
   });
 
@@ -190,6 +191,7 @@ export async function loadSyncPreview(
         previewLoading: false,
         previewError: null,
         outcome: null,
+        pullMode: get().syncPanel?.pullMode ?? 'lazy',
       },
     });
   } catch (error) {
@@ -203,9 +205,26 @@ export async function loadSyncPreview(
         previewLoading: false,
         previewError: message,
         outcome: null,
+        pullMode: get().syncPanel?.pullMode ?? 'lazy',
       },
     });
   }
+}
+
+/** 同步台预览：切换 pull 范围（懒拉 / 全量脏夹） */
+export function setSyncPullMode(
+  get: WorkspaceStoreGet,
+  set: WorkspaceStoreSet,
+  pullMode: 'lazy' | 'all-dirty',
+): void {
+  const current = get().syncPanel;
+  if (!current || current.step !== 'preview') return;
+  set({
+    syncPanel: {
+      ...current,
+      pullMode,
+    },
+  });
 }
 
 export async function refreshSyncStatus(
@@ -325,10 +344,13 @@ export async function runWorkspaceSync(
   try {
     const selectedFolder =
       useUIStore.getState().selectedFolderPath?.trim() ?? '';
+    const pullMode = get().syncPanel?.pullMode ?? 'lazy';
     const result = await getWorkspaceSyncEngine().run({
       direction,
       bindingId: useSourceStore.getState().selectedSourceId ?? undefined,
-      pathPrefix: selectedFolder,
+      pullMode:
+        direction === 'pull' || direction === 'both' ? pullMode : undefined,
+      pathPrefix: pullMode === 'all-dirty' ? undefined : selectedFolder,
       onProgress: event => {
         set({ syncProgress: event });
       },

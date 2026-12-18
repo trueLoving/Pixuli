@@ -34,6 +34,7 @@ import {
   refreshSyncStatus,
   restoreWorkspaceCheckpoint,
   runWorkspaceSync,
+  setSyncPullMode,
 } from '@/features/workspace/workspaceSyncActions';
 import type { WorkspaceState } from '@/features/workspace/workspaceStoreTypes';
 import { registerWorkspaceModeReader } from '@/features/workspace/workspaceRuntime';
@@ -117,6 +118,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   closeSyncPanel: () => closeSyncPanel(get, set),
 
   loadSyncPreview: direction => loadSyncPreview(get, set, direction),
+
+  setSyncPullMode: mode => setSyncPullMode(get, set, mode),
 
   backToSyncChoose: () => backToSyncChoose(get, set),
 
