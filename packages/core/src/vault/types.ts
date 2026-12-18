@@ -253,6 +253,9 @@ export interface SyncPreviewOptions {
   direction?: SyncDirection;
 }
 
+/** pull：懒拉当前层（默认）或立即拉完全部脏夹 */
+export type SyncPullMode = 'lazy' | 'all-dirty';
+
 export interface SyncRunOptions {
   bindingId?: string;
   direction?: SyncDirection;
@@ -261,8 +264,13 @@ export interface SyncRunOptions {
   /**
    * pull 协商后立刻拉取的文件夹（工作区相对路径；`""` 为根层）。
    * 未传时默认拉根层；其余脏夹留给 syncFolder 懒加载。
+   * `pullMode: 'all-dirty'` 时忽略本字段。
    */
   pathPrefix?: string;
+  /**
+   * pull 范围：`lazy`（默认）只浅拉 pathPrefix；`all-dirty` 立即拉完全部脏夹。
+   */
+  pullMode?: SyncPullMode;
   /** 同步过程进度回调（失败回调不影响同步） */
   onProgress?: (event: SyncProgressEvent) => void;
 }

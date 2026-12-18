@@ -3,6 +3,7 @@ import type {
   SyncCheckpointMeta,
   SyncPreview,
   SyncProgressEvent,
+  SyncPullMode,
   SyncStatusSummary,
   WorkspaceMode,
 } from '@pixuli/core/vault';
@@ -20,6 +21,8 @@ export interface SyncPanelState {
   previewLoading: boolean;
   previewError: string | null;
   outcome: SyncRunOutcome | null;
+  /** pull 预览所选范围；缺省按 lazy */
+  pullMode?: SyncPullMode;
 }
 
 export interface WorkspaceState {
@@ -84,6 +87,8 @@ export interface WorkspaceState {
   closeSyncPanel: () => void;
   /** 选方向后加载预览清单 */
   loadSyncPreview: (direction: 'push' | 'pull') => Promise<void>;
+  /** pull 预览：懒拉当前层 / 立即更新全部脏夹 */
+  setSyncPullMode: (mode: SyncPullMode) => void;
   /** 从预览返回选方向 */
   backToSyncChoose: () => void;
   /** 结果页完成：回到选方向 */
