@@ -7,6 +7,7 @@ import { bootstrapCapacitorNative } from './capacitor-bootstrap';
 import './i18n';
 import './index.css';
 import { loading } from './boot/loading';
+import { loadAndApplyUserShellSettings } from '@/features/settings/applyUserShellSettings';
 import { bindWorkspacePluginLifecycle } from '@/plugins/bindWorkspacePlugins';
 import { createAppPluginAppApi } from '@/plugins/createAppPluginAppApi';
 import { installHostReact } from '@/plugins/installHostReact';
@@ -38,4 +39,9 @@ function mountApp() {
   });
 }
 
-bootstrapCapacitorNative().finally(mountApp);
+bootstrapCapacitorNative()
+  .then(() => loadAndApplyUserShellSettings())
+  .catch(error => {
+    console.warn('[settings] load user shell failed:', error);
+  })
+  .finally(mountApp);

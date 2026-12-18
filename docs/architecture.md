@@ -1,6 +1,7 @@
 # Pixuli 架构说明
 
-> 技术总览。产品规则见 [product.md](./product.md)；工程脚本见
+> 技术总览。产品规则见 [product.md](./product.md)；配置分层见
+> [configuration.md](./configuration.md)；工程脚本见
 > [app/README.md](../app/README.md)。
 
 ---
@@ -63,8 +64,10 @@ Token 与连接配置仅存客户端。
 
 **个人配置文件**（`pixuli-user-config`，`@pixuli/core/user-config`）：同一信封、
 `blocks` 分块（现为 `preferences` /
-`sources`）。导入按块覆盖、未知块跳过。设置 ·「个人配置备份」为整包入口（可选勾选远端）；设置 · 同步只读写
-`sources` 块。旧 `pixuli-settings` / 单插件 JSON 仍可导入。
+`sources`）。导入按块覆盖、未知块跳过。设置 · 同步只读写 `sources`
+块；整包「个人配置备份」入口暂藏（等 D2.15）。旧 `pixuli-settings`
+/ 单插件 JSON 仍可导入。完整分层与键位见
+[configuration.md](./configuration.md)。
 
 ---
 

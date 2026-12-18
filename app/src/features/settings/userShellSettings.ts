@@ -1,0 +1,93 @@
+import {
+  emptyUserSettings,
+  getAppShellSettings,
+  parseAppLanguage,
+  parseUserSettingsText,
+  patchAppShellSettings,
+  stringifyUserSettings,
+  type AppLanguage,
+  type AppShellSettings,
+  type AppTheme,
+  type UserSettingsFile,
+} from '@pixuli/core/settings';
+import {
+  defaultActivityBarEntries,
+  normalizeActivityBarEntries,
+  type ActivityBarEntry,
+} from '@/layouts/activityBarPrefs';
+import {
+  readUserSettingsText,
+  writeUserSettingsText,
+} from '@/features/settings/userSettingsIo';
+import { setBootLocale, detectNavigatorLocale } from '@/i18n/brandCopy';
+
+let cached: UserSettingsFile = emptyUserSettings();
+let persistQueue: Promise<void> = Promise.resolve();
+
+function defaultShell(): AppShellSettings {
+  return {
+    language: detectNavigatorLocale(),
+    theme: 'system',
+    activityBar: defaultActivityBarEntries(),
+  };
+}
+
+export function getCachedUserSettingsFile(): UserSettingsFile {
+  return cached;
+}
+
+export function readCachedAppShell(): AppShellSettings {
+  const shell = getAppShellSettings(cached, defaultShell());
+  return {
+    ...shell,
+    activityBar: normalizeActivityBarEntries(shell.activityBar),
+  };
+}
+
+function enqueuePersist(): void {
+  const snapshot = cached;
+  persistQueue = persistQueue
+    .then(() => writeUserSettingsText(stringifyUserSettings(snapshot)))
+    .catch(error => {
+      console.warn('[settings] persist failed:', error);
+    });
+}
+
+/** 同步改缓存并异步落盘（供 theme / activityBar / language 写入） */
+export function patchAppShell(patch: Partial<AppShellSettings>): void {
+  const nextPatch: Partial<AppShellSettings> = { ...patch };
+  if (patch.activityBar) {
+    nextPatch.activityBar = normalizeActivityBarEntries(patch.activityBar);
+  }
+  cached = patchAppShellSettings(cached, nextPatch);
+  enqueuePersist();
+}
+
+export function setAppLanguage(language: AppLanguage): void {
+  patchAppShell({ language });
+  setBootLocale(language);
+}
+
+export function setAppTheme(theme: AppTheme): void {
+  patchAppShell({ theme });
+}
+
+export function setAppActivityBar(activityBar: ActivityBarEntry[]): void {
+  patchAppShell({ activityBar });
+}
+
+/**
+ * 启动时加载用户层 settings，返回归一化后的壳三键。
+ * 不做旧 localStorage 键迁移。
+ */
+export async function loadUserShellSettings(): Promise<AppShellSettings> {
+  const text = await readUserSettingsText();
+  cached = text ? parseUserSettingsText(text) : emptyUserSettings();
+  const shell = readCachedAppShell();
+  setBootLocale(shell.language);
+  return shell;
+}
+
+export function resolveLanguageOrDefault(raw: string | undefined): AppLanguage {
+  return parseAppLanguage(raw) ?? detectNavigatorLocale();
+}

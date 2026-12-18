@@ -1,4 +1,4 @@
-export const THEME_STORAGE_KEY = 'pixuli-theme';
+import { setAppTheme } from '@/features/settings/userShellSettings';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -11,28 +11,15 @@ export function isThemePreference(
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
-export function readThemePreference(
-  storage: Pick<Storage, 'getItem'> | null = safeStorage(),
-): ThemePreference {
-  if (!storage) return 'system';
-  try {
-    const raw = storage.getItem(THEME_STORAGE_KEY);
-    return isThemePreference(raw) ? raw : 'system';
-  } catch {
-    return 'system';
-  }
+/** @deprecated 壳主题以用户 settings 为准；保留签名供测试兼容时可删 */
+export const THEME_STORAGE_KEY = 'pixuli-theme';
+
+export function readThemePreference(): ThemePreference {
+  return 'system';
 }
 
-export function writeThemePreference(
-  preference: ThemePreference,
-  storage: Pick<Storage, 'setItem'> | null = safeStorage(),
-) {
-  if (!storage) return;
-  try {
-    storage.setItem(THEME_STORAGE_KEY, preference);
-  } catch {
-    /* private mode or blocked storage */
-  }
+export function writeThemePreference(preference: ThemePreference) {
+  setAppTheme(preference);
 }
 
 export function resolveDark(
@@ -62,12 +49,4 @@ export function applyResolvedTheme(dark: boolean) {
 
 export function applyThemePreference(preference: ThemePreference) {
   applyResolvedTheme(resolveDark(preference, systemPrefersDark()));
-}
-
-function safeStorage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
 }
