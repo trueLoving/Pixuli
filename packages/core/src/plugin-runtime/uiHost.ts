@@ -62,39 +62,6 @@ export interface PluginUiHost {
     match: (input: PluginUiMatchInput) => boolean;
     capture: (url: string) => Promise<string | null>;
   }): void;
-  registerEditor(contribution: {
-    id: string;
-    priority?: number;
-    match: (input: PluginUiMatchInput) => boolean;
-    component: unknown;
-    placement?: PluginUiPlacement;
-    labelKey?: string;
-    /** 入口按钮 title / hint i18n key */
-    titleKey?: string;
-    /** 入口按钮图标（App 侧 Lucide / ReactNode） */
-    icon?: unknown;
-    /** 保存成功 toast i18n key */
-    savedMessageKey?: string;
-  }): void;
-  registerProcess(contribution: {
-    id: string;
-    priority?: number;
-    match: (input: PluginUiMatchInput) => boolean;
-    component: unknown;
-    placement?: PluginUiPlacement;
-    labelKey?: string;
-    titleKey?: string;
-    /** 入口按钮图标（App 侧 Lucide / ReactNode） */
-    icon?: unknown;
-    /** onApplied 后 App 壳 toast 用的词条 */
-    resultKeys?: {
-      success: string;
-      partial: string;
-      failed: string;
-      /** 无产出且有失败项时（如裁剪失败） */
-      emptyFailed?: string;
-    };
-  }): void;
   /**
    * Kind 类型操作入口：插件自行决定按钮数量、文案、图标与打开的面板。
    * App 壳只按 match 列出并打开；不写死「处理 / 编辑正文」槽位。
@@ -186,8 +153,6 @@ export interface PluginUiHost {
   registerLocales(contribution: PluginLocaleContribution): void;
   unregisterPreview(id: string): boolean;
   unregisterThumbnail(id: string): boolean;
-  unregisterEditor(id: string): boolean;
-  unregisterProcess(id: string): boolean;
   unregisterKindAction(id: string): boolean;
   unregisterConnectionFields(pluginId: string): boolean;
   unregisterSourceIcon(pluginId: string): boolean;
@@ -205,8 +170,6 @@ export function createEmptyPluginUiHost(
   return {
     registerPreview() {},
     registerThumbnail() {},
-    registerEditor() {},
-    registerProcess() {},
     registerKindAction() {},
     registerConnectionFields() {},
     registerSourceIcon() {},
@@ -219,12 +182,6 @@ export function createEmptyPluginUiHost(
       return false;
     },
     unregisterThumbnail() {
-      return false;
-    },
-    unregisterEditor() {
-      return false;
-    },
-    unregisterProcess() {
       return false;
     },
     unregisterKindAction() {

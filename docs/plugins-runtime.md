@@ -1,7 +1,9 @@
 # 插件运行时能力（架构结论）
 
-> 现状与目标边界。产品底线见 [product.md](./product.md)；分层见
-> [architecture.md](./architecture.md)。  
+> 现状与目标边界；**当前 Plugin API 方法表**见文中「Plugin API 一览」。  
+> 产品底线见 [product.md](./product.md)；分层见
+> [architecture.md](./architecture.md)；配置见
+> [configuration.md](./configuration.md)。  
 > 追踪：[#126](https://github.com/trueLoving/Pixuli/issues/126)（Obsidian 式体系）；热加载草案曾见 [#102](https://github.com/trueLoving/Pixuli/issues/102)（已关，待 #126 后再评）。  
 > 产品决策：**首启精简 + 插件扩场景**见
 > [DECISIONS.md](../DECISIONS.md) **D2.10**（含场景包后置、默认开关口径）。
@@ -21,48 +23,229 @@
 → ~~操作日志 Feature 迁入~~ →
 SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置）。
 
-### 0.1 Feature 插件 API（骨架）
+### 0.1 分层与启停（摘要）
 
-`PluginApi` 在 `storage` / `kinds` / `ui` 之外提供：
+完整 **Plugin API 方法表**见下方 **§ Plugin
+API 一览**。协调代码：`app/src/plugins/workspacePlugins.ts`；层级：`resolvePluginTier`
+/ `isWorkspaceScopedPlugin`。
 
-| API                          | 用途                                                             |
-| ---------------------------- | ---------------------------------------------------------------- |
-| `ui.registerSettingsSection` | 设置侧栏分区（`SettingsActivityView` 合并渲染）                  |
-| `ui.registerCommand`         | 命令 / 工具栏（App 按 placements 挂载）                          |
-| `ui.registerOverlay`         | 根级 Overlay（如导入 Host）；`PluginOverlaysHost` 渲染           |
-| `ui.registerLocales`         | 插件自有语言包；嵌到 `plugin.<pluginId>.*`，App i18n 合并        |
-| `events`（`PLUGIN_EVENT`）   | 应用事件总线；App `emit`，插件 `on`                              |
-| `host.registerService`       | 本机服务（如 LAN）；插件注册，App 调度                           |
-| `app`（`PluginAppApi`）      | 通用壳能力（平台 / toast / 工作区）；App 注入，非插件专用 bridge |
+#### 插件层级（D2.14 · `tier`）
 
-`tier`（D2.14）：随包插件填 `core`（缺省）或 `optional`；external 一律推导为
-`third-party`（`resolvePluginTier`）。core 启动必加载、`setEnabled(false)`
-抛错，设置内只展示「始终启用」；third-party 注册时默认关闭，安装后由用户确认启用。基础 Kind 经
-`composeRuntimePlugins` 合并为一个核心插件 `core.files`（各 Kind 包仍独立）。
+| 层级          | 来源                                     | 启停                             | 设置 UI                              | 说明                                                                                     |
+| ------------- | ---------------------------------------- | -------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `core`        | 随包；`tier` 缺省即为 core               | 不可关；`setEnabled(false)` 抛错 | 「始终启用」                         | 启动必加载。基础 Kind 经 `composeRuntimePlugins` 合并为 `core.files`（各 Kind 包仍独立） |
+| `optional`    | 随包；`tier: 'optional'`                 | **按工作区**                     | 可开关                               | 官方可选：Gitee、LAN Share 等                                                            |
+| `third-party` | `origin: external`（忽略 manifest.tier） | **按工作区**                     | 可开关；安装后默认关，需用户确认启用 | Desk / Mobile 离线安装；Web 禁止                                                         |
 
-工作区作用域启停（`app/src/plugins/workspacePlugins.ts`）：含**第三方**与**官方可选**（LAN
-Share、Gitee 等）。启动时第三方只 `registerExternal`、官方可选不在 `start`
-装载；工作区挂载后读**该库** `.pixuli/plugins.json`
-（`{ version, enabled: string[] }`）加载差集，切换 / 关闭时卸载多余。各库启用列表彼此独立。换库前先
-`pauseWorkspacePlugins()` 再 reset
-vault，并钉住当前库 adapter，避免启停写串库。无该文件时按升级前的全局启用快照（第三方 + 官方可选）迁移一次；已有 Gitee 源会先 seed 再入快照。工作区启用但本机未安装的 id 只在设置内提示，不自动安装。插件配置经
-`app.loadPluginData(id)` / `app.savePluginData(id, data)` 落
-`.pixuli/plugins/<id>/data.json`；`.pixuli/` 不参与同步，勿存明文密钥。
+#### 工作区作用域启停（optional + third-party）
 
-插件配置按工作区区分（三层通用）：推荐
-`createWorkspacePluginSettings({ app, pluginId, defaults, parse })`——同步
-`get()`、`set()` 异步落盘；新工作区用
-`defaults`，切换工作区（`getWorkspaceSnapshot().workspaceRootPath`
-变化）时自动重载，无工作区只改内存。已接入：LAN 导入目标夹 / 冲突策略；操作日志按工作区记录（无工作区落 localStorage）。设备级偏好与凭据仍全局。
+| 时机 / 规则       | 行为                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| App 启动          | 第三方只 `registerExternal`；官方可选**不**在全局 `start` 装载                         |
+| 工作区挂载        | 读该库 `.pixuli/plugins.json`（`{ version, enabled: string[] }`），按差集 `load`       |
+| 切换 / 关闭库     | 卸载本库不再需要的插件；各库 `enabled` **彼此独立**                                    |
+| 换库前            | `pauseWorkspacePlugins()` → 再 reset vault；钉住当前库 adapter，避免启停写串库         |
+| 无 `plugins.json` | 按升级前全局启用快照（第三方 + 官方可选）**迁移一次**；已有 Gitee 源会先 seed 再入快照 |
+| 启用但本机未安装  | 设置内提示；**不**自动安装                                                             |
 
-`defaultEnabled`：首次写入状态仓默认启用态（仅对 optional 生效）。官方可选
-**Gitee / LAN = false**（D2.14）；已有源/会话由 `enablePersistedStoragePlugins`
-在 `start` 前 `seedEnabled`。
+#### 默认启用与平台
 
-`manifest.platforms`：插件自声明可用端（`web` / `desktop` /
-`mobile`）；**缺省或空 = 全平台**。Runtime 在非声明平台上不 `load`；设置分区 /
-command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
-`['desktop','mobile']`。
+| 项                   | 约定                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `defaultEnabled`     | 仅对 **optional** 生效：首次写入状态仓时的默认；已有持久化记录不覆盖               |
+| 官方可选默认         | Gitee / LAN = `false`（D2.14）                                                     |
+| 已有源 / 会话        | `enablePersistedStoragePlugins` 在 `start` 前 `seedEnabled`                        |
+| `manifest.platforms` | `web` / `desktop` / `mobile`；**缺省或空 = 全平台**；Runtime 在非声明平台不 `load` |
+| 官方 LAN             | `platforms: ['desktop', 'mobile']`                                                 |
+
+#### 插件工作区数据
+
+| 项       | 约定                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 路径     | `.pixuli/plugins/<id>/data.json`（`.pixuli/` **永不同步**）                                                                     |
+| 读写     | `app.loadPluginData` / `app.savePluginData`                                                                                     |
+| 推荐封装 | `createWorkspacePluginSettings({ app, pluginId, defaults, parse })`：同步 `get`/`set`，异步落盘，切库自动重载；无工作区只改内存 |
+| 已接入   | LAN：导入目标夹 / 冲突策略；操作日志：按工作区记录（无工作区回退 localStorage）                                                 |
+
+---
+
+## Plugin API 一览（现状）
+
+契约包：`@pixuli/core/plugin-runtime`。宿主在 `onload(api: PluginApi)`
+注入；`component` / `icon` / `render` 在 core 为
+`unknown`（避免依赖 React），App `uiRegistry` 侧为具体组件类型。
+
+源码：[`packages/core/src/plugin-runtime/`](../packages/core/src/plugin-runtime/)（`types.ts`
+· `uiHost.ts` · `app.ts` · `events.ts` · `host.ts` · `workspaceSettings.ts`）。
+
+### 总览：`PluginApi`
+
+```ts
+interface PluginApi {
+  storage: StoragePluginRegistry; // 注册 / 创建 StorageProvider
+  kinds: KindPluginRegistry; // 注册 KindHandler
+  ui: PluginUiHost; // UI 槽位贡献
+  events: PluginEventBus; // 应用事件
+  host: PluginHostApi; // 本机服务（如 LAN）
+  app: PluginAppApi; // 壳能力（toast / vault / 插件数据…）
+}
+```
+
+| 命名空间  | 职责                                                                            | 典型调用方                                |
+| --------- | ------------------------------------------------------------------------------- | ----------------------------------------- |
+| `storage` | Storage 插件工厂 registry                                                       | `@pixuli/storage-github` / `gitee` onload |
+| `kinds`   | Kind 处理器 registry                                                            | `@pixuli/kind-*` onload                   |
+| `ui`      | 预览 / 缩略 / 类型操作 / 连接表单 / 设置区 / 命令 / Overlay / Activity / 语言包 | Kind·Storage·Feature UI contribute        |
+| `events`  | 跨插件 / App↔插件事件                                                          | 操作日志订阅 `operation-log:add`          |
+| `host`    | 进程级长活服务                                                                  | LAN Host                                  |
+| `app`     | 平台、反馈、工作区、Vault、插件 data、下载                                      | Feature / Kind / 外部插件                 |
+
+---
+
+### `api.storage`（`StoragePluginRegistry`）
+
+| 方法                          | 作用                                    |
+| ----------------------------- | --------------------------------------- |
+| `register(manifest, factory)` | 注册存储插件                            |
+| `unregister(id)`              | 移除注册                                |
+| `get(id)` / `getManifest(id)` | 取工厂 / 清单                           |
+| `listManifests()`             | 全部清单                                |
+| `create(id, ctx)`             | 按 pluginId 创建 `StorageProvider` 实例 |
+
+契约细节见 `@pixuli/core/plugins`（`StorageProvider`、同步扩展等）。
+
+---
+
+### `api.kinds`（`KindPluginRegistry`）
+
+| 方法                                              | 作用      |
+| ------------------------------------------------- | --------- |
+| `register(manifest, factory)`                     | 注册 Kind |
+| `unregister(id)`                                  | 移除      |
+| `get(id)` / `getManifest(id)` / `listManifests()` | 查询      |
+
+契约见 `@pixuli/core/kinds`。UI 预览/操作不经 kinds registry，而经 `api.ui`。
+
+---
+
+### `api.ui`（`PluginUiHost`）
+
+注册均有对应 `unregister*`（成功返回 `boolean`）。`match`
+输入：`{ name, mimeType?, kind? }`。
+
+#### Kind 展示与操作
+
+| 方法                    | 作用                   | 要点                                                                                                                                                             |
+| ----------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registerPreview`       | Inspector / Modal 预览 | `id`、`priority?`、`match`、`component`                                                                                                                          |
+| `registerThumbnail`     | 列表缩略图             | `capture(url) → Promise<string \| null>`                                                                                                                         |
+| `registerKindAction`    | **类型操作入口**       | `labelKey`、`panel: 'editor' \| 'process'`、`selection?`、`order?`、`icon?`、`placement?`、`savedMessageKey?` / `resultKeys?`；editor 原地写回，process 旁路产物 |
+| `getKindCapabilities()` | 宿主注入的读写能力     | `readFile` / `writeFile`（editor）；`readAssetBytes` / `saveProcessedAsset`（process）；`isLocalAvailable?`                                                      |
+
+#### Storage 连接 UI
+
+| 方法                       | 作用                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------- |
+| `registerConnectionFields` | 向导 / 编辑源表单字段；`pluginId`、`labelPrefix?`、`isConfigComplete?`、`component` |
+| `registerSourceIcon`       | 源列表 / 向导图标；`pluginId`、`render`                                             |
+
+#### Feature / 壳扩展
+
+| 方法                      | 作用                                                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `registerSettingsSection` | 设置 Activity 侧栏分区；`id`、`pluginId`、`labelKey`、`order?`、`groupKey?`、`platforms?`、`icon?`、`component` |
+| `registerCommand`         | 命令；`placements?: ('toolbar' \| 'commandPalette')[]`、`platforms?`、`run`                                     |
+| `registerOverlay`         | 根级 Overlay（如导入弹层）；`platforms?`、`component`                                                           |
+| `registerActivityView`    | 活动栏视图；`labelKey`、`order?`、`icon?`、`component`；壳管排序/显隐                                           |
+| `unregisterActivityView`  | 卸活动栏视图                                                                                                    |
+| `registerLocales`         | 插件语言包 → i18next `plugin.<pluginId>.*`                                                                      |
+| `unregisterLocales`       | 卸语言包                                                                                                        |
+
+App 实现：[`app/src/plugins/uiRegistry.ts`](../app/src/plugins/uiRegistry.ts)。壳按 registry 解析，**禁止**按 pluginId 写死业务分支。
+
+---
+
+### `api.events`（`PluginEventBus`）
+
+| 方法                    | 作用                              |
+| ----------------------- | --------------------------------- |
+| `on(event, handler)`    | 订阅；返回取消函数                |
+| `off(event, handler)`   | 取消订阅                          |
+| `emit(event, payload?)` | 广播（单 handler 抛错不阻断其它） |
+
+约定事件名（`PLUGIN_EVENT`，可扩展）：
+
+| 常量              | 事件名              | 用途                            |
+| ----------------- | ------------------- | ------------------------------- |
+| `assetsMutated`   | `assets:mutated`    | 资源变更                        |
+| `workspaceSynced` | `workspace:synced`  | 工作区同步完成                  |
+| `operationLogAdd` | `operation-log:add` | App emit；操作日志 Feature 写入 |
+
+---
+
+### `api.host`（`PluginHostApi`）
+
+本机长活服务；插件只 register，不直调 Electron/Capacitor。
+
+| 方法                                  | 作用                                                     |
+| ------------------------------------- | -------------------------------------------------------- |
+| `registerService(service)`            | `PluginHostService`：`id`、`start`、`stop`、`getStatus?` |
+| `unregisterService(id)`               | 移除                                                     |
+| `getService(id)` / `listServiceIds()` | 查询                                                     |
+
+示例：LAN Share 注册 Host HTTP 服务。
+
+---
+
+### `api.app`（`PluginAppApi`）
+
+App 注入的通用壳能力（非插件专用 bridge）。实现：[`app/src/plugins/createAppPluginAppApi.ts`](../app/src/plugins/createAppPluginAppApi.ts)。
+
+| 方法                                            | 作用                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------- |
+| `getPlatform()`                                 | `'web' \| 'desktop' \| 'mobile'`                                                |
+| `showError` / `showSuccess`                     | Toast                                                                           |
+| `closeSettingsModal()`                          | 关闭设置（历史命名；现设置多为 Activity）                                       |
+| `getWorkspaceSnapshot()`                        | `{ localFolders, selectedFolderPath, workspaceLocalActive, workspaceRootPath }` |
+| `subscribeWorkspace(listener)`                  | 工作区快照变化；返回 unsubscribe                                                |
+| `loadAssets()`                                  | 刷新库列表                                                                      |
+| `importDirForSelectedFolder(folder)`            | 导入目标相对路径辅助                                                            |
+| `getVault()`                                    | 当前 `LocalVault`                                                               |
+| `getSyncEngine()`                               | 当前 `SyncEngine`                                                               |
+| `loadPluginData(pluginId)`                      | 读 `.pixuli/plugins/<id>/data.json`；无工作区 / 无文件 → `null`                 |
+| `savePluginData(pluginId, data)`                | 写插件工作区数据；无活动工作区抛错                                              |
+| `downloadTextFile({ name, content, mimeType })` | 导出文本到本机；返回 `'browser' \| 'downloads' \| 'documents'`                  |
+
+---
+
+### 辅助 API（同包导出，非 `PluginApi` 字段）
+
+| API                                                                 | 作用                                                           |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `createWorkspacePluginSettings({ app, pluginId, defaults, parse })` | 工作区级设置：同步 `get` / `set`，异步落 `data.json`，切库重载 |
+| `pluginLocaleKey(pluginId, key)`                                    | 生成 `plugin.<id>.<key>`                                       |
+| `nestPluginLocaleMessages(...)`                                     | 嵌套语言包装入 i18next                                         |
+| `createPluginEventBus` / `createPluginHostApi`                      | 默认总线 / Host（测试与 Runtime 装配）                         |
+| `createEmptyPluginUiHost` / `createEmptyPluginAppApi`               | 空实现                                                         |
+| `composeRuntimePlugins`                                             | 多 Kind 等合并为一个 Runtime 插件（如 `core.files`）           |
+| `resolvePluginTier` / `isWorkspaceScopedPlugin`                     | 层级与是否进 `plugins.json`                                    |
+| `parseDiskPluginManifest`                                           | 磁盘 `manifest.json` 解析（external）                          |
+
+---
+
+### `PluginRuntime`（宿主管理面，插件一般不直接调用）
+
+| 方法                                          | 作用                             |
+| --------------------------------------------- | -------------------------------- |
+| `registerBuiltin` / `registerExternal`        | 注册工厂                         |
+| `unregisterExternal`                          | 卸 external（先 onunload）       |
+| `start` / `startSync`                         | 按启用态加载                     |
+| `load` / `unload` / `setEnabled`              | 单插件生命周期                   |
+| `seedEnabled`                                 | 仅改持久化启用态（start 前迁移） |
+| `listStates` / `getLoadedIds` / `getManifest` | 查询                             |
+| `api`                                         | 当前注入的 `PluginApi`           |
+
+插件实现面：`RuntimePlugin` = `{ manifest, onload(api), onunload? }`。
 
 ---
 
@@ -117,9 +300,7 @@ command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
 - 无匹配预览时降级 `builtin.other`（下载打开）。
 - **类型操作**：内置 Markdown（`kind.markdown.edit`）与 Image（`kind.image.process`）经
   `registerKindAction` 贡献；`panel: editor | process`
-  只告诉宿主如何接线（原地写回 vs 旁路产物）。`registerEditor` /
-  `registerProcess` 为兼容糖，内部转到
-  `registerKindAction`。写回本机、**不自动 push**。元数据编辑（名称/标签）仍为 App 通用能力，不走 Kind 槽。无 App 侧独立 convert 槽位。
+  只告诉宿主如何接线（原地写回 vs 旁路产物）。写回本机、**不自动 push**。元数据编辑（名称/标签）仍为 App 通用能力，不走 Kind 槽。无 App 侧独立 convert 槽位。
 - 图片压缩/转换/尺寸工具与处理类型均在 `@pixuli/kind-image`（经 `kind.action` /
   `kind.image.process`；**上传流不做预压缩/裁剪**）；**core 不含**具体文件类型的处理逻辑。采集元数据（`AssetCaptureMetadata`）属资产/sidecar 契约，仍在 core。Kind
   `manifest.ingest` 声明 upload accept 与逻辑采集来源 `preferredSources`（`file`
@@ -148,15 +329,15 @@ command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
 
 **原则：** 内置与将来第三方走同一 Runtime；商店 UI 后置。
 
-| 层             | 状态                                                                     |
-| -------------- | ------------------------------------------------------------------------ |
-| 统一插件模型   | Manifest + `onload` / `onunload` + enable — **已有**                     |
-| Plugin Loader  | Builtin — **已有**；Desktop + Mobile 目录 + `registerExternal` — **PoC** |
-| Core API       | `{ storage, kinds, ui }` — **已有**；workspace / commands — 未做         |
-| UI 槽位        | preview / thumbnail / connection / icon — **已有**                       |
-| 启用状态       | Memory + localStorage — **已有**（builtin + external）                   |
-| 三端策略       | Builtin 三端共用；external = Desktop + Mobile（PoC）；**Web 禁止**       |
-| 安全（最小集） | 单插件 onload 失败隔离 — **已有**；签名 / allowlist — 未做               |
+| 层             | 状态                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| 统一插件模型   | Manifest + `onload` / `onunload` + enable — **已有**                                                          |
+| Plugin Loader  | Builtin — **已有**；Desktop + Mobile 目录 + `registerExternal` — **PoC**                                      |
+| Core API       | `{ storage, kinds, ui, events, host, app }` — **已有**（详见上文 API 一览）                                   |
+| UI 槽位        | preview / thumbnail / kind.action / connection / settings / command / overlay / activity / locales — **已有** |
+| 启用状态       | Memory + localStorage — **已有**；工作区作用域 optional/third-party — **已有**                                |
+| 三端策略       | Builtin 三端共用；external = Desktop + Mobile（PoC）；**Web 禁止**                                            |
+| 安全（最小集） | 单插件 onload 失败隔离 — **已有**；签名 / allowlist — 未做                                                    |
 
 「暂不开放」：商店 UI、签名；**Web 用户安装为永久非目标**。
 
@@ -171,9 +352,9 @@ command / overlay 亦可再收窄 `platforms`。官方 **LAN** =
 5. ~~PluginApi.ui + 官方包 UI 进 onload~~
 6. ~~Desktop 动态加载 PoC（无安装 UI）~~
 7. ~~Mobile external Loader（应用私有目录，对齐 Desktop 契约）~~
-8. Core API 扩展（workspace 读写等）与官方插件迁移文档
+8. ~~Core API：`app` / `events` / `host` / Feature UI 槽~~；持续补文档与示例
 9. ~~插件管理 UI（启用/禁用；Desktop/Mobile 离线目录安装与卸载）~~；**后置**：商店 UI、签名 /
-   allowlist
+   allowlist；SceneProfile
 10. **永久非目标**：Web 用户安装 / 任意远程脚本
 
 ---
