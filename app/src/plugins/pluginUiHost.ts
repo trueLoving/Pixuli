@@ -17,9 +17,7 @@ import {
   type FeatureOverlayContribution,
   type FeatureSettingsSectionContribution,
   type KindActionContribution,
-  type KindEditorContribution,
   type KindPreviewContribution,
-  type KindProcessContribution,
   type KindThumbnailContribution,
   type StorageConnectionFieldsContribution,
   type StorageSourceIconContribution,
@@ -35,12 +33,6 @@ export function createAppPluginUiHost(
     },
     registerThumbnail(contribution) {
       uiRegistry.registerThumbnail(contribution as KindThumbnailContribution);
-    },
-    registerEditor(contribution) {
-      uiRegistry.registerEditor(contribution as KindEditorContribution);
-    },
-    registerProcess(contribution) {
-      uiRegistry.registerProcess(contribution as KindProcessContribution);
     },
     registerKindAction(contribution) {
       uiRegistry.registerKindAction(contribution as KindActionContribution);
@@ -77,12 +69,6 @@ export function createAppPluginUiHost(
     },
     unregisterThumbnail(id) {
       return uiRegistry.unregisterThumbnail(id);
-    },
-    unregisterEditor(id) {
-      return uiRegistry.unregisterEditor(id);
-    },
-    unregisterProcess(id) {
-      return uiRegistry.unregisterProcess(id);
     },
     unregisterKindAction(id) {
       return uiRegistry.unregisterKindAction(id);

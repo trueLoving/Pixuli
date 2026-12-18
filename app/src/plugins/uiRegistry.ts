@@ -59,9 +59,8 @@ export type KindThumbnailContribution = {
 };
 
 /**
- * 内容编辑（如 Markdown / txt）：改原文件内容本身。
+ * 内容编辑面板 props（`registerKindAction` + `panel: 'editor'`）。
  * 保存用 workspace.writeFile 写回原路径，不产生新文件。
- * registerEditor 同时登记一条 KindAction（壳层入口）。
  */
 export type KindEditorProps = {
   asset: AssetItem;
@@ -73,26 +72,22 @@ export type KindEditorProps = {
   onSaved?: (result: { path: string }) => void;
 };
 
+/** 由 `registerKindAction({ panel: 'editor' })` 派生，供 resolveEditor */
 export type KindEditorContribution = {
   id: string;
   match: (input: KindUiMatchInput) => boolean;
   component: ComponentType<KindEditorProps>;
   placement?: KindUiPlacement;
   priority?: number;
-  /** 入口按钮 i18n key */
   labelKey?: string;
-  /** 入口按钮 title / hint i18n key */
   titleKey?: string;
-  /** 入口按钮图标（Lucide 组件） */
   icon?: ComponentType<{ size?: number; className?: string }>;
-  /** 保存成功 toast i18n key */
   savedMessageKey?: string;
 };
 
 /**
- * 文件变换（如图片裁剪/压缩/转换）：针对文件本体，产物为新文件。
+ * 文件变换面板 props（`registerKindAction` + `panel: 'process'`）。
  * 经 workspace.saveProcessedAsset 旁路写回；可单选或多选。
- * registerProcess 同时登记一条 KindAction（壳层入口）。
  */
 export type KindProcessProps = {
   assets: AssetItem[];
@@ -102,6 +97,7 @@ export type KindProcessProps = {
   onApplied?: (result: { paths: string[]; failed?: string[] }) => void;
 };
 
+/** 由 `registerKindAction({ panel: 'process' })` 派生，供 resolveProcess */
 export type KindProcessContribution = {
   id: string;
   match: (input: KindUiMatchInput) => boolean;
@@ -213,8 +209,6 @@ export type FeatureOverlayContribution = {
 export interface UiContributionRegistry {
   registerPreview(contribution: KindPreviewContribution): void;
   registerThumbnail(contribution: KindThumbnailContribution): void;
-  registerEditor(contribution: KindEditorContribution): void;
-  registerProcess(contribution: KindProcessContribution): void;
   registerKindAction(contribution: KindActionContribution): void;
   registerConnectionFields(
     contribution: StorageConnectionFieldsContribution,
@@ -228,8 +222,6 @@ export interface UiContributionRegistry {
   registerActivityView(contribution: ActivityViewContribution): void;
   unregisterPreview(id: string): boolean;
   unregisterThumbnail(id: string): boolean;
-  unregisterEditor(id: string): boolean;
-  unregisterProcess(id: string): boolean;
   unregisterKindAction(id: string): boolean;
   unregisterConnectionFields(pluginId: string): boolean;
   unregisterSourceIcon(pluginId: string): boolean;
@@ -319,43 +311,9 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
     upsertById(this.thumbnails, contribution);
   }
 
-  /** @deprecated 优先 registerKindAction({ panel: 'editor' }) */
-  registerEditor(contribution: KindEditorContribution): void {
-    this.registerKindAction({
-      id: contribution.id,
-      match: contribution.match,
-      labelKey: contribution.labelKey ?? 'common.edit',
-      titleKey: contribution.titleKey,
-      icon: contribution.icon,
-      order: contribution.priority,
-      selection: 'single',
-      panel: 'editor',
-      component: contribution.component,
-      placement: contribution.placement,
-      savedMessageKey: contribution.savedMessageKey,
-    });
-  }
-
-  /** @deprecated 优先 registerKindAction({ panel: 'process' }) */
-  registerProcess(contribution: KindProcessContribution): void {
-    this.registerKindAction({
-      id: contribution.id,
-      match: contribution.match,
-      labelKey: contribution.labelKey ?? 'common.edit',
-      titleKey: contribution.titleKey,
-      icon: contribution.icon,
-      order: contribution.priority,
-      selection: 'both',
-      panel: 'process',
-      component: contribution.component,
-      placement: contribution.placement,
-      resultKeys: contribution.resultKeys,
-    });
-  }
-
   /**
    * 类型操作真源：壳层入口 + panel 接线。
-   * 同步写入 editors/processes，便于旧 resolveEditor/Process 与 Host。
+   * 同步写入 editors/processes，供 resolveEditor / resolveProcess。
    */
   registerKindAction(contribution: KindActionContribution): void {
     const id = contribution.id.trim();
@@ -446,14 +404,6 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
 
   unregisterThumbnail(id: string): boolean {
     return removeById(this.thumbnails, id);
-  }
-
-  unregisterEditor(id: string): boolean {
-    return this.unregisterKindAction(id);
-  }
-
-  unregisterProcess(id: string): boolean {
-    return this.unregisterKindAction(id);
   }
 
   unregisterKindAction(id: string): boolean {
