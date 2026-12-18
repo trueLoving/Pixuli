@@ -7,6 +7,10 @@ import {
 import { exportJsonFile } from '@/features/settings/exportJsonFile';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { syncSourceEntryToAssetStore } from '@/features/settings/syncSourceRepoToAssetStore';
+import {
+  resolveLanguageOrDefault,
+  setAppLanguage,
+} from '@/features/settings/userShellSettings';
 import { useActivityBarStore } from '@/layouts/activityBarStore';
 import { useThemeStore } from '@/features/theme/themeStore';
 import { isThemePreference } from '@/features/theme/theme';
@@ -37,8 +41,12 @@ function readPreferences(): UserConfigPreferencesBlock {
 
 function applyPreferences(prefs: UserConfigPreferencesBlock): void {
   const language = normalizeLanguage(prefs.language);
-  if (language && language !== i18n.language) {
-    void i18n.changeLanguage(language);
+  if (language) {
+    const next = resolveLanguageOrDefault(language);
+    setAppLanguage(next);
+    if (next !== i18n.language) {
+      void i18n.changeLanguage(next);
+    }
   }
   if (prefs.theme && isThemePreference(prefs.theme)) {
     useThemeStore.getState().setPreference(prefs.theme as UserConfigTheme);

@@ -1,3 +1,4 @@
+/** @deprecated 活动栏以用户 settings `app.activityBar` 为准 */
 export const ACTIVITY_BAR_STORAGE_KEY = 'pixuli.activity-bar.v1';
 
 /** 底栏一排放得下的图标数；超出后末位改为「更多」。 */
@@ -199,29 +200,13 @@ export function moveActivityBarEntry(
   return next;
 }
 
-export function readActivityBarEntries(
-  storage: Pick<Storage, 'getItem'> | null = safeStorage(),
-): ActivityBarEntry[] {
-  if (!storage) return defaultActivityBarEntries();
-  try {
-    const raw = storage.getItem(ACTIVITY_BAR_STORAGE_KEY);
-    if (!raw) return defaultActivityBarEntries();
-    return normalizeActivityBarEntries(JSON.parse(raw));
-  } catch {
-    return defaultActivityBarEntries();
-  }
+export function readActivityBarEntries(): ActivityBarEntry[] {
+  return defaultActivityBarEntries();
 }
 
-export function writeActivityBarEntries(
-  entries: ActivityBarEntry[],
-  storage: Pick<Storage, 'setItem'> | null = safeStorage(),
-) {
-  if (!storage) return;
-  try {
-    storage.setItem(ACTIVITY_BAR_STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    /* private mode or blocked storage */
-  }
+/** 持久化由 activityBarStore → userShellSettings 负责 */
+export function writeActivityBarEntries(_entries: ActivityBarEntry[]) {
+  /* no-op: see setAppActivityBar */
 }
 
 export function firstVisibleActivityView(
@@ -297,12 +282,4 @@ export function resolveActiveActivityView(options: {
     return null;
   }
   return firstVisibleActivityView(options.entries, pluginViewIds);
-}
-
-function safeStorage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
-    return null;
-  }
 }

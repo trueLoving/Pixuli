@@ -78,4 +78,9 @@ contextBridge.exposeInMainWorld('pluginsAPI', {
     ipcRenderer.invoke('plugins:uninstall', pluginId),
 });
 
+contextBridge.exposeInMainWorld('settingsAPI', {
+  read: () => ipcRenderer.invoke('settings:read'),
+  write: (text: string) => ipcRenderer.invoke('settings:write', text),
+});
+
 loading();
