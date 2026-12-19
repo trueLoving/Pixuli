@@ -1312,6 +1312,8 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               key={`${selected}:${editorKey}:${zenMode ? 'zen' : 'edit'}`}
               defaultMarkdown={draft}
               placeholder={t(textKey('placeholder'))}
+              undoLabel={t(textKey('undo'))}
+              redoLabel={t(textKey('redo'))}
               surface={zenMode ? 'preview' : 'editor'}
               readonly={zenMode}
               onMarkdownChange={

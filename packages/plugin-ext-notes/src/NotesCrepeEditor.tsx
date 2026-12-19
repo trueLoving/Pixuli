@@ -1,12 +1,15 @@
 import { Crepe } from '@milkdown/crepe';
-import { commandsCtx } from '@milkdown/kit/core';
+import { commandsCtx, editorViewCtx } from '@milkdown/kit/core';
 import type { Ctx } from '@milkdown/kit/ctx';
+import { redoCommand, undoCommand } from '@milkdown/kit/plugin/history';
 import {
   liftListItemCommand,
   sinkListItemCommand,
 } from '@milkdown/kit/preset/commonmark';
+import { redoDepth, undoDepth } from '@milkdown/kit/prose/history';
 import { Milkdown, MilkdownProvider, useEditor } from '@milkdown/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
+import { applyNotesHistoryButtons } from './notesHistory';
 import { renderMermaidPreview } from './mermaidPreview';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
@@ -18,9 +21,23 @@ export type NotesCrepeEditorProps = {
   placeholder?: string;
   surface?: 'editor' | 'preview';
   className?: string;
+  undoLabel?: string;
+  redoLabel?: string;
 };
 
 const QUICK_LIST_ORDER = ['task-list', 'bullet-list', 'ordered-list'] as const;
+
+const undoIcon = `
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/>
+  </svg>
+`;
+
+const redoIcon = `
+  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z"/>
+  </svg>
+`;
 
 const indentIcon = `
   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
@@ -55,10 +72,40 @@ type TopBarGroupBuilder = {
   };
 };
 
+function historyDepth(ctx: Ctx): { undo: number; redo: number } {
+  try {
+    const view = ctx.get(editorViewCtx);
+    return {
+      undo: undoDepth(view.state),
+      redo: redoDepth(view.state),
+    };
+  } catch {
+    return { undo: 0, redo: 0 };
+  }
+}
+
 function trimTopBarToQuickLists(builder: TopBarGroupBuilder): void {
   const listItems = builder.getGroup('list').group.items.slice();
   const byKey = new Map(listItems.map(item => [item.key, item]));
   builder.clear();
+  builder
+    .addGroup('history', 'History')
+    .addItem('undo', {
+      icon: undoIcon,
+      active: () => false,
+      onRun: ctx => {
+        if (historyDepth(ctx).undo === 0) return;
+        ctx.get(commandsCtx).call(undoCommand.key);
+      },
+    })
+    .addItem('redo', {
+      icon: redoIcon,
+      active: () => false,
+      onRun: ctx => {
+        if (historyDepth(ctx).redo === 0) return;
+        ctx.get(commandsCtx).call(redoCommand.key);
+      },
+    });
   const list = builder.addGroup('list', 'List');
   for (const key of QUICK_LIST_ORDER) {
     const item = byKey.get(key);
@@ -90,13 +137,43 @@ function NotesCrepeEditorInner({
   readonly = false,
   placeholder,
   surface = 'editor',
-}: NotesCrepeEditorProps) {
+  undoLabel = 'Undo',
+  redoLabel = 'Redo',
+  hostRef,
+}: NotesCrepeEditorProps & { hostRef: RefObject<HTMLDivElement | null> }) {
   const onChangeRef = useRef(onMarkdownChange);
   onChangeRef.current = onMarkdownChange;
   const placeholderRef = useRef(placeholder);
   placeholderRef.current = placeholder;
+  const labelsRef = useRef({ undo: undoLabel, redo: redoLabel });
+  labelsRef.current = { undo: undoLabel, redo: redoLabel };
   const crepeRef = useRef<Crepe | null>(null);
   const isPreview = surface === 'preview' || readonly;
+
+  const refreshHistoryButtons = () => {
+    const root = hostRef.current;
+    const crepe = crepeRef.current;
+    if (!root || !crepe || isPreview) return;
+    let canUndo = false;
+    let canRedo = false;
+    try {
+      crepe.editor.action(ctx => {
+        const depth = historyDepth(ctx);
+        canUndo = depth.undo > 0;
+        canRedo = depth.redo > 0;
+      });
+    } catch {
+      return;
+    }
+    applyNotesHistoryButtons(root, {
+      canUndo,
+      canRedo,
+      undoLabel: labelsRef.current.undo,
+      redoLabel: labelsRef.current.redo,
+    });
+  };
+  const refreshHistoryButtonsRef = useRef(refreshHistoryButtons);
+  refreshHistoryButtonsRef.current = refreshHistoryButtons;
 
   const { loading } = useEditor(root => {
     const crepe = new Crepe({
@@ -131,13 +208,19 @@ function NotesCrepeEditorInner({
     });
 
     crepe.setReadonly(isPreview);
-    if (onChangeRef.current) {
-      crepe.on(listener => {
+    crepe.on(listener => {
+      listener.mounted(() => {
+        refreshHistoryButtonsRef.current();
+      });
+      listener.updated(() => {
+        refreshHistoryButtonsRef.current();
+      });
+      if (onChangeRef.current) {
         listener.markdownUpdated((_ctx, markdown) => {
           onChangeRef.current?.(markdown);
         });
-      });
-    }
+      }
+    });
 
     crepeRef.current = crepe;
     return crepe;
@@ -148,14 +231,28 @@ function NotesCrepeEditorInner({
     crepeRef.current?.setReadonly(isPreview);
   }, [isPreview, loading]);
 
+  useEffect(() => {
+    if (loading || isPreview) return;
+    const root = hostRef.current;
+    if (!root) return;
+    refreshHistoryButtonsRef.current();
+    const observer = new MutationObserver(() => {
+      refreshHistoryButtonsRef.current();
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [hostRef, isPreview, loading, redoLabel, undoLabel]);
+
   return <Milkdown />;
 }
 
 /** 笔记插件自带的 Crepe 编辑器（不依赖 kind-markdown） */
 export function NotesCrepeEditor(props: NotesCrepeEditorProps) {
   const surface = props.surface ?? 'editor';
+  const hostRef = useRef<HTMLDivElement | null>(null);
   return (
     <div
+      ref={hostRef}
       className={[
         'ext-notes-crepe',
         `ext-notes-crepe--${surface}`,
@@ -165,7 +262,7 @@ export function NotesCrepeEditor(props: NotesCrepeEditorProps) {
         .join(' ')}
     >
       <MilkdownProvider>
-        <NotesCrepeEditorInner {...props} />
+        <NotesCrepeEditorInner {...props} hostRef={hostRef} />
       </MilkdownProvider>
     </div>
   );
