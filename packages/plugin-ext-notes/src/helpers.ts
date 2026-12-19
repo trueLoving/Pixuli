@@ -296,6 +296,7 @@ export function buildFileTree(
   return rootNode;
 }
 
+/** 旧版全局根目录；仅用于一次性迁入当前工作区 data.json */
 export function readStoredRoot(): string {
   try {
     if (typeof localStorage === 'undefined') return DEFAULT_ROOT;
@@ -307,13 +308,27 @@ export function readStoredRoot(): string {
   }
 }
 
-export function writeStoredRoot(root: string): void {
+export function hasLegacyStoredRoot(): boolean {
   try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(ROOT_STORAGE_KEY, normalizeRoot(root));
+    if (typeof localStorage === 'undefined') return false;
+    return localStorage.getItem(ROOT_STORAGE_KEY) !== null;
   } catch {
-    // ignore
+    return false;
   }
+}
+
+/** 路径改名/移动后同步书签列表 */
+export function remapBookmarkPaths(
+  bookmarks: readonly string[],
+  fromPath: string,
+  toPath: string,
+): string[] {
+  if (!fromPath || fromPath === toPath) {
+    return [...bookmarks].sort((a, b) => a.localeCompare(b, 'zh'));
+  }
+  return [
+    ...new Set(bookmarks.map(path => (path === fromPath ? toPath : path))),
+  ].sort((a, b) => a.localeCompare(b, 'zh'));
 }
 
 /** 宽屏左侧文件树是否展开；缺省展开 */
