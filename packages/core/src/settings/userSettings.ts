@@ -66,7 +66,7 @@ export function parseActivityBarEntries(
 }
 
 /**
- * 解析用户 settings。非法单键丢弃；未知键保留。
+ * 解析扁平 settings（用户层或工作区层）。非法单键丢弃；未知键保留。
  * raw 为 null/非对象时返回空文件。
  */
 export function parseUserSettings(raw: unknown): UserSettingsFile {

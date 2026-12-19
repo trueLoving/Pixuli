@@ -6,8 +6,8 @@ export const WORKSPACE_PATHS = {
   syncState: '.pixuli/sync/state.json',
   syncQueue: '.pixuli/sync/queue.jsonl',
   syncConflicts: '.pixuli/sync/conflicts.json',
-  /** 工作区同步忽略规则（永不同步，D5） */
-  syncIgnore: '.pixuli/sync-ignore.json',
+  /** 工作区层设置（永不同步，D2.15 / D3）；含 `sync.ignorePatterns` */
+  settings: '.pixuli/settings.json',
   /** 本工作区启用的第三方插件（D2.14） */
   plugins: '.pixuli/plugins.json',
   /** 第三方插件配置目录：`<pluginDataDir>/<id>/data.json` */

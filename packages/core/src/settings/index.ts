@@ -8,6 +8,9 @@ export {
   type AppLanguage,
   type AppShellSettings,
   type AppTheme,
+  type SettingsFile,
+  type SettingsLayer,
+  type SettingsScope,
   type UserSettingsFile,
 } from './types';
 export {
@@ -23,3 +26,16 @@ export {
   patchAppShellSettings,
   stringifyUserSettings,
 } from './userSettings';
+export {
+  canWriteSettingToLayer,
+  inferSettingScope,
+  isSettingsMetaKey,
+  patchSettingsFile,
+  sanitizeSettingsFile,
+  sanitizeWorkspaceSettings,
+} from './scope';
+export {
+  getSetting,
+  mergeSettingsLayers,
+  type MergeSettingsLayersInput,
+} from './merge';

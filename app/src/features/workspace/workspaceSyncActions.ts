@@ -29,7 +29,11 @@ import {
   normalizeFolderSyncKey,
 } from '@/features/workspace/folderSyncUi';
 import { resolveSyncViewBackAction } from '@/features/workspace/syncPanelNavigation';
-import { createEmptySyncPanelState } from '@/features/workspace/syncPanelState';
+import {
+  createEmptySyncPanelState,
+  resolveSyncRunPullMode,
+} from '@/features/workspace/syncPanelState';
+import { loadSyncPullModeDefault } from '@/features/workspace/syncPullModeUi';
 import {
   hasPushableVaultEntries,
   shouldSkipEmptyPush,
@@ -166,6 +170,7 @@ export async function loadSyncPreview(
     return;
   }
 
+  const pullModeDefault = await loadSyncPullModeDefault();
   set({
     syncPanel: {
       step: 'preview',
@@ -174,7 +179,7 @@ export async function loadSyncPreview(
       previewLoading: true,
       previewError: null,
       outcome: null,
-      pullMode: 'lazy',
+      pullMode: pullModeDefault,
     },
   });
 
@@ -191,7 +196,7 @@ export async function loadSyncPreview(
         previewLoading: false,
         previewError: null,
         outcome: null,
-        pullMode: get().syncPanel?.pullMode ?? 'lazy',
+        pullMode: get().syncPanel?.pullMode ?? pullModeDefault,
       },
     });
   } catch (error) {
@@ -205,7 +210,7 @@ export async function loadSyncPreview(
         previewLoading: false,
         previewError: message,
         outcome: null,
-        pullMode: get().syncPanel?.pullMode ?? 'lazy',
+        pullMode: get().syncPanel?.pullMode ?? pullModeDefault,
       },
     });
   }
@@ -323,6 +328,8 @@ export async function runWorkspaceSync(
     }
   }
 
+  // 切到 running 会重写 syncPanel；必须先记下预览里的当次 pullMode
+  const previewPullMode = get().syncPanel?.pullMode;
   set({
     syncing: true,
     pushing: direction === 'push' || direction === 'both',
@@ -337,6 +344,7 @@ export async function runWorkspaceSync(
       previewLoading: false,
       previewError: null,
       outcome: null,
+      pullMode: previewPullMode,
     },
   });
 
@@ -344,7 +352,10 @@ export async function runWorkspaceSync(
   try {
     const selectedFolder =
       useUIStore.getState().selectedFolderPath?.trim() ?? '';
-    const pullMode = get().syncPanel?.pullMode ?? 'lazy';
+    const pullMode = resolveSyncRunPullMode(
+      { pullMode: previewPullMode },
+      await loadSyncPullModeDefault(),
+    );
     const result = await getWorkspaceSyncEngine().run({
       direction,
       bindingId: useSourceStore.getState().selectedSourceId ?? undefined,

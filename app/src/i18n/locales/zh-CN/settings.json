@@ -28,6 +28,13 @@
       "excludeFailed": "排除同步失败",
       "badge": "不同步"
     },
+    "syncPullMode": {
+      "title": "默认同步更新范围",
+      "hint": "打开同步预览时使用此默认值；当次预览里仍可改。仅保存在本工作区。",
+      "needWorkspace": "请先打开本机工作区后再配置默认更新范围。",
+      "saved": "已保存默认更新范围",
+      "saveFailed": "保存默认更新范围失败"
+    },
     "sourcesTitle": "远端仓库",
     "singleSyncHint": "同时仅可对一个仓库执行同步；在表格中指定当前同步目标。",
     "addRemote": "添加远端仓库",

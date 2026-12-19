@@ -5,6 +5,7 @@ import {
 } from '@pixuli/core/vault';
 import { isWorkspaceScopedPlugin } from '@pixuli/core/plugin-runtime';
 import { getWorkspaceVault } from '@/features/workspace/workspaceRuntime';
+import { pauseLayeredSettings } from '@/features/settings/layeredSettings';
 import { readLegacyEnabledExternalPlugins } from './legacyExternalPlugins';
 import { externalPluginsRegistered, pluginRuntime } from './runtime';
 
@@ -111,10 +112,11 @@ export function setActiveWorkspaceForPlugins(key: string | null): void {
 /**
  * 换库 / 卸库前调用：卸掉工作区作用域插件并松开 adapter。
  * 必须在 `resetWorkspaceRuntime()` 之前，否则启停会落到错误根目录。
+ * 同时卸下分层设置的工作区层（同样钉扎 adapter）。
  */
 export async function pauseWorkspacePlugins(): Promise<void> {
   setActiveWorkspaceForPlugins(null);
-  await whenWorkspacePluginsIdle();
+  await Promise.all([whenWorkspacePluginsIdle(), pauseLayeredSettings()]);
 }
 
 /** 新插件注册后（如离线安装）重新对齐 */

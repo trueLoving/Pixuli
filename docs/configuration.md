@@ -155,7 +155,6 @@ settings、Electron 惯例一致——与具体库解耦、卸载应用时边界
     config.json       ← 库身份（workspaceId、displayName…）
     plugins.json      ← 本库启用的可选 / 第三方插件
     plugins/<id>/…    ← 插件状态数据（非设置）
-    sync-ignore.json  ← 过渡期可保留；目标并入 settings 键（§4.2）
     index.json · sync/ · checkpoints/ · …  ← 纯状态
   images/ · …         ← 用户资源
 ```
@@ -315,7 +314,7 @@ type ActivityBarEntry = {
 | 设置 UI（语言 / 外观 / 活动栏）                                                                                       | ✅ `SettingsPreferencesPanel`                                     |
 | 个人包 preferences 导入导出                                                                                           | ✅ 代码有；设置菜单入口暂藏                                       |
 | 统一用户层 `settings` + `app.*`（Desk `userData/settings.json` / Mobile `Directory.Data` / Web `pixuli.settings.v1`） | ✅ `@pixuli/core/settings` + 启动 hydrate；**不做**旧 LS 三键迁移 |
-| 工作区文件忽略 `app.*`                                                                                                | ❌ 待分层加载器                                                   |
+| 工作区文件忽略 `app.*`                                                                                                | ✅ 合并时忽略；工作区写入也会丢掉 `app.*` / `machine` 键          |
 
 ### 4.3 Library（`library.*`）
 
@@ -336,10 +335,10 @@ type ActivityBarEntry = {
 
 ### 4.4 同步策略（`sync.*`）
 
-| 目标键                 | 合法值                                                | 默认   | 作用                                 | **现状**                                                                                      | **目标**                                                   |
-| ---------------------- | ----------------------------------------------------- | ------ | ------------------------------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| `sync.ignorePatterns`  | `string[]`（gitignore 子集：`*` / `**`，无 `!` 取反） | `[]`   | 匹配路径不参与 push/pull，库内仍可见 | ✅ `.pixuli/sync-ignore.json` → `{ schemaVersion: 1, patterns: string[] }`；设置 · 同步可编辑 | 迁入工作区 `settings.json` 的本键；旧文件作迁移源后可删    |
-| `sync.pullModeDefault` | `lazy` \| `all-dirty`                                 | `lazy` | 同步台 pull 预览的**默认**范围       | ⚠️ 当次会话有 `syncPanel.pullMode`（默认 `lazy`），**不落盘**                                 | 持久化为工作区（或用户）设置；打开预览时作初值，仍可当次改 |
+| 目标键                 | 合法值                                                | 默认   | 作用                                 | **现状**                                                           | **目标**                                               |
+| ---------------------- | ----------------------------------------------------- | ------ | ------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------ |
+| `sync.ignorePatterns`  | `string[]`（gitignore 子集：`*` / `**`，无 `!` 取反） | `[]`   | 匹配路径不参与 push/pull，库内仍可见 | ✅ 工作区 `.pixuli/settings.json` 的本键；设置 · 同步可编辑        | 保持工作区 settings 键                                 |
+| `sync.pullModeDefault` | `lazy` \| `all-dirty`                                 | `lazy` | 同步台 pull 预览的**默认**范围       | ✅ 工作区 `.pixuli/settings.json`；设置 · 同步可改；预览当次仍可改 | 保持：打开预览作初值，当次 `syncPanel.pullMode` 不落盘 |
 
 **明确不是设置：**
 `.pixuli/sync/state.json`、`queue.jsonl`、`conflicts.json`、检查点 —— 纯状态。
@@ -777,16 +776,16 @@ sources  ───────────────────────�
 
 ## 8. 现状对照（实现尚未对齐设计时）
 
-| 设计                                             | 现状                                                           |
-| ------------------------------------------------ | -------------------------------------------------------------- |
-| `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3） |
-| `<root>/.pixuli/settings.json`                   | **尚无**；LAN 等在 `plugins/<id>/data.json`（§4.9）            |
-| `sync.ignorePatterns`                            | `.pixuli/sync-ignore.json`（§4.4）                             |
-| `{userData}/sources.json`（可含明文 token）      | `pixuli.sources.v3`（§4.5，明文已符合口径）                    |
-| 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                          |
-| 会话文件                                         | `pixuli.workspace-sessions.v1` 等（§4.7）                      |
-| Notes 侧栏/根                                    | 全局 localStorage + 书签在 data.json（§4.9.3）                 |
-| 个人备份 UI                                      | transfer 保留；菜单暂藏                                        |
+| 设计                                             | 现状                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3）                        |
+| `<root>/.pixuli/settings.json`                   | ✅ 路径 + 切库加载合并；已接入 `sync.ignorePatterns` / `sync.pullModeDefault`（§4.4） |
+| `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                     |
+| `{userData}/sources.json`（可含明文 token）      | `pixuli.sources.v3`（§4.5，明文已符合口径）                                           |
+| 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                 |
+| 会话文件                                         | `pixuli.workspace-sessions.v1` 等（§4.7）                                             |
+| Notes 侧栏/根                                    | 全局 localStorage + 书签在 data.json（§4.9.3）                                        |
+| 个人备份 UI                                      | transfer 保留；菜单暂藏                                                               |
 
 个人配置信封（过渡期仍可用）：
 
@@ -816,5 +815,8 @@ sources  ───────────────────────�
 | 插件启停与 data  | [plugins-runtime.md](./plugins-runtime.md)              |
 | 过渡期信封实现   | `packages/core/src/user-config/`                        |
 | 工作区路径常量   | `packages/core/src/vault/paths.ts`                      |
+| 分层合并 / scope | `packages/core/src/settings/`                           |
+| 工作区 settings  | `packages/core/src/vault/workspaceSettings.ts`          |
+| App 加载器       | `app/src/features/settings/layeredSettings.ts`          |
 | 同步忽略（现状） | `packages/core/src/vault/syncIgnore.ts`                 |
 | 源地址簿（现状） | `app/src/features/settings/sourceStore.ts`              |

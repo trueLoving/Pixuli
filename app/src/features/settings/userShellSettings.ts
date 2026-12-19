@@ -23,6 +23,17 @@ import { setBootLocale, detectNavigatorLocale } from '@/i18n/brandCopy';
 
 let cached: UserSettingsFile = emptyUserSettings();
 let persistQueue: Promise<void> = Promise.resolve();
+let changeListener: (() => void) | null = null;
+
+export function setUserSettingsChangeListener(
+  listener: (() => void) | null,
+): void {
+  changeListener = listener;
+}
+
+function notifyUserSettingsChanged(): void {
+  changeListener?.();
+}
 
 function defaultShell(): AppShellSettings {
   return {
@@ -61,6 +72,7 @@ export function patchAppShell(patch: Partial<AppShellSettings>): void {
   }
   cached = patchAppShellSettings(cached, nextPatch);
   enqueuePersist();
+  notifyUserSettingsChanged();
 }
 
 export function setAppLanguage(language: AppLanguage): void {
@@ -85,6 +97,7 @@ export async function loadUserShellSettings(): Promise<AppShellSettings> {
   cached = text ? parseUserSettingsText(text) : emptyUserSettings();
   const shell = readCachedAppShell();
   setBootLocale(shell.language);
+  notifyUserSettingsChanged();
   return shell;
 }
 
