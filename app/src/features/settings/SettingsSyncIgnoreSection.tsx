@@ -7,6 +7,7 @@ import {
   writeSyncIgnorePatterns,
 } from '@pixuli/core/vault';
 import { getWorkspaceVault } from '@/features/workspace/workspaceRuntime';
+import { reloadLayeredWorkspaceSettings } from '@/features/settings/layeredSettings';
 import { notifySyncIgnoreChanged } from '@/features/workspace/syncIgnoreUi';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { showError, showSuccess } from '@/ui/feedback/toast';
@@ -78,6 +79,7 @@ export const SettingsSyncIgnoreSection: React.FC<
     try {
       const vault = getWorkspaceVault();
       const saved = await writeSyncIgnorePatterns(vault.adapter, next);
+      await reloadLayeredWorkspaceSettings();
       setPatterns(saved);
       notifySyncIgnoreChanged();
       await refreshMatchCount(saved);

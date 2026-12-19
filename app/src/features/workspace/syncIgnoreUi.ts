@@ -3,6 +3,7 @@ import {
   readSyncIgnorePatterns,
   writeSyncIgnorePatterns,
 } from '@pixuli/core/vault';
+import { reloadLayeredWorkspaceSettings } from '@/features/settings/layeredSettings';
 import { getWorkspaceVault } from '@/features/workspace/workspaceRuntime';
 
 export const SYNC_IGNORE_CHANGED_EVENT = 'pixuli:sync-ignore-changed';
@@ -34,6 +35,7 @@ export async function excludePathFromSync(
     ...current,
     relativePath,
   ]);
+  await reloadLayeredWorkspaceSettings();
   notifySyncIgnoreChanged();
   return next;
 }

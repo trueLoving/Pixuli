@@ -34,3 +34,13 @@ export function setSyncPanelPullMode(
     pullMode,
   });
 }
+
+/** 确认同步时用预览里的当次选择；没有面板选择再回落默认 */
+export function resolveSyncRunPullMode(
+  panel: Pick<SyncPanelState, 'pullMode'> | null | undefined,
+  fallback: SyncPullMode,
+): SyncPullMode {
+  return panel?.pullMode === 'all-dirty' || panel?.pullMode === 'lazy'
+    ? panel.pullMode
+    : fallback;
+}
