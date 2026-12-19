@@ -920,6 +920,11 @@ html.dark .ext-notes-mermaid-error {
   height: 1.25rem;
 }
 
+.ext-notes-crepe--editor .milkdown-top-bar .top-bar-item:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 html.dark .ext-notes-crepe--editor .milkdown-top-bar {
   border-bottom-color: var(--pix-border, rgba(255, 255, 255, 0.12));
   background: color-mix(in srgb, var(--pix-bg, #1e1b4b) 92%, transparent);
