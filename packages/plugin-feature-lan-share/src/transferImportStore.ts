@@ -1,7 +1,9 @@
 import { create } from 'zustand';
-import type { WorkspacePluginSettings } from '@pixuli/core/plugin-runtime';
+import type { PluginSettingsApi } from '@pixuli/core/plugin-runtime';
+import type { PluginSettingDefinition } from '@pixuli/core/settings';
 import {
   isTransferImportStrategy,
+  TRANSFER_IMPORT_STRATEGIES,
   type TransferImportStrategy,
 } from './importStrategy';
 
@@ -71,61 +73,56 @@ export const useTransferImportStore = create<TransferImportState>(set => ({
   },
 }));
 
-/** 导入偏好按工作区记忆（`.pixuli/plugins/<id>/data.json`）；新工作区用默认值 */
-export interface TransferImportSettings {
-  targetFolder: string | null;
-  strategy: TransferImportStrategy;
-}
+/** 设置键命名空间（官方内置短前缀，对应 manifest `contributes.settingsNamespace`） */
+export const LAN_SHARE_SETTINGS_NAMESPACE = 'lanShare';
+export const IMPORT_TARGET_FOLDER_KEY = 'lanShare.import.targetFolder';
+export const IMPORT_STRATEGY_KEY = 'lanShare.import.strategy';
 
-export const DEFAULT_TRANSFER_IMPORT_SETTINGS: TransferImportSettings = {
-  targetFolder: null,
-  strategy: 'skip',
-};
+/** 导入偏好：工作区级插件设置（写 `.pixuli/settings.json`）；空串 = 未记忆（库根） */
+export const LAN_SHARE_SETTING_DEFINITIONS: PluginSettingDefinition[] = [
+  {
+    key: IMPORT_TARGET_FOLDER_KEY,
+    type: 'string',
+    default: '',
+    scope: 'workspace',
+  },
+  {
+    key: IMPORT_STRATEGY_KEY,
+    type: 'string',
+    default: 'skip',
+    enum: TRANSFER_IMPORT_STRATEGIES,
+    scope: 'workspace',
+  },
+];
 
-export function parseTransferImportSettings(
-  raw: unknown,
-): Partial<TransferImportSettings> {
-  if (!raw || typeof raw !== 'object') return {};
-  const record = raw as Record<string, unknown>;
-  const parsed: Partial<TransferImportSettings> = {};
-  if (typeof record.targetFolder === 'string') {
-    parsed.targetFolder = record.targetFolder;
-  }
-  if (
-    typeof record.strategy === 'string' &&
-    isTransferImportStrategy(record.strategy)
-  ) {
-    parsed.strategy = record.strategy;
-  }
-  return parsed;
-}
-
-let importSettings: WorkspacePluginSettings<TransferImportSettings> | null =
-  null;
+let importSettings: PluginSettingsApi | null = null;
 
 export function bindTransferImportSettings(
-  settings: WorkspacePluginSettings<TransferImportSettings> | null,
+  settings: PluginSettingsApi | null,
 ): void {
-  importSettings?.dispose();
   importSettings = settings;
 }
 
-function currentImportSettings(): TransferImportSettings {
-  return importSettings?.get() ?? DEFAULT_TRANSFER_IMPORT_SETTINGS;
+function writeSetting(key: string, value: string): void {
+  importSettings?.set(key, value).catch(error => {
+    console.warn(`[lan-share] save ${key} failed:`, error);
+  });
 }
 
 export function readRememberedImportFolder(): string | null {
-  return currentImportSettings().targetFolder;
+  const folder = importSettings?.get<string>(IMPORT_TARGET_FOLDER_KEY);
+  return folder ? folder : null;
 }
 
 export function rememberImportFolder(folder: string): void {
-  importSettings?.set({ targetFolder: folder });
+  writeSetting(IMPORT_TARGET_FOLDER_KEY, folder);
 }
 
 export function readRememberedImportStrategy(): TransferImportStrategy {
-  return currentImportSettings().strategy;
+  const strategy = importSettings?.get<string>(IMPORT_STRATEGY_KEY);
+  return strategy && isTransferImportStrategy(strategy) ? strategy : 'skip';
 }
 
 export function rememberImportStrategy(strategy: TransferImportStrategy): void {
-  importSettings?.set({ strategy });
+  writeSetting(IMPORT_STRATEGY_KEY, strategy);
 }
