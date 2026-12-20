@@ -1,6 +1,12 @@
 import type { PluginApi, RuntimePlugin } from '@pixuli/core/plugin-runtime';
 import { createElement } from 'react';
-import { PLUGIN_ID, VIEW_ID, textKey } from './helpers';
+import {
+  DEFAULT_ROOT,
+  PLUGIN_ID,
+  ROOT_SETTING_KEY,
+  VIEW_ID,
+  textKey,
+} from './helpers';
 import { NotesSettingsPanel } from './NotesSettingsPanel';
 import { NotesView, ensureStyle, removeStyle } from './NotesView';
 import { closeMermaidViewer, installMermaidZoomHandlers } from './mermaidZoom';
@@ -179,10 +185,22 @@ export function createRuntimePlugin(): RuntimePlugin {
     manifest: {
       id: PLUGIN_ID,
       name: 'Notes',
-      version: '0.5.2',
+      version: '0.6.0',
       origin: 'external',
       capabilities: ['feature'],
       platforms: ['desktop', 'mobile'],
+      contributes: {
+        settings: [
+          {
+            key: ROOT_SETTING_KEY,
+            type: 'string',
+            default: DEFAULT_ROOT,
+            scope: 'workspace',
+            titleKey: textKey('folder'),
+            descriptionKey: textKey('folderHint'),
+          },
+        ],
+      },
     },
     onload(api) {
       ui = api.ui;

@@ -47,4 +47,13 @@ export type {
 } from './workspaceSettings';
 export { createWorkspacePluginSettings } from './workspaceSettings';
 export { MemoryPluginStateStore } from './memoryStateStore';
+export type {
+  PluginContributes,
+  PluginSettingsApi,
+  PluginSettingsHost,
+} from './settings';
+export {
+  createMemoryPluginSettingsHost,
+  scopePluginSettingsApi,
+} from './settings';
 export { createPluginRuntime, DefaultPluginRuntime } from './runtime';

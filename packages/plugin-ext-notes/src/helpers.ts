@@ -5,10 +5,22 @@ export const DEFAULT_ROOT = '';
 /** 工作区根目录在输入框中的展示写法 */
 export const WORKSPACE_ROOT_LABEL = '/';
 export const STYLE_ID = 'ext-notes-style';
+/** 笔记根：插件设置键（workspace scope，写工作区 `.pixuli/settings.json`） */
+export const ROOT_SETTING_KEY = 'ext.notes.root';
 export const ROOT_STORAGE_KEY = 'pixuli.plugin.ext.notes.root.v1';
+/** 旧版全局侧栏键；仅作「该工作区尚无记录」时的回退，不再写入 */
 export const SIDEBAR_STORAGE_KEY = 'pixuli.plugin.ext.notes.sidebar.v1';
 export const SIDEBAR_WIDTH_STORAGE_KEY =
   'pixuli.plugin.ext.notes.sidebar-width.v1';
+/**
+ * 本机 UI 偏好（按工作区分桶，不进 settings.json、不同步）：
+ * `{ [workspaceRootPath]: { 'ext.notes.sidebar.open'?: boolean, 'ext.notes.sidebar.width'?: number } }`
+ */
+export const UI_PREFS_STORAGE_KEY = 'pixuli.plugin.ext.notes.ui.v1';
+export const UI_PREF_SIDEBAR_OPEN = 'ext.notes.sidebar.open';
+export const UI_PREF_SIDEBAR_WIDTH = 'ext.notes.sidebar.width';
+/** 最多保留的工作区条目数（超出丢弃最久未写入的） */
+export const UI_PREFS_MAX_WORKSPACES = 50;
 /** 默认比旧 16.5rem 更宽，长文件名少被截断 */
 export const SIDEBAR_WIDTH_DEFAULT = 320;
 export const SIDEBAR_WIDTH_MIN = 240;
@@ -296,7 +308,7 @@ export function buildFileTree(
   return rootNode;
 }
 
-/** 旧版全局根目录；仅用于一次性迁入当前工作区 data.json */
+/** 旧版全局根目录；仅用于一次性迁入当前工作区设置 */
 export function readStoredRoot(): string {
   try {
     if (typeof localStorage === 'undefined') return DEFAULT_ROOT;
@@ -331,8 +343,68 @@ export function remapBookmarkPaths(
   ].sort((a, b) => a.localeCompare(b, 'zh'));
 }
 
-/** 宽屏左侧文件树是否展开；缺省展开 */
-export function readStoredSidebarOpen(): boolean {
+type UiPrefsEntry = Record<string, unknown>;
+type UiPrefsFile = Record<string, UiPrefsEntry>;
+
+function readUiPrefsFile(): UiPrefsFile {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = localStorage.getItem(UI_PREFS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {};
+    }
+    const out: UiPrefsFile = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        out[key] = value as UiPrefsEntry;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function readUiPref(workspaceKey: string | null, field: string): unknown {
+  if (!workspaceKey) return undefined;
+  return readUiPrefsFile()[workspaceKey]?.[field];
+}
+
+function writeUiPref(
+  workspaceKey: string | null,
+  field: string,
+  value: boolean | number,
+): void {
+  if (!workspaceKey) return;
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const file = readUiPrefsFile();
+    const entry = { ...file[workspaceKey], [field]: value };
+    // 重新插入使其成为最新；超出上限丢弃最久未写入的工作区
+    delete file[workspaceKey];
+    file[workspaceKey] = entry;
+    const keys = Object.keys(file);
+    for (const stale of keys.slice(
+      0,
+      Math.max(0, keys.length - UI_PREFS_MAX_WORKSPACES),
+    )) {
+      delete file[stale];
+    }
+    localStorage.setItem(UI_PREFS_STORAGE_KEY, JSON.stringify(file));
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 宽屏左侧文件树是否展开；缺省展开。
+ * 按工作区记忆；该工作区尚无记录时回退旧全局值。
+ */
+export function readStoredSidebarOpen(workspaceKey: string | null): boolean {
+  const stored = readUiPref(workspaceKey, UI_PREF_SIDEBAR_OPEN);
+  if (typeof stored === 'boolean') return stored;
   try {
     if (typeof localStorage === 'undefined') return true;
     return localStorage.getItem(SIDEBAR_STORAGE_KEY) !== 'hidden';
@@ -341,13 +413,11 @@ export function readStoredSidebarOpen(): boolean {
   }
 }
 
-export function writeStoredSidebarOpen(open: boolean): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(SIDEBAR_STORAGE_KEY, open ? 'open' : 'hidden');
-  } catch {
-    // ignore
-  }
+export function writeStoredSidebarOpen(
+  workspaceKey: string | null,
+  open: boolean,
+): void {
+  writeUiPref(workspaceKey, UI_PREF_SIDEBAR_OPEN, open);
 }
 
 export function clampSidebarWidth(px: number): number {
@@ -358,7 +428,10 @@ export function clampSidebarWidth(px: number): number {
   );
 }
 
-export function readStoredSidebarWidth(): number {
+/** 按工作区记忆；该工作区尚无记录时回退旧全局值，再回退默认 */
+export function readStoredSidebarWidth(workspaceKey: string | null): number {
+  const stored = readUiPref(workspaceKey, UI_PREF_SIDEBAR_WIDTH);
+  if (typeof stored === 'number') return clampSidebarWidth(stored);
   try {
     if (typeof localStorage === 'undefined') return SIDEBAR_WIDTH_DEFAULT;
     const raw = localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY);
@@ -369,16 +442,11 @@ export function readStoredSidebarWidth(): number {
   }
 }
 
-export function writeStoredSidebarWidth(px: number): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(
-      SIDEBAR_WIDTH_STORAGE_KEY,
-      String(clampSidebarWidth(px)),
-    );
-  } catch {
-    // ignore
-  }
+export function writeStoredSidebarWidth(
+  workspaceKey: string | null,
+  px: number,
+): void {
+  writeUiPref(workspaceKey, UI_PREF_SIDEBAR_WIDTH, clampSidebarWidth(px));
 }
 
 export function textKey(name: string): string {

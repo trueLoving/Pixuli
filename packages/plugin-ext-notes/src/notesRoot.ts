@@ -1,11 +1,19 @@
-import type { PluginAppApi } from '@pixuli/core/plugin-runtime';
-import { loadNotesPluginData, saveNotesPluginData } from './bookmarks';
+import type { PluginApi, PluginAppApi } from '@pixuli/core/plugin-runtime';
+import {
+  loadNotesPluginData,
+  saveNotesPluginData,
+  serializeNotesPluginData,
+} from './bookmarks';
 import {
   DEFAULT_ROOT,
+  PLUGIN_ID,
+  ROOT_SETTING_KEY,
   hasLegacyStoredRoot,
   normalizeRoot,
   readStoredRoot,
 } from './helpers';
+
+type NotesRootApi = Pick<PluginApi, 'app' | 'settings'>;
 
 type NotesRootListener = (root: string) => void;
 
@@ -29,21 +37,44 @@ export function notifyNotesRoot(root: string): void {
   }
 }
 
-/** 读当前库笔记根；缺省时把旧全局 localStorage 迁入一次 */
-export async function resolveNotesWorkspaceRoot(
-  app: PluginAppApi,
-): Promise<string> {
+/** 去掉 data.json 里已迁走的旧 `root` 字段 */
+async function clearLegacyDataRoot(app: PluginAppApi): Promise<void> {
   const data = await loadNotesPluginData(app);
-  if (typeof data.root === 'string') return data.root;
-  const migrated = hasLegacyStoredRoot() ? readStoredRoot() : DEFAULT_ROOT;
-  if (app.getWorkspaceSnapshot?.()?.workspaceRootPath) {
-    try {
-      await saveNotesPluginData(app, { root: migrated });
-    } catch {
-      // ignore
-    }
+  if (data.root === undefined) return;
+  const { root: _legacy, ...rest } = data;
+  await app.savePluginData(PLUGIN_ID, serializeNotesPluginData(rest));
+}
+
+/**
+ * 读当前库笔记根（插件设置 `ext.notes.root`）。
+ * 设置里尚未写出时，把旧的 data.json `root` / 全局 localStorage 迁入一次。
+ */
+export async function resolveNotesWorkspaceRoot(
+  api: NotesRootApi,
+): Promise<string> {
+  await api.settings.ready();
+  if (api.settings.isSet(ROOT_SETTING_KEY)) {
+    return normalizeRoot(api.settings.get<string>(ROOT_SETTING_KEY));
   }
-  return migrated;
+  const hasWorkspace = Boolean(
+    api.app.getWorkspaceSnapshot?.()?.workspaceRootPath,
+  );
+  if (!hasWorkspace) return DEFAULT_ROOT;
+  const data = await loadNotesPluginData(api.app);
+  const legacy =
+    data.root !== undefined
+      ? data.root
+      : hasLegacyStoredRoot()
+        ? readStoredRoot()
+        : undefined;
+  if (legacy === undefined) return DEFAULT_ROOT;
+  try {
+    await api.settings.set(ROOT_SETTING_KEY, legacy);
+    await clearLegacyDataRoot(api.app);
+  } catch {
+    // 迁移失败不挡住读取
+  }
+  return legacy;
 }
 
 export async function listNotesRootFolders(
@@ -67,19 +98,21 @@ export async function listNotesRootFolders(
   });
 }
 
-/** 写入当前库笔记根，并通知已打开的笔记页刷新 */
+/** 写入当前库笔记根（插件设置），并通知已打开的笔记页刷新 */
 export async function applyNotesRoot(
-  app: PluginAppApi,
+  api: NotesRootApi,
   raw: string,
 ): Promise<string> {
-  if (!app.getWorkspaceSnapshot?.()?.workspaceRootPath) {
+  if (!api.app.getWorkspaceSnapshot?.()?.workspaceRootPath) {
     throw new Error('No active workspace');
   }
   const next = normalizeRoot(raw);
   if (next) {
-    await app.getVault().createFolder(next);
+    await api.app.getVault().createFolder(next);
   }
-  await saveNotesPluginData(app, { root: next, lastOpenedPath: null });
+  await api.settings.set(ROOT_SETTING_KEY, next);
+  await saveNotesPluginData(api.app, { lastOpenedPath: null });
+  await clearLegacyDataRoot(api.app);
   notifyNotesRoot(next);
   return next;
 }

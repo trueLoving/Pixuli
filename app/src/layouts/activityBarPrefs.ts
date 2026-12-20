@@ -210,7 +210,7 @@ export function writeActivityBarEntries(_entries: ActivityBarEntry[]) {
 }
 
 export function firstVisibleActivityView(
-  entries: ActivityBarEntry[],
+  entries: readonly ActivityBarEntry[],
   pluginViewIds: readonly string[] = [],
 ): string | null {
   const match = entries.find(
