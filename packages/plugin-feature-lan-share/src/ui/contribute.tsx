@@ -1,9 +1,14 @@
 import { Wifi } from 'lucide-react';
-import type { PluginHostApi, PluginUiHost } from '@pixuli/core/plugin-runtime';
+import type {
+  PluginApi,
+  PluginHostApi,
+  PluginUiHost,
+} from '@pixuli/core/plugin-runtime';
 import { lanLocale } from '../locales/keys';
 import { lanShareManifest } from '../manifest';
 import { useTransferImportStore } from '../transferImportStore';
 import { LanShareActivityView } from './LanShareActivityView';
+import { createLanShareSettingsView } from './LanShareSettingsView';
 import { TransferImportHost } from './TransferImportHost';
 import '../types';
 
@@ -11,6 +16,7 @@ const ACTIVITY_VIEW_ID = 'feature.lan-share';
 const HOST_SERVICE_ID = 'lan-share';
 const IMPORT_COMMAND_ID = 'feature.lan-share.import';
 const OVERLAY_ID = 'feature.lan-share.import-host';
+const SETTINGS_SECTION_ID = 'feature.lan-share.settings';
 
 export function contributeLanShareUi(ui: PluginUiHost): void {
   ui.registerActivityView({
@@ -42,7 +48,23 @@ export function contributeLanShareUi(ui: PluginUiHost): void {
   });
 }
 
+/** 设置 → 局域网共享：插件自己渲染导入偏好；App 只提供分区注册 */
+export function contributeLanShareSettings(
+  ui: PluginUiHost,
+  api: Pick<PluginApi, 'app' | 'settings'>,
+): void {
+  ui.registerSettingsSection({
+    id: SETTINGS_SECTION_ID,
+    pluginId: lanShareManifest.id,
+    labelKey: lanLocale('title'),
+    platforms: ['desktop', 'mobile'],
+    icon: <Wifi size={18} aria-hidden />,
+    component: createLanShareSettingsView(api),
+  });
+}
+
 export function unregisterLanShareUi(ui: PluginUiHost): void {
+  ui.unregisterSettingsSection(SETTINGS_SECTION_ID);
   ui.unregisterActivityView(ACTIVITY_VIEW_ID);
   ui.unregisterCommand(IMPORT_COMMAND_ID);
   ui.unregisterOverlay(OVERLAY_ID);
@@ -68,4 +90,10 @@ export function unregisterLanShareHostService(host: PluginHostApi): void {
   host.unregisterService(HOST_SERVICE_ID);
 }
 
-export { ACTIVITY_VIEW_ID, HOST_SERVICE_ID, IMPORT_COMMAND_ID, OVERLAY_ID };
+export {
+  ACTIVITY_VIEW_ID,
+  HOST_SERVICE_ID,
+  IMPORT_COMMAND_ID,
+  OVERLAY_ID,
+  SETTINGS_SECTION_ID,
+};

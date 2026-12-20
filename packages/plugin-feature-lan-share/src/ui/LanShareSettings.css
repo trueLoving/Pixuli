@@ -1,0 +1,148 @@
+.lan-share-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 36rem;
+}
+
+.lan-share-settings-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lan-share-settings-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--pix-fg, #111827);
+}
+
+.lan-share-settings-lead {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--pix-fg-muted, #6b7280);
+}
+
+.lan-share-settings-notice {
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.65rem;
+  border: 1px solid color-mix(in srgb, #d97706 28%, transparent);
+  background: color-mix(in srgb, #f59e0b 12%, var(--pix-bg, #fff));
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: #b45309;
+}
+
+.lan-share-settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.95rem 1rem 1.05rem;
+  border: 1px solid var(--pix-border, #e5e7eb);
+  border-radius: 0.85rem;
+  background: var(--pix-bg-subtle, #f9fafb);
+}
+
+.lan-share-settings-card[data-disabled='true'] {
+  opacity: 0.72;
+}
+
+.lan-share-settings-label {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pix-fg, #111827);
+}
+
+.lan-share-settings-select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--pix-border, #e5e7eb);
+  border-radius: 0.55rem;
+  background: var(--pix-bg-elevated, #fff);
+  color: var(--pix-fg, #111827);
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.lan-share-settings-select:disabled {
+  cursor: not-allowed;
+}
+
+.lan-share-settings-strategies {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lan-share-settings-strategy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--pix-border, #e5e7eb);
+  border-radius: 0.7rem;
+  background: var(--pix-bg-elevated, #fff);
+  color: var(--pix-fg, #111827);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lan-share-settings-strategy:hover:not(:disabled) {
+  border-color: var(--pix-border-strong, #d1d5db);
+}
+
+.lan-share-settings-strategy[aria-checked='true'] {
+  border-color: var(--pix-violet, #7c3aed);
+  background: color-mix(
+    in srgb,
+    var(--pix-violet-soft, #ede9fe) 55%,
+    var(--pix-bg-elevated, #fff)
+  );
+}
+
+.lan-share-settings-strategy:disabled {
+  cursor: not-allowed;
+}
+
+.lan-share-settings-strategy-mark {
+  flex: 0 0 auto;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.15rem;
+  border: 1.5px solid var(--pix-border-strong, #d1d5db);
+  border-radius: 50%;
+  background: var(--pix-bg-elevated, #fff);
+}
+
+.lan-share-settings-strategy[aria-checked='true']
+  .lan-share-settings-strategy-mark {
+  border-color: var(--pix-violet, #7c3aed);
+  box-shadow: inset 0 0 0 0.22rem var(--pix-bg-elevated, #fff);
+  background: var(--pix-violet, #7c3aed);
+}
+
+.lan-share-settings-strategy-copy {
+  min-width: 0;
+}
+
+.lan-share-settings-strategy-title {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.lan-share-settings-strategy-desc {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--pix-fg-muted, #6b7280);
+}

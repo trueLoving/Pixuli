@@ -550,11 +550,16 @@ Host 启停、token 轮换等属**运行时状态**，不进上述设置键。
 
 ---
 
-## 5. 插件如何贡献设置（契约已落地；表单生成待做）
+## 5. 插件如何贡献设置（契约已落地；界面由插件自己写）
 
-> 已实现：manifest `contributes.settings` + `PluginApi.settings`（见
-> [plugins-runtime.md](plugins-runtime.md)）；首个使用者为笔记
-> `ext.notes.root`。「设置页按 schema 自动生成表单」尚未做，笔记仍使用自带设置面板。
+> 已实现：manifest
+> `contributes.settings`（键、类型、默认值、scope 的**数据契约**）+
+> `PluginApi.settings`（见
+> [plugins-runtime.md](plugins-runtime.md)）；使用者为笔记 `ext.notes.root`、LAN
+> `lanShare.import.*`。
+>
+> **设置界面不由 App 按 schema 生成**：插件通过 `registerSettingsSection`
+> 提供菜单名与渲染组件，表单内容（控件、文件夹选择器、校验提示）由插件自己实现，App 只负责分区菜单与挂载。笔记、LAN 都是这样。
 
 manifest（示意）：
 

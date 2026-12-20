@@ -12,6 +12,7 @@ import {
   LAN_SHARE_SETTINGS_NAMESPACE,
 } from './transferImportStore';
 import {
+  contributeLanShareSettings,
   contributeLanShareUi,
   registerLanShareHostService,
   unregisterLanShareHostService,
@@ -56,6 +57,7 @@ export function createLanShareRuntimePlugin(): RuntimePlugin {
       });
       host = api.host;
       contributeLanShareUi(api.ui);
+      contributeLanShareSettings(api.ui, api);
       registerLanShareHostService(api.host);
     },
     async onunload() {

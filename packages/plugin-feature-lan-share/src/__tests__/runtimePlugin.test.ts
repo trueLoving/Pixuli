@@ -10,12 +10,13 @@ import { createStoragePluginRegistry } from '@pixuli/core/plugins';
 import { createLanShareRuntimePlugin } from '../runtimePlugin';
 
 describe('createLanShareRuntimePlugin', () => {
-  it('registers activity view + host service on load (no settings section)', async () => {
+  it('registers activity view, settings section + host service on load', async () => {
     const ui = createEmptyPluginUiHost();
     const registerActivityView = vi.fn();
     const registerSettingsSection = vi.fn();
     const registerCommand = vi.fn();
     const registerOverlay = vi.fn();
+    const unregisterSettingsSection = vi.fn(() => true);
     const unregisterActivityView = vi.fn(() => true);
     const unregisterCommand = vi.fn(() => true);
     const unregisterOverlay = vi.fn(() => true);
@@ -24,6 +25,7 @@ describe('createLanShareRuntimePlugin', () => {
       registerSettingsSection,
       registerCommand,
       registerOverlay,
+      unregisterSettingsSection,
       unregisterActivityView,
       unregisterCommand,
       unregisterOverlay,
@@ -50,7 +52,13 @@ describe('createLanShareRuntimePlugin', () => {
         pluginId: 'feature.lan-share',
       }),
     );
-    expect(registerSettingsSection).not.toHaveBeenCalled();
+    expect(registerSettingsSection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'feature.lan-share.settings',
+        pluginId: 'feature.lan-share',
+        platforms: ['desktop', 'mobile'],
+      }),
+    );
     expect(registerCommand).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'feature.lan-share.import',
@@ -62,6 +70,9 @@ describe('createLanShareRuntimePlugin', () => {
 
     await plugin.onunload?.();
     expect(host.listServiceIds()).not.toContain('lan-share');
+    expect(unregisterSettingsSection).toHaveBeenCalledWith(
+      'feature.lan-share.settings',
+    );
     expect(unregisterActivityView).toHaveBeenCalledWith('feature.lan-share');
     expect(unregisterCommand).toHaveBeenCalled();
     expect(unregisterOverlay).toHaveBeenCalled();

@@ -236,6 +236,11 @@ pluginId）后，Runtime 在 onload 前注册 schema，unload
 | `set(key, value)`     | 按 scope 写：`workspace` → `.pixuli/settings.json`；`application` / `machine` → 用户层；`undefined` = 删除回默认 |
 | `subscribe(listener)` | 设置或 schema 变化                                                                                               |
 
+**设置界面**：App 不按 schema 自动生成表单。插件用
+`api.ui.registerSettingsSection({ id, pluginId, labelKey, component })`
+注册菜单名与渲染组件，在组件里经 `api.settings`
+读写自己的键（笔记、LAN 均如此）。
+
 ### 辅助 API（同包导出，非 `PluginApi` 字段）
 
 | API                                                                 | 作用                                                           |
