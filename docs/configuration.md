@@ -464,11 +464,11 @@ type ActivityBarEntry = {
 
 #### 4.9.1 LAN Share（`feature.lan-share` / 短前缀 `lanShare.*`）
 
-| 目标键                         | 合法值                             | 默认           | scope       | 作用                             | **现状**                                                                                  | **目标**                          |
-| ------------------------------ | ---------------------------------- | -------------- | ----------- | -------------------------------- | ----------------------------------------------------------------------------------------- | --------------------------------- |
-| `lanShare.import.targetFolder` | `string \| null`（库内相对路径）   | `null`         | `workspace` | 导入默认目标夹                   | ✅ `.pixuli/plugins/<lanShareId>/data.json` 内 `targetFolder`（`TransferImportSettings`） | 迁工作区 `settings.json`          |
-| `lanShare.import.strategy`     | `skip` \| `overwrite` \| `replace` | `skip`         | `workspace` | 重名：跳过 / 覆盖 / 先清空再导入 | ✅ 同上字段 `strategy`                                                                    | 同上                              |
-| `lanShare.deviceName`          | `string`                           | 空或 OS 主机名 | `machine`   | 局域网展示名                     | ❌ **无独立持久设置**（Host 用运行时/系统名）                                             | 用户层 settings；禁止进工作区文件 |
+| 目标键                         | 合法值                              | 默认           | scope       | 作用                             | **现状**                                                                                                                         | **目标**                              |
+| ------------------------------ | ----------------------------------- | -------------- | ----------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `lanShare.import.targetFolder` | `string`（库内相对路径；`""` = 无） | `""`           | `workspace` | 导入默认目标夹                   | ✅ 插件设置项（`workspace` scope，写工作区 `.pixuli/settings.json`；`""` = 未记忆）；旧 `data.json` 的 `targetFolder` 一次性迁入 | **已落地**（经 `PluginApi.settings`） |
+| `lanShare.import.strategy`     | `skip` \| `overwrite` \| `replace`  | `skip`         | `workspace` | 重名：跳过 / 覆盖 / 先清空再导入 | ✅ 同上；旧 `data.json` 的 `strategy` 一次性迁入                                                                                 | **已落地**                            |
+| `lanShare.deviceName`          | `string`                            | 空或 OS 主机名 | `machine`   | 局域网展示名                     | ❌ **无独立持久设置**（Host 用运行时/系统名）                                                                                    | 用户层 settings；禁止进工作区文件     |
 
 Host 启停、token 轮换等属**运行时状态**，不进上述设置键。
 
