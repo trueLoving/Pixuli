@@ -1,4 +1,8 @@
-import { canWriteSettingToLayer, isSettingsMetaKey } from './scope';
+import {
+  canWriteSettingToLayer,
+  isSettingsMetaKey,
+  type SettingScopeResolver,
+} from './scope';
 import type { SettingsFile } from './types';
 
 export interface MergeSettingsLayersInput {
@@ -6,17 +10,22 @@ export interface MergeSettingsLayersInput {
   defaults?: Record<string, unknown>;
   user?: SettingsFile | null;
   workspace?: SettingsFile | null;
+  /** 缺省按前缀推断；传入插件 schema 的 scopeOf 以尊重声明 */
+  scopeOf?: SettingScopeResolver;
 }
 
 function assignLayer(
   out: Record<string, unknown>,
   file: SettingsFile | Record<string, unknown> | null | undefined,
   layer: 'user' | 'workspace' | 'defaults',
+  scopeOf?: SettingScopeResolver,
 ): void {
   if (!file) return;
   for (const [key, value] of Object.entries(file)) {
     if (isSettingsMetaKey(key)) continue;
-    if (layer !== 'defaults' && !canWriteSettingToLayer(key, layer)) continue;
+    if (layer !== 'defaults' && !canWriteSettingToLayer(key, layer, scopeOf)) {
+      continue;
+    }
     out[key] = value;
   }
 }
@@ -30,8 +39,8 @@ export function mergeSettingsLayers(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   assignLayer(out, input.defaults, 'defaults');
-  assignLayer(out, input.user, 'user');
-  assignLayer(out, input.workspace, 'workspace');
+  assignLayer(out, input.user, 'user', input.scopeOf);
+  assignLayer(out, input.workspace, 'workspace', input.scopeOf);
   return out;
 }
 

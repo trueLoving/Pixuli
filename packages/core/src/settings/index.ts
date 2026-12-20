@@ -33,7 +33,19 @@ export {
   patchSettingsFile,
   sanitizeSettingsFile,
   sanitizeWorkspaceSettings,
+  type SettingScopeResolver,
 } from './scope';
+export {
+  SettingsSchemaRegistry,
+  parsePluginSettingValue,
+  resolvePluginSettingValue,
+  type PluginSettingDefinition,
+  type PluginSettingParseResult,
+  type PluginSettingReadResult,
+  type PluginSettingType,
+  type PluginSettingValue,
+  type SettingsLayersView,
+} from './pluginSchema';
 export {
   getSetting,
   mergeSettingsLayers,

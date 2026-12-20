@@ -3,6 +3,11 @@ import type { StoragePluginRegistry } from '../plugins/types';
 import type { PluginAppApi, PluginPlatform } from './app';
 import type { PluginEventBus } from './events';
 import type { PluginHostApi } from './host';
+import type {
+  PluginContributes,
+  PluginSettingsApi,
+  PluginSettingsHost,
+} from './settings';
 import type { PluginUiHost } from './uiHost';
 
 export type PluginOrigin = 'builtin' | 'external';
@@ -39,6 +44,8 @@ export interface RuntimePluginManifest {
    */
   platforms?: PluginPlatform[];
   minAppVersion?: string;
+  /** 声明式贡献（如设置项 schema）；Runtime 在 load / unload 时登记与撤销 */
+  contributes?: PluginContributes;
 }
 
 /** 宿主注入的窄 API */
@@ -52,6 +59,11 @@ export interface PluginApi {
   host: PluginHostApi;
   /** App 壳能力（toast / 工作区 / 平台）；由 App 注入 */
   app: PluginAppApi;
+  /**
+   * 插件设置读写（manifest `contributes.settings` 声明的键）。
+   * 经 Runtime 传给插件时已限定在该插件命名空间内。
+   */
+  settings: PluginSettingsApi;
 }
 
 /**
@@ -64,6 +76,8 @@ export type PluginApiInput = {
   events?: PluginEventBus;
   host?: PluginHostApi;
   app?: PluginAppApi;
+  /** 缺省为内存实现（不落盘） */
+  settings?: PluginSettingsHost;
   /** 当前宿主平台；缺省取 app.getPlatform()，再缺省不按平台过滤 */
   platform?: PluginPlatform;
 };

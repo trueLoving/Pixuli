@@ -88,17 +88,19 @@ interface PluginApi {
   events: PluginEventBus; // 应用事件
   host: PluginHostApi; // 本机服务（如 LAN）
   app: PluginAppApi; // 壳能力（toast / vault / 插件数据…）
+  settings: PluginSettingsApi; // 本插件声明的设置项（分层读写）
 }
 ```
 
-| 命名空间  | 职责                                                                            | 典型调用方                                |
-| --------- | ------------------------------------------------------------------------------- | ----------------------------------------- |
-| `storage` | Storage 插件工厂 registry                                                       | `@pixuli/storage-github` / `gitee` onload |
-| `kinds`   | Kind 处理器 registry                                                            | `@pixuli/kind-*` onload                   |
-| `ui`      | 预览 / 缩略 / 类型操作 / 连接表单 / 设置区 / 命令 / Overlay / Activity / 语言包 | Kind·Storage·Feature UI contribute        |
-| `events`  | 跨插件 / App↔插件事件                                                          | 操作日志订阅 `operation-log:add`          |
-| `host`    | 进程级长活服务                                                                  | LAN Host                                  |
-| `app`     | 平台、反馈、工作区、Vault、插件 data、下载                                      | Feature / Kind / 外部插件                 |
+| 命名空间   | 职责                                                                            | 典型调用方                                |
+| ---------- | ------------------------------------------------------------------------------- | ----------------------------------------- |
+| `storage`  | Storage 插件工厂 registry                                                       | `@pixuli/storage-github` / `gitee` onload |
+| `kinds`    | Kind 处理器 registry                                                            | `@pixuli/kind-*` onload                   |
+| `ui`       | 预览 / 缩略 / 类型操作 / 连接表单 / 设置区 / 命令 / Overlay / Activity / 语言包 | Kind·Storage·Feature UI contribute        |
+| `events`   | 跨插件 / App↔插件事件                                                          | 操作日志订阅 `operation-log:add`          |
+| `host`     | 进程级长活服务                                                                  | LAN Host                                  |
+| `app`      | 平台、反馈、工作区、Vault、插件 data、下载                                      | Feature / Kind / 外部插件                 |
+| `settings` | 插件设置项（manifest `contributes.settings`）的合并读 / 按 scope 写             | 外部笔记插件（`ext.notes.root`）          |
 
 ---
 
@@ -217,6 +219,22 @@ App 注入的通用壳能力（非插件专用 bridge）。实现：[`app/src/pl
 | `downloadTextFile({ name, content, mimeType })` | 导出文本到本机；返回 `'browser' \| 'downloads' \| 'documents'`                  |
 
 ---
+
+### `api.settings`（`PluginSettingsApi`）
+
+manifest 声明 `contributes.settings`（可选
+`contributes.settingsNamespace`，缺省 =
+pluginId）后，Runtime 在 onload 前注册 schema，unload
+/ 加载失败时注销。键必须以命名空间 + `.`
+开头；只能读写本插件的键。实现：[`app/src/plugins/pluginSettingsHost.ts`](../app/src/plugins/pluginSettingsHost.ts)；契约：`packages/core/src/plugin-runtime/settings.ts`。
+
+| 方法                  | 作用                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `ready()`             | 等待分层设置加载完毕（切换工作区后读取前调用，避免读到默认值）                                                   |
+| `get<T>(key)`         | 合并值（默认 < 用户 < 工作区；按声明 scope 过滤层）                                                              |
+| `isSet(key)`          | 是否有显式值（区分「默认」与「用户设为默认值」，用于迁移）                                                       |
+| `set(key, value)`     | 按 scope 写：`workspace` → `.pixuli/settings.json`；`application` / `machine` → 用户层；`undefined` = 删除回默认 |
+| `subscribe(listener)` | 设置或 schema 变化                                                                                               |
 
 ### 辅助 API（同包导出，非 `PluginApi` 字段）
 

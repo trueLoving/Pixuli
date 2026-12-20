@@ -4,7 +4,9 @@ import {
   parseAppLanguage,
   parseUserSettingsText,
   patchAppShellSettings,
+  patchSettingsFile,
   stringifyUserSettings,
+  type SettingScopeResolver,
   type AppLanguage,
   type AppShellSettings,
   type AppTheme,
@@ -71,6 +73,16 @@ export function patchAppShell(patch: Partial<AppShellSettings>): void {
     nextPatch.activityBar = normalizeActivityBarEntries(patch.activityBar);
   }
   cached = patchAppShellSettings(cached, nextPatch);
+  enqueuePersist();
+  notifyUserSettingsChanged();
+}
+
+/** 写用户层任意设置键（插件 application / machine 级设置）；undefined 删除 */
+export function patchUserSettings(
+  patch: Record<string, unknown>,
+  scopeOf?: SettingScopeResolver,
+): void {
+  cached = patchSettingsFile(cached, patch, 'user', scopeOf);
   enqueuePersist();
   notifyUserSettingsChanged();
 }

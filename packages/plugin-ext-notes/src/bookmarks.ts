@@ -7,7 +7,10 @@ export const NOTES_DATA_VERSION = 1 as const;
 export interface NotesPluginData {
   version: typeof NOTES_DATA_VERSION;
   bookmarks: string[];
-  /** 未写入表示尚未按库保存过根目录 */
+  /**
+   * 旧版按库笔记根；现由插件设置 `ext.notes.root` 保存。
+   * 仅供一次性迁移读取，迁移后会从 data.json 移除。
+   */
   root?: string;
   lastOpenedPath: string | null;
 }

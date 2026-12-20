@@ -43,7 +43,7 @@ export function NotesSettingsPanel({
         return;
       }
       try {
-        const nextRoot = await resolveNotesWorkspaceRoot(api.app);
+        const nextRoot = await resolveNotesWorkspaceRoot(api);
         const nextFolders = await listNotesRootFolders(api.app, nextRoot);
         if (cancelled) return;
         setRoot(nextRoot);
@@ -82,7 +82,7 @@ export function NotesSettingsPanel({
     setBusy(true);
     setMessage('');
     try {
-      const applied = await applyNotesRoot(api.app, next);
+      const applied = await applyNotesRoot(api, next);
       const nextFolders = await listNotesRootFolders(api.app, applied);
       setRoot(applied);
       setDraft(formatRootInput(applied));

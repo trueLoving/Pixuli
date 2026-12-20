@@ -2,10 +2,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   createEmptyPluginAppApi,
+  createMemoryPluginSettingsHost,
+  type PluginApi,
   type PluginAppApi,
 } from '@pixuli/core/plugin-runtime';
 import { loadNotesPluginData } from '../src/bookmarks';
-import { ROOT_STORAGE_KEY } from '../src/helpers';
+import {
+  DEFAULT_ROOT,
+  PLUGIN_ID,
+  ROOT_SETTING_KEY,
+  ROOT_STORAGE_KEY,
+} from '../src/helpers';
 import {
   applyNotesRoot,
   resolveNotesWorkspaceRoot,
@@ -18,7 +25,8 @@ function memoryApp(options?: {
 }): PluginAppApi & { store: Map<string, unknown>; created: string[] } {
   const store = new Map<string, unknown>();
   const created: string[] = [];
-  const workspace = options?.workspace ?? '/vault';
+  const workspace =
+    options && 'workspace' in options ? options.workspace : '/vault';
   const app = {
     ...createEmptyPluginAppApi('desktop'),
     store,
@@ -44,27 +52,83 @@ function memoryApp(options?: {
   return app;
 }
 
-describe('notes root settings', () => {
-  it('migrates the legacy global root into the current workspace once', async () => {
+function memoryApi(options?: Parameters<typeof memoryApp>[0]) {
+  const app = memoryApp(options);
+  const host = createMemoryPluginSettingsHost();
+  host.registerSchema(PLUGIN_ID, PLUGIN_ID, [
+    {
+      key: ROOT_SETTING_KEY,
+      type: 'string',
+      default: DEFAULT_ROOT,
+      scope: 'workspace',
+    },
+  ]);
+  return { app, settings: host } as Pick<PluginApi, 'app' | 'settings'> & {
+    app: ReturnType<typeof memoryApp>;
+  };
+}
+
+describe('notes root plugin setting', () => {
+  it('reads the root from the plugin setting', async () => {
+    const api = memoryApi();
+    await api.settings.set(ROOT_SETTING_KEY, 'notes');
+    await expect(resolveNotesWorkspaceRoot(api)).resolves.toBe('notes');
+  });
+
+  it('migrates the legacy data.json root into the setting and drops it from data.json', async () => {
+    const api = memoryApi();
+    api.app.store.set(PLUGIN_ID, {
+      version: 1,
+      bookmarks: ['a.md'],
+      root: 'diary',
+      lastOpenedPath: null,
+    });
+    await expect(resolveNotesWorkspaceRoot(api)).resolves.toBe('diary');
+    expect(api.settings.get(ROOT_SETTING_KEY)).toBe('diary');
+    const data = await loadNotesPluginData(api.app);
+    expect(data.root).toBeUndefined();
+    expect(data.bookmarks).toEqual(['a.md']);
+  });
+
+  it('migrates the legacy global root once', async () => {
     localStorage.setItem(ROOT_STORAGE_KEY, 'notes');
-    const app = memoryApp();
-    await expect(resolveNotesWorkspaceRoot(app)).resolves.toBe('notes');
-    expect(await loadNotesPluginData(app)).toMatchObject({ root: 'notes' });
+    const api = memoryApi();
+    await expect(resolveNotesWorkspaceRoot(api)).resolves.toBe('notes');
+    expect(api.settings.isSet(ROOT_SETTING_KEY)).toBe(true);
+
+    // 用户改回工作区根后不再被旧全局值覆盖
+    await api.settings.set(ROOT_SETTING_KEY, '');
+    await expect(resolveNotesWorkspaceRoot(api)).resolves.toBe('');
+    localStorage.removeItem(ROOT_STORAGE_KEY);
+  });
+
+  it('falls back to the workspace root when nothing was saved', async () => {
+    localStorage.removeItem(ROOT_STORAGE_KEY);
+    const api = memoryApi();
+    await expect(resolveNotesWorkspaceRoot(api)).resolves.toBe('');
+    expect(api.settings.isSet(ROOT_SETTING_KEY)).toBe(false);
   });
 
   it('applies a new root, creates the folder and notifies listeners', async () => {
-    const app = memoryApp({ folders: ['inbox'] });
+    const api = memoryApi({ folders: ['inbox'] });
     const seen: string[] = [];
     const unsub = subscribeNotesRoot(root => {
       seen.push(root);
     });
-    await expect(applyNotesRoot(app, '/diary/')).resolves.toBe('diary');
+    await expect(applyNotesRoot(api, '/diary/')).resolves.toBe('diary');
     unsub();
-    expect(app.created).toEqual(['diary']);
-    expect(await loadNotesPluginData(app)).toMatchObject({
-      root: 'diary',
+    expect(api.app.created).toEqual(['diary']);
+    expect(api.settings.get(ROOT_SETTING_KEY)).toBe('diary');
+    expect(await loadNotesPluginData(api.app)).toMatchObject({
       lastOpenedPath: null,
     });
     expect(seen).toEqual(['diary']);
+  });
+
+  it('refuses to apply a root without an active workspace', async () => {
+    const api = memoryApi({ workspace: null });
+    await expect(applyNotesRoot(api, 'x')).rejects.toThrow(
+      /No active workspace/,
+    );
   });
 });

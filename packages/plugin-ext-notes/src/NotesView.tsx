@@ -475,9 +475,15 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [pane, setPane] = useState<'tree' | 'edit'>('tree');
-  const [sidebarOpen, setSidebarOpen] = useState(() => readStoredSidebarOpen());
+  // 侧栏偏好按工作区记忆（本机 localStorage，见 helpers.UI_PREFS_STORAGE_KEY）
+  const workspaceKeyRef = useRef<string | null>(
+    api.app.getWorkspaceSnapshot?.()?.workspaceRootPath ?? null,
+  );
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    readStoredSidebarOpen(workspaceKeyRef.current),
+  );
   const [sidebarWidth, setSidebarWidth] = useState(() =>
-    readStoredSidebarWidth(),
+    readStoredSidebarWidth(workspaceKeyRef.current),
   );
   const [sidebarResizing, setSidebarResizing] = useState(false);
   const [bookmarks, setBookmarks] = useState<string[]>([]);
@@ -656,7 +662,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       try {
         const data = await loadNotesPluginData(api.app);
         if (cancelled) return;
-        const nextRoot = await resolveNotesWorkspaceRoot(api.app);
+        const nextRoot = await resolveNotesWorkspaceRoot(api);
         if (cancelled) return;
         setRoot(nextRoot);
         setExpanded(new Set([nextRoot]));
@@ -682,6 +688,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       const next = api.app.getWorkspaceSnapshot()?.workspaceRootPath ?? null;
       if (next === rootPath) return;
       rootPath = next;
+      workspaceKeyRef.current = next;
+      setSidebarOpen(readStoredSidebarOpen(next));
+      setSidebarWidth(readStoredSidebarWidth(next));
       // 换库：补回可能被 unload 掉的 CSS，并重置编辑器 / 树，避免错位与脏状态
       ensureStyle();
       if (autosaveRef.current) {
@@ -721,7 +730,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         try {
           const data = await loadNotesPluginData(api.app);
           if (cancelled) return;
-          const nextRoot = await resolveNotesWorkspaceRoot(api.app);
+          const nextRoot = await resolveNotesWorkspaceRoot(api);
           if (cancelled) return;
           setRoot(nextRoot);
           setExpanded(new Set([nextRoot]));
@@ -808,7 +817,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     if (zenMode) return;
     setSidebarOpen(prev => {
       const next = !prev;
-      writeStoredSidebarOpen(next);
+      writeStoredSidebarOpen(workspaceKeyRef.current, next);
       return next;
     });
   }
@@ -1292,7 +1301,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         setSidebarResizing(false);
         setSidebarWidth(current => {
           const clamped = clampSidebarWidth(current);
-          writeStoredSidebarWidth(clamped);
+          writeStoredSidebarWidth(workspaceKeyRef.current, clamped);
           return clamped;
         });
       };

@@ -6,6 +6,11 @@ import {
 import { createPluginEventBus } from './events';
 import { createPluginHostApi } from './host';
 import { MemoryPluginStateStore } from './memoryStateStore';
+import {
+  createMemoryPluginSettingsHost,
+  scopePluginSettingsApi,
+  type PluginSettingsHost,
+} from './settings';
 import type {
   PluginApi,
   PluginApiInput,
@@ -56,12 +61,14 @@ export class DefaultPluginRuntime implements PluginRuntime {
   private readonly loaded = new Map<string, RuntimePlugin>();
   private readonly store: PluginStateStore;
   private readonly platform: PluginPlatform | undefined;
+  private readonly settingsHost: PluginSettingsHost;
   readonly api: PluginApi;
   private started = false;
 
   constructor(api: PluginApiInput, store?: PluginStateStore) {
     const platform = api.platform ?? api.app?.getPlatform();
     this.platform = platform;
+    this.settingsHost = api.settings ?? createMemoryPluginSettingsHost();
     this.api = {
       storage: api.storage,
       kinds: api.kinds,
@@ -69,8 +76,22 @@ export class DefaultPluginRuntime implements PluginRuntime {
       events: api.events ?? createPluginEventBus(),
       host: api.host ?? createPluginHostApi(),
       app: api.app ?? createEmptyPluginAppApi(platform ?? 'web'),
+      settings: this.settingsHost,
     };
     this.store = store ?? new MemoryPluginStateStore();
+  }
+
+  /** 登记该插件声明的设置 schema，并返回限定在其命名空间内的 PluginApi */
+  private apiFor(plugin: RuntimePlugin): PluginApi {
+    const { id, contributes } = plugin.manifest;
+    const namespace = contributes?.settingsNamespace ?? id;
+    if (contributes?.settings?.length) {
+      this.settingsHost.registerSchema(id, namespace, contributes.settings);
+    }
+    return {
+      ...this.api,
+      settings: scopePluginSettingsApi(this.settingsHost, namespace),
+    };
   }
 
   private isAvailable(id: string): boolean {
@@ -196,7 +217,12 @@ export class DefaultPluginRuntime implements PluginRuntime {
 
     try {
       const plugin = factory();
-      await plugin.onload(this.api);
+      try {
+        await plugin.onload(this.apiFor(plugin));
+      } catch (err) {
+        this.settingsHost.unregisterSchema(id);
+        throw err;
+      }
       this.markLoaded(plugin);
       return { id, ok: true };
     } catch (err) {
@@ -223,8 +249,15 @@ export class DefaultPluginRuntime implements PluginRuntime {
 
     try {
       const plugin = factory();
-      const ret = plugin.onload(this.api);
+      let ret: ReturnType<RuntimePlugin['onload']>;
+      try {
+        ret = plugin.onload(this.apiFor(plugin));
+      } catch (err) {
+        this.settingsHost.unregisterSchema(id);
+        throw err;
+      }
       if (isThenable(ret)) {
+        this.settingsHost.unregisterSchema(id);
         return {
           id,
           ok: false,
@@ -256,6 +289,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
       await plugin.onunload?.();
     } finally {
       this.loaded.delete(id);
+      this.settingsHost.unregisterSchema(id);
     }
   }
 

@@ -27,7 +27,11 @@ import {
   readStoredSidebarWidth,
   resolveCreateFolder,
   sanitizeNoteTitle,
+  SIDEBAR_STORAGE_KEY,
   SIDEBAR_WIDTH_DEFAULT,
+  SIDEBAR_WIDTH_STORAGE_KEY,
+  UI_PREFS_MAX_WORKSPACES,
+  UI_PREFS_STORAGE_KEY,
   writeStoredSidebarOpen,
   writeStoredSidebarWidth,
 } from '../src/helpers';
@@ -89,22 +93,64 @@ describe('@pixuli/ext-notes', () => {
     });
   });
 
-  it('remembers whether the file explorer is open (default open)', () => {
+  it('remembers whether the file explorer is open per workspace (default open)', () => {
     localStorage.clear();
-    expect(readStoredSidebarOpen()).toBe(true);
-    writeStoredSidebarOpen(false);
-    expect(readStoredSidebarOpen()).toBe(false);
-    writeStoredSidebarOpen(true);
-    expect(readStoredSidebarOpen()).toBe(true);
+    expect(readStoredSidebarOpen('/a')).toBe(true);
+    writeStoredSidebarOpen('/a', false);
+    expect(readStoredSidebarOpen('/a')).toBe(false);
+    expect(readStoredSidebarOpen('/b')).toBe(true);
+    writeStoredSidebarOpen('/a', true);
+    expect(readStoredSidebarOpen('/a')).toBe(true);
   });
 
-  it('remembers file explorer width within bounds', () => {
+  it('remembers file explorer width within bounds per workspace', () => {
     localStorage.clear();
-    expect(readStoredSidebarWidth()).toBe(SIDEBAR_WIDTH_DEFAULT);
+    expect(readStoredSidebarWidth('/a')).toBe(SIDEBAR_WIDTH_DEFAULT);
     expect(clampSidebarWidth(100)).toBe(240);
     expect(clampSidebarWidth(9999)).toBe(520);
-    writeStoredSidebarWidth(360);
-    expect(readStoredSidebarWidth()).toBe(360);
+    writeStoredSidebarWidth('/a', 360);
+    writeStoredSidebarWidth('/b', 9999);
+    expect(readStoredSidebarWidth('/a')).toBe(360);
+    expect(readStoredSidebarWidth('/b')).toBe(520);
+    expect(readStoredSidebarWidth('/c')).toBe(SIDEBAR_WIDTH_DEFAULT);
+  });
+
+  it('stores sidebar prefs under plugin-prefixed keys, keeping both fields', () => {
+    localStorage.clear();
+    writeStoredSidebarOpen('/a', false);
+    writeStoredSidebarWidth('/a', 300);
+    expect(
+      JSON.parse(localStorage.getItem(UI_PREFS_STORAGE_KEY) ?? '{}'),
+    ).toEqual({
+      '/a': { 'ext.notes.sidebar.open': false, 'ext.notes.sidebar.width': 300 },
+    });
+  });
+
+  it('falls back to legacy global sidebar values and ignores writes without a workspace', () => {
+    localStorage.clear();
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, 'hidden');
+    localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, '400');
+    expect(readStoredSidebarOpen('/a')).toBe(false);
+    expect(readStoredSidebarWidth('/a')).toBe(400);
+    expect(readStoredSidebarOpen(null)).toBe(false);
+    writeStoredSidebarOpen(null, true);
+    writeStoredSidebarWidth(null, 300);
+    expect(localStorage.getItem(UI_PREFS_STORAGE_KEY)).toBeNull();
+    // 该工作区一旦有自己的记录就不再受旧值影响
+    writeStoredSidebarOpen('/a', true);
+    expect(readStoredSidebarOpen('/a')).toBe(true);
+    expect(readStoredSidebarWidth('/a')).toBe(400);
+  });
+
+  it('keeps only the most recent workspaces', () => {
+    localStorage.clear();
+    for (let i = 0; i < UI_PREFS_MAX_WORKSPACES + 5; i += 1) {
+      writeStoredSidebarOpen(`/w${i}`, false);
+    }
+    const file = JSON.parse(localStorage.getItem(UI_PREFS_STORAGE_KEY) ?? '{}');
+    expect(Object.keys(file)).toHaveLength(UI_PREFS_MAX_WORKSPACES);
+    expect(file['/w0']).toBeUndefined();
+    expect(file[`/w${UI_PREFS_MAX_WORKSPACES + 4}`]).toBeDefined();
   });
 
   it('builds note paths under a chosen root folder', () => {
@@ -229,7 +275,7 @@ describe('@pixuli/ext-notes', () => {
     expect(desk.settings).toEqual([
       { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
     ]);
-    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.5.2');
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.6.0');
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);
