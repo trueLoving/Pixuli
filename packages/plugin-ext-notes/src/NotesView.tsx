@@ -22,7 +22,6 @@ import {
   AUTOSAVE_MS,
   DEFAULT_ROOT,
   STYLE_ID,
-  WORKSPACE_ROOT_LABEL,
   assetDisplayName,
   buildFileTree,
   clampSidebarWidth,
@@ -31,12 +30,10 @@ import {
   fileDisplayName,
   foldersUnderNotesRoot,
   formatRootInput,
-  hasLegacyStoredRoot,
   isNotePath,
   normalizeRoot,
   noteFilePath,
   parentDirOfPath,
-  readStoredRoot,
   readStoredSidebarOpen,
   readStoredSidebarWidth,
   sanitizeAssetDisplayName,
@@ -52,6 +49,7 @@ import {
   uniqueAssetPath,
 } from './notesAssets';
 import { collectNoteSearchHits, normalizeSearchQuery } from './notesSearch';
+import { resolveNotesWorkspaceRoot, subscribeNotesRoot } from './notesRoot';
 import type { PluginApi } from '@pixuli/core/plugin-runtime';
 import './styles.css';
 
@@ -464,9 +462,6 @@ function TreeNode({
 
 export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const [root, setRoot] = useState(DEFAULT_ROOT);
-  const [rootDraft, setRootDraft] = useState(() =>
-    formatRootInput(DEFAULT_ROOT),
-  );
   const [folders, setFolders] = useState<string[]>([]);
   const [tree, setTree] = useState<FileTreeNode | null>(null);
   const [mdPaths, setMdPaths] = useState<string[]>([]);
@@ -515,7 +510,12 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchCacheRef = useRef<Record<string, string>>({});
   const imageBlobRef = useRef<Map<string, string>>(new Map());
+  const rootStateRef = useRef(root);
+  const reloadForRootRef = useRef<(next: string) => Promise<void>>(
+    async () => {},
+  );
   selectedRef.current = selected;
+  rootStateRef.current = root;
   draftRef.current = draft;
   baselineRef.current = baseline;
   titleRef.current = title;
@@ -609,20 +609,6 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     void persistLastOpened(path);
   }
 
-  async function resolveWorkspaceRoot(): Promise<string> {
-    const data = await loadNotesPluginData(api.app);
-    if (typeof data.root === 'string') return data.root;
-    const migrated = hasLegacyStoredRoot() ? readStoredRoot() : DEFAULT_ROOT;
-    if (api.app.getWorkspaceSnapshot?.()?.workspaceRootPath) {
-      try {
-        await saveNotesPluginData(api.app, { root: migrated });
-      } catch {
-        // ignore
-      }
-    }
-    return migrated;
-  }
-
   async function bootstrap(nextRoot = root, lastOpenedPath?: string | null) {
     const path = await refreshTree(nextRoot);
     const restore =
@@ -670,10 +656,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       try {
         const data = await loadNotesPluginData(api.app);
         if (cancelled) return;
-        const nextRoot = await resolveWorkspaceRoot();
+        const nextRoot = await resolveNotesWorkspaceRoot(api.app);
         if (cancelled) return;
         setRoot(nextRoot);
-        setRootDraft(formatRootInput(nextRoot));
         setExpanded(new Set([nextRoot]));
         setBookmarks(data.bookmarks);
         setBookmarksReady(true);
@@ -727,7 +712,6 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       setEditorKey(key => key + 1);
       if (!next) {
         setRoot(DEFAULT_ROOT);
-        setRootDraft(formatRootInput(DEFAULT_ROOT));
         setExpanded(new Set([DEFAULT_ROOT]));
         setBookmarks([]);
         setBookmarksReady(false);
@@ -737,10 +721,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         try {
           const data = await loadNotesPluginData(api.app);
           if (cancelled) return;
-          const nextRoot = await resolveWorkspaceRoot();
+          const nextRoot = await resolveNotesWorkspaceRoot(api.app);
           if (cancelled) return;
           setRoot(nextRoot);
-          setRootDraft(formatRootInput(nextRoot));
           setExpanded(new Set([nextRoot]));
           setBookmarks(data.bookmarks);
           setBookmarksReady(true);
@@ -935,33 +918,36 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     };
   }, []);
 
-  async function applyRoot() {
-    const next = normalizeRoot(rootDraft);
-    setBusy(true);
-    setMessage('');
-    try {
-      if (next) {
-        await api.app.getVault().createFolder(next);
-      }
-      await saveNotesPluginData(api.app, { root: next, lastOpenedPath: null });
-      setRoot(next);
-      setRootDraft(formatRootInput(next));
-      setSelected(null);
-      selectedRef.current = null;
-      setPreferredFolder(null);
-      setFolderSheet(null);
-      setCopySourcePath(null);
-      setMoveSourcePath(null);
-      setDeletePath(null);
-      setSearchQuery('');
-      await bootstrap(next, null);
-      if (narrow) setPane('tree');
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
+  useEffect(() => {
+    return subscribeNotesRoot(next => {
+      if (next === rootStateRef.current) return;
+      void reloadForRootRef.current(next).catch(() => {
+        setMessage(t(textKey('unavailable')));
+      });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api]);
+
+  async function reloadForRoot(next: string) {
+    if (autosaveRef.current) {
+      clearTimeout(autosaveRef.current);
+      autosaveRef.current = null;
     }
+    if (dirty) await flushSave();
+    setRoot(next);
+    setSelected(null);
+    selectedRef.current = null;
+    setPreferredFolder(null);
+    setFolderSheet(null);
+    setCopySourcePath(null);
+    setMoveSourcePath(null);
+    setDeletePath(null);
+    setSearchQuery('');
+    setExpanded(new Set([next]));
+    await bootstrap(next, null);
+    if (narrow) setPane('tree');
   }
+  reloadForRootRef.current = reloadForRoot;
 
   const createFolders = useMemo(
     () => foldersUnderNotesRoot(root, folders),
@@ -1352,14 +1338,6 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   );
   const searching = Boolean(normalizeSearchQuery(searchQuery));
 
-  const folderOptions = [
-    ...new Set([
-      WORKSPACE_ROOT_LABEL,
-      rootDraft,
-      ...folders.map(formatRootInput),
-    ]),
-  ];
-
   return (
     <section className={className}>
       <aside className="ext-notes-sidebar" style={sidebarStyle}>
@@ -1373,35 +1351,13 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           />
         ) : null}
         <div className="ext-notes-folder">
-          <label htmlFor="ext-notes-folder">{t(textKey('folder'))}</label>
           <div className="ext-notes-folder-row">
-            <input
-              id="ext-notes-folder"
-              list="ext-notes-folder-options"
-              value={rootDraft}
-              aria-label={t(textKey('folderHint'))}
-              placeholder={WORKSPACE_ROOT_LABEL}
-              onChange={event => setRootDraft(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void applyRoot();
-                }
-              }}
-            />
-            <datalist id="ext-notes-folder-options">
-              {folderOptions.map(folder => (
-                <option key={folder} value={folder} />
-              ))}
-            </datalist>
-            <button
-              type="button"
-              className="ext-notes-action"
-              disabled={busy || normalizeRoot(rootDraft) === root}
-              onClick={() => void applyRoot()}
+            <span
+              className="ext-notes-root-current"
+              title={t(textKey('folderSettingsHint'))}
             >
-              {t(textKey('folderApply'))}
-            </button>
+              {formatRootInput(root)}
+            </span>
             <button
               type="button"
               className="ext-notes-action"
@@ -1411,6 +1367,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               {t(textKey('new'))}
             </button>
           </div>
+          <p className="ext-notes-root-hint">
+            {t(textKey('folderSettingsHint'))}
+          </p>
         </div>
         <div className="ext-notes-search">
           <input
@@ -1696,6 +1655,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               placeholder={t(textKey('placeholder'))}
               undoLabel={t(textKey('undo'))}
               redoLabel={t(textKey('redo'))}
+              moreLabel={t(textKey('toolbarMore'))}
               surface={zenMode ? 'preview' : 'editor'}
               readonly={zenMode}
               onUploadImage={file => uploadNoteImage(file)}

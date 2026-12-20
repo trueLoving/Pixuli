@@ -482,14 +482,14 @@ Host 启停、token 轮换等属**运行时状态**，不进上述设置键。
 
 #### 4.9.3 Notes（`ext.notes`）
 
-| 目标键 / 数据            | 合法值                         | 默认                             | 作用             | **现状**                                                                  | **目标**                                                                           |
-| ------------------------ | ------------------------------ | -------------------------------- | ---------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `ext.notes.root`         | 库内相对路径；`""` = 工作区根  | `""`                             | 笔记树根         | ✅ 工作区 `data.json` 字段 `root`；旧全局 `localStorage` 仅作一次性迁入   | 已按库保存，换库不串根                                                             |
-| `ext.notes.sidebarOpen`  | `boolean`                      | `true`（存盘用 `open`/`hidden`） | 宽屏侧栏是否展开 | ✅ `pixuli.plugin.ext.notes.sidebar.v1`                                   | `ext.notes.sidebarOpen`；建议 `application` 或 `workspace`（产品定：跟人还是跟库） |
-| `ext.notes.sidebarWidth` | `number` px，夹紧 `[240, 520]` | `320`                            | 侧栏宽度         | ✅ `pixuli.plugin.ext.notes.sidebar-width.v1`                             | 同上命名空间                                                                       |
-| 书签列表                 | `string[]` 路径                | `[]`                             | 收藏的笔记路径   | ✅ 工作区 `data.json`：`{ version: 1, bookmarks, root?, lastOpenedPath }` | **偏状态/库内容索引**；可留 data.json，或仅导出「插件包」时可选带                  |
-| 上次打开                 | 库内相对路径或空               | 空                               | 重进笔记时恢复   | ✅ 工作区 `data.json` 字段 `lastOpenedPath`                               | **状态**，留 data.json                                                             |
-| Zen 模式                 | 布尔                           | 关                               | 沉浸阅读         | ⚠️ **仅会话 UI 状态**，不落盘                                             | 若要记忆 → `ext.notes.zenModeDefault`；否则保持非配置                              |
+| 目标键 / 数据            | 合法值                         | 默认                             | 作用             | **现状**                                                                                  | **目标**                                                                           |
+| ------------------------ | ------------------------------ | -------------------------------- | ---------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `ext.notes.root`         | 库内相对路径；`""` = 工作区根  | `""`                             | 笔记树根         | ✅ 工作区 `data.json` 字段 `root`；设置 → 笔记 可改；旧全局 `localStorage` 仅作一次性迁入 | 已按库保存，换库不串根                                                             |
+| `ext.notes.sidebarOpen`  | `boolean`                      | `true`（存盘用 `open`/`hidden`） | 宽屏侧栏是否展开 | ✅ `pixuli.plugin.ext.notes.sidebar.v1`                                                   | `ext.notes.sidebarOpen`；建议 `application` 或 `workspace`（产品定：跟人还是跟库） |
+| `ext.notes.sidebarWidth` | `number` px，夹紧 `[240, 520]` | `320`                            | 侧栏宽度         | ✅ `pixuli.plugin.ext.notes.sidebar-width.v1`                                             | 同上命名空间                                                                       |
+| 书签列表                 | `string[]` 路径                | `[]`                             | 收藏的笔记路径   | ✅ 工作区 `data.json`：`{ version: 1, bookmarks, root?, lastOpenedPath }`                 | **偏状态/库内容索引**；可留 data.json，或仅导出「插件包」时可选带                  |
+| 上次打开                 | 库内相对路径或空               | 空                               | 重进笔记时恢复   | ✅ 工作区 `data.json` 字段 `lastOpenedPath`                                               | **状态**，留 data.json                                                             |
+| Zen 模式                 | 布尔                           | 关                               | 沉浸阅读         | ⚠️ **仅会话 UI 状态**，不落盘                                                             | 若要记忆 → `ext.notes.zenModeDefault`；否则保持非配置                              |
 
 #### 4.9.4 第三方通则
 
@@ -777,16 +777,16 @@ sources  ───────────────────────�
 
 ## 8. 现状对照（实现尚未对齐设计时）
 
-| 设计                                             | 现状                                                                                  |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3）                        |
-| `<root>/.pixuli/settings.json`                   | ✅ 路径 + 切库加载合并；已接入 `sync.ignorePatterns` / `sync.pullModeDefault`（§4.4） |
-| `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                     |
-| `{userData}/sources.json`（可含明文 token）      | `pixuli.sources.v3`（§4.5，明文已符合口径）                                           |
-| 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                 |
-| 会话文件                                         | `pixuli.workspace-sessions.v1` 等（§4.7）                                             |
-| Notes 侧栏/根                                    | 侧栏仍 localStorage；根 / 书签 / 上次打开在工作区 data.json（§4.9.3）                 |
-| 个人备份 UI                                      | transfer 保留；菜单暂藏                                                               |
+| 设计                                             | 现状                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3）                             |
+| `<root>/.pixuli/settings.json`                   | ✅ 路径 + 切库加载合并；已接入 `sync.ignorePatterns` / `sync.pullModeDefault`（§4.4）      |
+| `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                          |
+| `{userData}/sources.json`（可含明文 token）      | `pixuli.sources.v3`（§4.5，明文已符合口径）                                                |
+| 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                      |
+| 会话文件                                         | `pixuli.workspace-sessions.v1` 等（§4.7）                                                  |
+| Notes 侧栏/根                                    | 侧栏仍 localStorage；根在设置 → 笔记 修改，与书签 / 上次打开同在工作区 data.json（§4.9.3） |
+| 个人备份 UI                                      | transfer 保留；菜单暂藏                                                                    |
 
 个人配置信封（过渡期仍可用）：
 

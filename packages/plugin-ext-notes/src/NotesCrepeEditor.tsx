@@ -10,6 +10,11 @@ import { redoDepth, undoDepth } from '@milkdown/kit/prose/history';
 import { Milkdown, MilkdownProvider, useEditor } from '@milkdown/react';
 import { useEffect, useRef, type RefObject } from 'react';
 import { applyNotesHistoryButtons } from './notesHistory';
+import {
+  applyNotesToolbarOverflow,
+  isApplyingNotesToolbarOverflow,
+  resetNotesToolbarOverflow,
+} from './notesToolbarOverflow';
 import { renderMermaidPreview } from './mermaidPreview';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
@@ -23,6 +28,7 @@ export type NotesCrepeEditorProps = {
   className?: string;
   undoLabel?: string;
   redoLabel?: string;
+  moreLabel?: string;
   onUploadImage?: (file: File) => Promise<string>;
   proxyImageUrl?: (src: string) => Promise<string> | string;
 };
@@ -178,6 +184,7 @@ function NotesCrepeEditorInner({
   surface = 'editor',
   undoLabel = 'Undo',
   redoLabel = 'Redo',
+  moreLabel = 'More',
   onUploadImage,
   proxyImageUrl,
   hostRef,
@@ -186,8 +193,12 @@ function NotesCrepeEditorInner({
   onChangeRef.current = onMarkdownChange;
   const placeholderRef = useRef(placeholder);
   placeholderRef.current = placeholder;
-  const labelsRef = useRef({ undo: undoLabel, redo: redoLabel });
-  labelsRef.current = { undo: undoLabel, redo: redoLabel };
+  const labelsRef = useRef({
+    undo: undoLabel,
+    redo: redoLabel,
+    more: moreLabel,
+  });
+  labelsRef.current = { undo: undoLabel, redo: redoLabel, more: moreLabel };
   const uploadRef = useRef(onUploadImage);
   uploadRef.current = onUploadImage;
   const proxyRef = useRef(proxyImageUrl);
@@ -216,6 +227,7 @@ function NotesCrepeEditorInner({
       undoLabel: labelsRef.current.undo,
       redoLabel: labelsRef.current.redo,
     });
+    applyNotesToolbarOverflow(root, { moreLabel: labelsRef.current.more });
   };
   const refreshHistoryButtonsRef = useRef(refreshHistoryButtons);
   refreshHistoryButtonsRef.current = refreshHistoryButtons;
@@ -292,11 +304,30 @@ function NotesCrepeEditorInner({
     if (!root) return;
     refreshHistoryButtonsRef.current();
     const observer = new MutationObserver(() => {
+      if (isApplyingNotesToolbarOverflow()) return;
       refreshHistoryButtonsRef.current();
     });
     observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [hostRef, isPreview, loading, redoLabel, undoLabel]);
+    const onResize = () => refreshHistoryButtonsRef.current();
+    window.addEventListener('resize', onResize);
+    const media =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 720px)')
+        : null;
+    media?.addEventListener?.('change', onResize);
+    const resizeObserver =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(onResize)
+        : null;
+    resizeObserver?.observe(root);
+    return () => {
+      observer.disconnect();
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', onResize);
+      media?.removeEventListener?.('change', onResize);
+      resetNotesToolbarOverflow(root);
+    };
+  }, [hostRef, isPreview, loading, moreLabel, redoLabel, undoLabel]);
 
   return <Milkdown />;
 }
