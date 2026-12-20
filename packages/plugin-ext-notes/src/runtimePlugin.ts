@@ -1,6 +1,7 @@
 import type { PluginApi, RuntimePlugin } from '@pixuli/core/plugin-runtime';
 import { createElement } from 'react';
 import { PLUGIN_ID, VIEW_ID, textKey } from './helpers';
+import { NotesSettingsPanel } from './NotesSettingsPanel';
 import { NotesView, ensureStyle, removeStyle } from './NotesView';
 import { closeMermaidViewer, installMermaidZoomHandlers } from './mermaidZoom';
 
@@ -13,7 +14,10 @@ const LOCALES = {
     cancel: '取消',
     folder: '笔记文件夹',
     folderApply: '使用',
-    folderHint: '选择或输入工作区文件夹；默认 /（工作区根）',
+    folderHint: '选择或输入工作区文件夹；默认 /（工作区根）。按当前库保存。',
+    folderCustom: '或输入路径',
+    folderSettingsHint: '在设置 → 笔记 中更改文件夹',
+    rootSaved: '已更新笔记文件夹',
     empty: '这个文件夹里还没有 Markdown。新建一篇，或换一个文件夹。',
     placeholder: '开始写笔记…',
     titlePlaceholder: '文件名',
@@ -22,6 +26,7 @@ const LOCALES = {
     dirty: '未保存',
     undo: '撤销',
     redo: '重做',
+    toolbarMore: '更多',
     expand: '展开',
     collapse: '折叠',
     hideExplorer: '隐藏文件目录',
@@ -37,7 +42,9 @@ const LOCALES = {
     exitZen: '退出阅读',
     zenBadge: '只读',
     createTitle: '新建笔记',
-    createHint: '选择要放入的文件夹。移动端可点列表项后确认。',
+    createHint: '填写标题并选择要放入的文件夹。移动端可点列表项后确认。',
+    createNoteTitle: '标题',
+    createNoteTitlePlaceholder: '未命名',
     createFolder: '目标文件夹',
     createChild: '子文件夹（可选）',
     createChildPlaceholder: '例如 diary',
@@ -49,6 +56,14 @@ const LOCALES = {
     copyConfirm: '复制到此处',
     copySuffix: '副本',
     copied: '已复制',
+    move: '移动',
+    moveTitle: '移动笔记',
+    moveHint: '选择要移入的文件夹。',
+    moveConfirm: '移动到此处',
+    moved: '已移动',
+    search: '搜索笔记',
+    searchPlaceholder: '搜索文件名或正文',
+    searchEmpty: '没有匹配的笔记',
     delete: '删除',
     deleteTitle: '删除笔记',
     deleteConfirm: '确定删除「{name}」？仅本机先移除，同步时才会删远端。',
@@ -62,7 +77,11 @@ const LOCALES = {
     cancel: 'Cancel',
     folder: 'Notes folder',
     folderApply: 'Use',
-    folderHint: 'Pick or type a workspace folder; default / (workspace root)',
+    folderHint:
+      'Pick or type a workspace folder; default / (workspace root). Saved per library.',
+    folderCustom: 'Or type a path',
+    folderSettingsHint: 'Change this folder in Settings → Notes',
+    rootSaved: 'Notes folder updated',
     empty:
       'No Markdown in this folder yet. Create one, or pick another folder.',
     placeholder: 'Start writing…',
@@ -72,6 +91,7 @@ const LOCALES = {
     dirty: 'Unsaved',
     undo: 'Undo',
     redo: 'Redo',
+    toolbarMore: 'More',
     expand: 'Expand',
     collapse: 'Collapse',
     hideExplorer: 'Hide file explorer',
@@ -87,7 +107,10 @@ const LOCALES = {
     exitZen: 'Exit reading',
     zenBadge: 'Read-only',
     createTitle: 'New note',
-    createHint: 'Choose a folder. On mobile, tap a folder then confirm.',
+    createHint:
+      'Name the note and choose a folder. On mobile, tap a folder then confirm.',
+    createNoteTitle: 'Title',
+    createNoteTitlePlaceholder: 'Untitled',
     createFolder: 'Target folder',
     createChild: 'Subfolder (optional)',
     createChildPlaceholder: 'e.g. diary',
@@ -99,6 +122,14 @@ const LOCALES = {
     copyConfirm: 'Copy here',
     copySuffix: 'copy',
     copied: 'Copied',
+    move: 'Move',
+    moveTitle: 'Move note',
+    moveHint: 'Choose a folder to move this note into.',
+    moveConfirm: 'Move here',
+    moved: 'Moved',
+    search: 'Search notes',
+    searchPlaceholder: 'Search name or text',
+    searchEmpty: 'No matching notes',
     delete: 'Delete',
     deleteTitle: 'Delete note',
     deleteConfirm:
@@ -126,9 +157,17 @@ function createIcon() {
   );
 }
 
+const SETTINGS_ID = 'ext.notes';
+
 function createNotesView(api: PluginApi) {
   return function NotesActivityView(props: { t: (key: string) => string }) {
     return createElement(NotesView, { ...props, api });
+  };
+}
+
+function createNotesSettings(api: PluginApi) {
+  return function NotesSettingsView(props: { t: (key: string) => string }) {
+    return createElement(NotesSettingsPanel, { ...props, api });
   };
 }
 
@@ -140,7 +179,7 @@ export function createRuntimePlugin(): RuntimePlugin {
     manifest: {
       id: PLUGIN_ID,
       name: 'Notes',
-      version: '0.4.1',
+      version: '0.5.2',
       origin: 'external',
       capabilities: ['feature'],
       platforms: ['desktop', 'mobile'],
@@ -162,9 +201,18 @@ export function createRuntimePlugin(): RuntimePlugin {
         icon: createIcon(),
         component: createNotesView(api),
       });
+      api.ui.registerSettingsSection({
+        id: SETTINGS_ID,
+        pluginId: PLUGIN_ID,
+        labelKey: textKey('title'),
+        platforms: ['desktop', 'mobile'],
+        icon: createIcon(),
+        component: createNotesSettings(api),
+      });
     },
     onunload() {
       ui?.unregisterActivityView(VIEW_ID);
+      ui?.unregisterSettingsSection(SETTINGS_ID);
       ui?.unregisterLocales(PLUGIN_ID);
       ui = null;
       uninstallMermaidZoom?.();

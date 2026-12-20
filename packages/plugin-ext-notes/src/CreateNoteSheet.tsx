@@ -1,6 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { formatRootInput, resolveCreateFolder, textKey } from './helpers';
 
+export type CreateNoteSheetConfirm = {
+  folder: string;
+  title: string;
+};
+
 export type CreateNoteSheetProps = {
   open: boolean;
   narrow: boolean;
@@ -12,8 +17,11 @@ export type CreateNoteSheetProps = {
   title?: string;
   hint?: string;
   confirmLabel?: string;
+  /** 新建时填写笔记标题 */
+  showTitle?: boolean;
+  initialTitle?: string;
   onClose: () => void;
-  onConfirm: (folder: string) => void | Promise<void>;
+  onConfirm: (payload: CreateNoteSheetConfirm) => void | Promise<void>;
 };
 
 export function CreateNoteSheet({
@@ -26,27 +34,38 @@ export function CreateNoteSheet({
   title,
   hint,
   confirmLabel,
+  showTitle = false,
+  initialTitle = '',
   onClose,
   onConfirm,
 }: CreateNoteSheetProps): ReactElement | null {
   const titleId = useId();
+  const noteTitleId = useId();
   const childId = useId();
   const listRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const [folder, setFolder] = useState(initialFolder);
   const [childName, setChildName] = useState('');
+  const [noteTitle, setNoteTitle] = useState(initialTitle);
 
   useEffect(() => {
     if (!open) return;
     setFolder(initialFolder);
     setChildName('');
+    setNoteTitle(initialTitle);
     const timer = window.setTimeout(() => {
+      if (showTitle) {
+        titleInputRef.current?.focus();
+        titleInputRef.current?.select();
+        return;
+      }
       const selected = listRef.current?.querySelector<HTMLButtonElement>(
         '[aria-checked="true"]',
       );
       selected?.focus();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [open, initialFolder]);
+  }, [open, initialFolder, initialTitle, showTitle]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +83,10 @@ export function CreateNoteSheet({
 
   const target = resolveCreateFolder(folder, childName);
   const canSubmit = !busy;
+
+  const submit = () => {
+    void onConfirm({ folder: target, title: noteTitle });
+  };
 
   return (
     <div
@@ -104,6 +127,27 @@ export function CreateNoteSheet({
         <p className="ext-notes-sheet-hint">
           {hint ?? t(textKey('createHint'))}
         </p>
+        {showTitle ? (
+          <div className="ext-notes-sheet-field">
+            <label htmlFor={noteTitleId}>{t(textKey('createNoteTitle'))}</label>
+            <input
+              ref={titleInputRef}
+              id={noteTitleId}
+              type="text"
+              value={noteTitle}
+              autoComplete="off"
+              disabled={busy}
+              placeholder={t(textKey('createNoteTitlePlaceholder'))}
+              onChange={event => setNoteTitle(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  if (canSubmit) submit();
+                }
+              }}
+            />
+          </div>
+        ) : null}
         <div
           ref={listRef}
           className="ext-notes-sheet-list"
@@ -162,7 +206,7 @@ export function CreateNoteSheet({
             type="button"
             className="ext-notes-action ext-notes-action--primary"
             disabled={!canSubmit}
-            onClick={() => void onConfirm(target)}
+            onClick={submit}
           >
             {confirmLabel ?? t(textKey('createConfirm'))}
           </button>

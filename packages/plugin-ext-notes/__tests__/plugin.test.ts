@@ -40,6 +40,7 @@ const pluginDir = path.resolve(
 
 function runtimeFor(platform: 'web' | 'desktop' | 'mobile') {
   const views: { id: string; labelKey: string }[] = [];
+  const settings: { id: string; labelKey: string }[] = [];
   const ui = createEmptyPluginUiHost();
   ui.registerActivityView = contribution => {
     views.push({
@@ -53,13 +54,25 @@ function runtimeFor(platform: 'web' | 'desktop' | 'mobile') {
     views.splice(0, views.length, ...next);
     return next.length !== before;
   };
+  ui.registerSettingsSection = contribution => {
+    settings.push({
+      id: String(contribution.id),
+      labelKey: String(contribution.labelKey),
+    });
+  };
+  ui.unregisterSettingsSection = id => {
+    const before = settings.length;
+    const next = settings.filter(section => section.id !== id);
+    settings.splice(0, settings.length, ...next);
+    return next.length !== before;
+  };
   const runtime = createPluginRuntime({
     storage: createStoragePluginRegistry(),
     kinds: createKindPluginRegistry(),
     ui,
     platform,
   });
-  return { runtime, views };
+  return { runtime, views, settings };
 }
 
 describe('@pixuli/ext-notes', () => {
@@ -202,6 +215,7 @@ describe('@pixuli/ext-notes', () => {
       ok: false,
     });
     expect(web.views).toEqual([]);
+    expect(web.settings).toEqual([]);
 
     const desk = runtimeFor('desktop');
     desk.runtime.registerExternal(mod.createRuntimePlugin);
@@ -212,10 +226,14 @@ describe('@pixuli/ext-notes', () => {
     expect(desk.views).toEqual([
       { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
     ]);
-    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.4.1');
+    expect(desk.settings).toEqual([
+      { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
+    ]);
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.5.2');
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);
+    expect(desk.settings).toEqual([]);
 
     // unload 会摘掉 style；再次 load 必须补回，否则工作区切换后布局错位
     expect(document.querySelectorAll('style[data-ext-notes-css]').length).toBe(

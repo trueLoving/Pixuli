@@ -1,51 +1,101 @@
 import type { PluginAppApi } from '@pixuli/core/plugin-runtime';
-import { PLUGIN_ID } from './helpers';
+import { PLUGIN_ID, normalizeRoot, remapBookmarkPaths } from './helpers';
 
 export const NOTES_DATA_VERSION = 1 as const;
 
-/** 工作区级插件数据：书签路径列表（`.pixuli/plugins/ext.notes/data.json`） */
+/** 工作区级插件数据（`.pixuli/plugins/ext.notes/data.json`） */
 export interface NotesPluginData {
   version: typeof NOTES_DATA_VERSION;
   bookmarks: string[];
+  /** 未写入表示尚未按库保存过根目录 */
+  root?: string;
+  lastOpenedPath: string | null;
+}
+
+function uniqueSortedPaths(list: unknown): string[] {
+  const raw = Array.isArray(list) ? list : [];
+  return [
+    ...new Set(
+      raw.filter(
+        (path): path is string => typeof path === 'string' && path.length > 0,
+      ),
+    ),
+  ].sort((a, b) => a.localeCompare(b, 'zh'));
 }
 
 export function parseNotesPluginData(raw: unknown): NotesPluginData {
   const record =
     raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const list = Array.isArray(record.bookmarks) ? record.bookmarks : [];
-  return {
+  const parsed: NotesPluginData = {
     version: NOTES_DATA_VERSION,
-    bookmarks: [
-      ...new Set(
-        list.filter(
-          (path): path is string => typeof path === 'string' && path.length > 0,
-        ),
-      ),
-    ].sort((a, b) => a.localeCompare(b, 'zh')),
+    bookmarks: uniqueSortedPaths(record.bookmarks),
+    lastOpenedPath:
+      typeof record.lastOpenedPath === 'string' && record.lastOpenedPath
+        ? record.lastOpenedPath
+        : null,
   };
+  if (typeof record.root === 'string') {
+    parsed.root = normalizeRoot(record.root);
+  }
+  return parsed;
+}
+
+export function serializeNotesPluginData(
+  data: NotesPluginData,
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    version: NOTES_DATA_VERSION,
+    bookmarks: uniqueSortedPaths(data.bookmarks),
+    lastOpenedPath: data.lastOpenedPath || null,
+  };
+  if (typeof data.root === 'string') {
+    payload.root = normalizeRoot(data.root);
+  }
+  return payload;
+}
+
+export async function loadNotesPluginData(
+  app: PluginAppApi,
+): Promise<NotesPluginData> {
+  try {
+    const raw = await app.loadPluginData(PLUGIN_ID);
+    return parseNotesPluginData(raw);
+  } catch {
+    return parseNotesPluginData(null);
+  }
+}
+
+export async function saveNotesPluginData(
+  app: PluginAppApi,
+  patch: Partial<NotesPluginData>,
+): Promise<NotesPluginData> {
+  const current = await loadNotesPluginData(app);
+  const next = parseNotesPluginData({
+    ...serializeNotesPluginData(current),
+    ...patch,
+    bookmarks: patch.bookmarks ?? current.bookmarks,
+    lastOpenedPath:
+      patch.lastOpenedPath !== undefined
+        ? patch.lastOpenedPath
+        : current.lastOpenedPath,
+    root: patch.root !== undefined ? patch.root : current.root,
+  });
+  await app.savePluginData(PLUGIN_ID, serializeNotesPluginData(next));
+  return next;
 }
 
 export async function loadNotesBookmarks(app: PluginAppApi): Promise<string[]> {
-  try {
-    const raw = await app.loadPluginData(PLUGIN_ID);
-    return parseNotesPluginData(raw).bookmarks;
-  } catch {
-    return [];
-  }
+  return (await loadNotesPluginData(app)).bookmarks;
 }
 
 export async function saveNotesBookmarks(
   app: PluginAppApi,
   bookmarks: Iterable<string>,
 ): Promise<string[]> {
-  const next = parseNotesPluginData({
-    bookmarks: [...bookmarks],
-  }).bookmarks;
-  await app.savePluginData(PLUGIN_ID, {
-    version: NOTES_DATA_VERSION,
-    bookmarks: next,
-  } satisfies NotesPluginData);
-  return next;
+  const next = await saveNotesPluginData(app, {
+    bookmarks: uniqueSortedPaths([...bookmarks]),
+  });
+  return next.bookmarks;
 }
 
 export function toggleBookmarkPath(
@@ -57,3 +107,5 @@ export function toggleBookmarkPath(
   else set.add(path);
   return [...set].sort((a, b) => a.localeCompare(b, 'zh'));
 }
+
+export { remapBookmarkPaths };

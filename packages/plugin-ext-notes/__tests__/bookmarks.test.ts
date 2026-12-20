@@ -5,8 +5,10 @@ import {
 } from '@pixuli/core/plugin-runtime';
 import {
   loadNotesBookmarks,
+  loadNotesPluginData,
   parseNotesPluginData,
   saveNotesBookmarks,
+  saveNotesPluginData,
   toggleBookmarkPath,
 } from '../src/bookmarks';
 
@@ -18,6 +20,20 @@ describe('notes bookmarks', () => {
         bookmarks: ['b.md', 'a.md', 'b.md', 3, ''],
       }).bookmarks,
     ).toEqual(['a.md', 'b.md']);
+  });
+
+  it('keeps workspace root and last opened path', () => {
+    expect(
+      parseNotesPluginData({
+        bookmarks: [],
+        root: '/notes/',
+        lastOpenedPath: 'notes/a.md',
+      }),
+    ).toMatchObject({
+      root: 'notes',
+      lastOpenedPath: 'notes/a.md',
+    });
+    expect(parseNotesPluginData({ bookmarks: [] }).root).toBeUndefined();
   });
 
   it('toggles a path in the list', () => {
@@ -40,8 +56,30 @@ describe('notes bookmarks', () => {
     expect(store.get('ext.notes')).toEqual({
       version: 1,
       bookmarks: ['note/a.md', 'note/b.md'],
+      lastOpenedPath: null,
     });
     expect(await loadNotesBookmarks(app)).toEqual(['note/a.md', 'note/b.md']);
+  });
+
+  it('preserves root when saving bookmarks', async () => {
+    const store = new Map<string, unknown>();
+    const app: PluginAppApi = {
+      ...createEmptyPluginAppApi('desktop'),
+      loadPluginData: async id => store.get(id) ?? null,
+      savePluginData: async (id, data) => {
+        store.set(id, data);
+      },
+    };
+    await saveNotesPluginData(app, {
+      root: 'notes',
+      lastOpenedPath: 'notes/a.md',
+    });
+    await saveNotesBookmarks(app, ['notes/a.md']);
+    expect(await loadNotesPluginData(app)).toMatchObject({
+      root: 'notes',
+      lastOpenedPath: 'notes/a.md',
+      bookmarks: ['notes/a.md'],
+    });
   });
 
   it('returns empty bookmarks when load fails', async () => {

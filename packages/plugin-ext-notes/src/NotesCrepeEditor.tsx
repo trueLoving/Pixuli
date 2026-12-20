@@ -10,6 +10,11 @@ import { redoDepth, undoDepth } from '@milkdown/kit/prose/history';
 import { Milkdown, MilkdownProvider, useEditor } from '@milkdown/react';
 import { useEffect, useRef, type RefObject } from 'react';
 import { applyNotesHistoryButtons } from './notesHistory';
+import {
+  applyNotesToolbarOverflow,
+  isApplyingNotesToolbarOverflow,
+  resetNotesToolbarOverflow,
+} from './notesToolbarOverflow';
 import { renderMermaidPreview } from './mermaidPreview';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/frame.css';
@@ -23,6 +28,9 @@ export type NotesCrepeEditorProps = {
   className?: string;
   undoLabel?: string;
   redoLabel?: string;
+  moreLabel?: string;
+  onUploadImage?: (file: File) => Promise<string>;
+  proxyImageUrl?: (src: string) => Promise<string> | string;
 };
 
 const QUICK_LIST_ORDER = ['task-list', 'bullet-list', 'ordered-list'] as const;
@@ -56,6 +64,7 @@ type TopBarItemBag = {
   active: (ctx: Ctx) => boolean;
   icon: string;
   onRun?: (ctx: Ctx) => void;
+  selector?: unknown;
 };
 
 type TopBarGroupBuilder = {
@@ -84,9 +93,39 @@ function historyDepth(ctx: Ctx): { undo: number; redo: number } {
   }
 }
 
+function copyGroupItems(
+  builder: TopBarGroupBuilder,
+  groupKey: string,
+): TopBarItemBag[] {
+  try {
+    return builder.getGroup(groupKey).group.items.slice();
+  } catch {
+    return [];
+  }
+}
+
+function addCopiedItems(
+  group: {
+    addItem: (key: string, item: Omit<TopBarItemBag, 'key'>) => unknown;
+  },
+  items: TopBarItemBag[],
+  keys?: readonly string[],
+): void {
+  const byKey = new Map(items.map(item => [item.key, item]));
+  const order = keys ?? items.map(item => item.key);
+  for (const key of order) {
+    const item = byKey.get(key);
+    if (!item) continue;
+    const { key: itemKey, ...rest } = item;
+    group.addItem(itemKey, rest);
+  }
+}
+
 function trimTopBarToQuickLists(builder: TopBarGroupBuilder): void {
-  const listItems = builder.getGroup('list').group.items.slice();
-  const byKey = new Map(listItems.map(item => [item.key, item]));
+  const headingItems = copyGroupItems(builder, 'heading');
+  const formattingItems = copyGroupItems(builder, 'formatting');
+  const listItems = copyGroupItems(builder, 'list');
+  const insertItems = copyGroupItems(builder, 'insert');
   builder.clear();
   builder
     .addGroup('history', 'History')
@@ -106,13 +145,15 @@ function trimTopBarToQuickLists(builder: TopBarGroupBuilder): void {
         ctx.get(commandsCtx).call(redoCommand.key);
       },
     });
-  const list = builder.addGroup('list', 'List');
-  for (const key of QUICK_LIST_ORDER) {
-    const item = byKey.get(key);
-    if (!item) continue;
-    const { key: itemKey, ...rest } = item;
-    list.addItem(itemKey, rest);
+  if (headingItems.length > 0) {
+    addCopiedItems(builder.addGroup('heading', 'Heading'), headingItems);
   }
+  addCopiedItems(
+    builder.addGroup('formatting', 'Formatting'),
+    formattingItems,
+    ['bold'],
+  );
+  addCopiedItems(builder.addGroup('list', 'List'), listItems, QUICK_LIST_ORDER);
   builder
     .addGroup('indent', 'Indent')
     .addItem('indent', {
@@ -129,6 +170,10 @@ function trimTopBarToQuickLists(builder: TopBarGroupBuilder): void {
         ctx.get(commandsCtx).call(liftListItemCommand.key);
       },
     });
+  addCopiedItems(builder.addGroup('insert', 'Insert'), insertItems, [
+    'link',
+    'image',
+  ]);
 }
 
 function NotesCrepeEditorInner({
@@ -139,14 +184,25 @@ function NotesCrepeEditorInner({
   surface = 'editor',
   undoLabel = 'Undo',
   redoLabel = 'Redo',
+  moreLabel = 'More',
+  onUploadImage,
+  proxyImageUrl,
   hostRef,
 }: NotesCrepeEditorProps & { hostRef: RefObject<HTMLDivElement | null> }) {
   const onChangeRef = useRef(onMarkdownChange);
   onChangeRef.current = onMarkdownChange;
   const placeholderRef = useRef(placeholder);
   placeholderRef.current = placeholder;
-  const labelsRef = useRef({ undo: undoLabel, redo: redoLabel });
-  labelsRef.current = { undo: undoLabel, redo: redoLabel };
+  const labelsRef = useRef({
+    undo: undoLabel,
+    redo: redoLabel,
+    more: moreLabel,
+  });
+  labelsRef.current = { undo: undoLabel, redo: redoLabel, more: moreLabel };
+  const uploadRef = useRef(onUploadImage);
+  uploadRef.current = onUploadImage;
+  const proxyRef = useRef(proxyImageUrl);
+  proxyRef.current = proxyImageUrl;
   const crepeRef = useRef<Crepe | null>(null);
   const isPreview = surface === 'preview' || readonly;
 
@@ -171,6 +227,7 @@ function NotesCrepeEditorInner({
       undoLabel: labelsRef.current.undo,
       redoLabel: labelsRef.current.redo,
     });
+    applyNotesToolbarOverflow(root, { moreLabel: labelsRef.current.more });
   };
   const refreshHistoryButtonsRef = useRef(refreshHistoryButtons);
   refreshHistoryButtonsRef.current = refreshHistoryButtons;
@@ -196,6 +253,16 @@ function NotesCrepeEditorInner({
           renderPreview: renderMermaidPreview,
           // 仅 mermaid 有预览；有预览时默认图示，可切回源码
           previewOnlyByDefault: true,
+        },
+        [Crepe.Feature.ImageBlock]: {
+          onUpload: async file => {
+            if (uploadRef.current) return uploadRef.current(file);
+            return URL.createObjectURL(file);
+          },
+          proxyDomURL: async src => {
+            if (proxyRef.current) return proxyRef.current(src);
+            return src;
+          },
         },
         ...(!isPreview
           ? {
@@ -237,11 +304,30 @@ function NotesCrepeEditorInner({
     if (!root) return;
     refreshHistoryButtonsRef.current();
     const observer = new MutationObserver(() => {
+      if (isApplyingNotesToolbarOverflow()) return;
       refreshHistoryButtonsRef.current();
     });
     observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [hostRef, isPreview, loading, redoLabel, undoLabel]);
+    const onResize = () => refreshHistoryButtonsRef.current();
+    window.addEventListener('resize', onResize);
+    const media =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 720px)')
+        : null;
+    media?.addEventListener?.('change', onResize);
+    const resizeObserver =
+      typeof ResizeObserver === 'function'
+        ? new ResizeObserver(onResize)
+        : null;
+    resizeObserver?.observe(root);
+    return () => {
+      observer.disconnect();
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', onResize);
+      media?.removeEventListener?.('change', onResize);
+      resetNotesToolbarOverflow(root);
+    };
+  }, [hostRef, isPreview, loading, moreLabel, redoLabel, undoLabel]);
 
   return <Milkdown />;
 }

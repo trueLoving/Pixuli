@@ -12,14 +12,16 @@ import { ConfirmSheet } from './ConfirmSheet';
 import { CreateNoteSheet } from './CreateNoteSheet';
 import { NotesCrepeEditor } from './NotesCrepeEditor';
 import {
-  loadNotesBookmarks,
+  loadNotesPluginData,
+  remapBookmarkPaths,
   saveNotesBookmarks,
+  saveNotesPluginData,
   toggleBookmarkPath,
 } from './bookmarks';
 import {
   AUTOSAVE_MS,
+  DEFAULT_ROOT,
   STYLE_ID,
-  WORKSPACE_ROOT_LABEL,
   assetDisplayName,
   buildFileTree,
   clampSidebarWidth,
@@ -32,16 +34,22 @@ import {
   normalizeRoot,
   noteFilePath,
   parentDirOfPath,
-  readStoredRoot,
   readStoredSidebarOpen,
   readStoredSidebarWidth,
   sanitizeAssetDisplayName,
   textKey,
-  writeStoredRoot,
   writeStoredSidebarOpen,
   writeStoredSidebarWidth,
   type FileTreeNode,
 } from './helpers';
+import {
+  guessImageMimeType,
+  relativeMarkdownAssetPath,
+  resolveNoteAssetPath,
+  uniqueAssetPath,
+} from './notesAssets';
+import { collectNoteSearchHits, normalizeSearchQuery } from './notesSearch';
+import { resolveNotesWorkspaceRoot, subscribeNotesRoot } from './notesRoot';
 import type { PluginApi } from '@pixuli/core/plugin-runtime';
 import './styles.css';
 
@@ -146,6 +154,27 @@ function TrashIcon(): ReactElement {
       <path
         fill="currentColor"
         d="M6 1.5A1.5 1.5 0 0 1 7.5 0h1A1.5 1.5 0 0 1 10 1.5V2h3.5a.5.5 0 0 1 0 1H13v9.5A1.5 1.5 0 0 1 11.5 14h-7A1.5 1.5 0 0 1 3 12.5V3H2.5a.5.5 0 0 1 0-1H6v-.5zM4 3v9.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5V3H4zm2.5 2.5a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v-5a.5.5 0 0 1 .5-.5zm3 0a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v-5a.5.5 0 0 1 .5-.5z"
+      />
+    </svg>
+  );
+}
+
+function MoveIcon(): ReactElement {
+  return (
+    <svg
+      className="ext-notes-tree-icon"
+      viewBox="0 0 16 16"
+      width="14"
+      height="14"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M2 3.5A1.5 1.5 0 0 1 3.5 2H7l1.2 1.5H12.5A1.5 1.5 0 0 1 14 5v1H8.7L7.5 4.5H3.5a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V8H14v4.5A1.5 1.5 0 0 1 12.5 14h-9A1.5 1.5 0 0 1 2 12.5v-9z"
+      />
+      <path
+        fill="currentColor"
+        d="M9.2 7.2 11 5.4l.7.7-1.1 1.1H15v1h-4.4l1.1 1.1-.7.7-2.3-2.3z"
       />
     </svg>
   );
@@ -276,6 +305,7 @@ function TreeNode({
   onOpen,
   onToggleBookmark,
   onCopy,
+  onMove,
   onDelete,
   t,
 }: {
@@ -288,6 +318,7 @@ function TreeNode({
   onOpen: (path: string) => void;
   onToggleBookmark: (path: string) => void;
   onCopy: (path: string) => void;
+  onMove: (path: string) => void;
   onDelete: (path: string) => void;
   t: (key: string) => string;
 }): ReactElement {
@@ -353,6 +384,18 @@ function TreeNode({
           </button>
           <button
             type="button"
+            className="ext-notes-tree-action"
+            aria-label={t(textKey('move'))}
+            title={t(textKey('move'))}
+            onClick={event => {
+              event.stopPropagation();
+              onMove(node.path);
+            }}
+          >
+            <MoveIcon />
+          </button>
+          <button
+            type="button"
             className="ext-notes-tree-action ext-notes-tree-action--danger"
             aria-label={t(textKey('delete'))}
             title={t(textKey('delete'))}
@@ -406,6 +449,7 @@ function TreeNode({
               onOpen={onOpen}
               onToggleBookmark={onToggleBookmark}
               onCopy={onCopy}
+              onMove={onMove}
               onDelete={onDelete}
               t={t}
             />
@@ -417,10 +461,7 @@ function TreeNode({
 }
 
 export function NotesView({ t, api }: NotesViewProps): ReactElement {
-  const [root, setRoot] = useState(() => readStoredRoot());
-  const [rootDraft, setRootDraft] = useState(() =>
-    formatRootInput(readStoredRoot()),
-  );
+  const [root, setRoot] = useState(DEFAULT_ROOT);
   const [folders, setFolders] = useState<string[]>([]);
   const [tree, setTree] = useState<FileTreeNode | null>(null);
   const [mdPaths, setMdPaths] = useState<string[]>([]);
@@ -446,14 +487,19 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const [narrow, setNarrow] = useState(
     () => api.app.getPlatform() === 'mobile',
   );
-  const [expanded, setExpanded] = useState(() => new Set([readStoredRoot()]));
+  const [expanded, setExpanded] = useState(() => new Set([DEFAULT_ROOT]));
   const [preferredFolder, setPreferredFolder] = useState<string | null>(null);
-  const [folderSheet, setFolderSheet] = useState<'create' | 'copy' | null>(
-    null,
-  );
+  const [folderSheet, setFolderSheet] = useState<
+    'create' | 'copy' | 'move' | null
+  >(null);
   const [folderSheetInitial, setFolderSheetInitial] = useState('');
   const [copySourcePath, setCopySourcePath] = useState<string | null>(null);
+  const [moveSourcePath, setMoveSourcePath] = useState<string | null>(null);
   const [deletePath, setDeletePath] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchContents, setSearchContents] = useState<Record<string, string>>(
+    {},
+  );
   const autosaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedRef = useRef<string | null>(null);
   const draftRef = useRef('');
@@ -461,7 +507,15 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const titleRef = useRef('');
   const nameBaselineRef = useRef('');
   const namesByPathRef = useRef<Record<string, string>>({});
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchCacheRef = useRef<Record<string, string>>({});
+  const imageBlobRef = useRef<Map<string, string>>(new Map());
+  const rootStateRef = useRef(root);
+  const reloadForRootRef = useRef<(next: string) => Promise<void>>(
+    async () => {},
+  );
   selectedRef.current = selected;
+  rootStateRef.current = root;
   draftRef.current = draft;
   baselineRef.current = baseline;
   titleRef.current = title;
@@ -525,6 +579,15 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     return path && nextMd.includes(path) ? path : null;
   }
 
+  async function persistLastOpened(path: string | null) {
+    if (!api.app.getWorkspaceSnapshot?.()?.workspaceRootPath) return;
+    try {
+      await saveNotesPluginData(api.app, { lastOpenedPath: path });
+    } catch {
+      // 无工作区时忽略
+    }
+  }
+
   async function openNote(path: string) {
     setMessage('');
     const vault = api.app.getVault();
@@ -540,22 +603,34 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     nameBaselineRef.current = display;
     setDraft(text);
     setBaseline(text);
+    searchCacheRef.current[path] = text;
     setEditorKey(key => key + 1);
     if (narrow) setPane('edit');
+    void persistLastOpened(path);
   }
 
-  async function bootstrap(nextRoot = root) {
+  async function bootstrap(nextRoot = root, lastOpenedPath?: string | null) {
     const path = await refreshTree(nextRoot);
-    if (path) await openNote(path);
-    else {
-      setSelected(null);
-      setDraft('');
-      setBaseline('');
-      setTitle('');
-      setNameBaseline('');
-      nameBaselineRef.current = '';
-      if (narrow) setPane('tree');
+    const restore =
+      path ??
+      (lastOpenedPath && isNotePath(nextRoot, lastOpenedPath)
+        ? lastOpenedPath
+        : null);
+    if (restore) {
+      try {
+        await openNote(restore);
+        return;
+      } catch {
+        // 上次打开的文件已不在
+      }
     }
+    setSelected(null);
+    setDraft('');
+    setBaseline('');
+    setTitle('');
+    setNameBaseline('');
+    nameBaselineRef.current = '';
+    if (narrow) setPane('tree');
   }
 
   useEffect(() => {
@@ -577,9 +652,21 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         ? window.matchMedia('(max-width: 720px)')
         : null;
     mq?.addEventListener?.('change', syncNarrow);
-    bootstrap().catch(() => {
-      if (!cancelled) setMessage(t(textKey('unavailable')));
-    });
+    void (async () => {
+      try {
+        const data = await loadNotesPluginData(api.app);
+        if (cancelled) return;
+        const nextRoot = await resolveNotesWorkspaceRoot(api.app);
+        if (cancelled) return;
+        setRoot(nextRoot);
+        setExpanded(new Set([nextRoot]));
+        setBookmarks(data.bookmarks);
+        setBookmarksReady(true);
+        await bootstrap(nextRoot, data.lastOpenedPath);
+      } catch {
+        if (!cancelled) setMessage(t(textKey('unavailable')));
+      }
+    })();
     return () => {
       cancelled = true;
       mq?.removeEventListener?.('change', syncNarrow);
@@ -591,14 +678,6 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   useEffect(() => {
     let cancelled = false;
     let rootPath = api.app.getWorkspaceSnapshot?.()?.workspaceRootPath ?? null;
-    const refreshBookmarks = () => {
-      void loadNotesBookmarks(api.app).then(list => {
-        if (cancelled) return;
-        setBookmarks(list);
-        setBookmarksReady(true);
-      });
-    };
-    refreshBookmarks();
     const unsub = api.app.subscribeWorkspace?.(() => {
       const next = api.app.getWorkspaceSnapshot()?.workspaceRootPath ?? null;
       if (next === rootPath) return;
@@ -613,6 +692,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       setBusy(false);
       setMessage('');
       setSelected(null);
+      selectedRef.current = null;
       setDraft('');
       setBaseline('');
       setTitle('');
@@ -623,18 +703,35 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       setNamesByPath({});
       setFolderSheet(null);
       setCopySourcePath(null);
+      setMoveSourcePath(null);
       setDeletePath(null);
+      setSearchQuery('');
+      setSearchContents({});
+      searchCacheRef.current = {};
       setPane('tree');
       setEditorKey(key => key + 1);
-      const nextRoot = readStoredRoot();
-      setRoot(nextRoot);
-      setRootDraft(formatRootInput(nextRoot));
-      setExpanded(new Set([nextRoot]));
-      refreshBookmarks();
-      if (!next) return;
-      void bootstrap(nextRoot).catch(() => {
-        if (!cancelled) setMessage(t(textKey('unavailable')));
-      });
+      if (!next) {
+        setRoot(DEFAULT_ROOT);
+        setExpanded(new Set([DEFAULT_ROOT]));
+        setBookmarks([]);
+        setBookmarksReady(false);
+        return;
+      }
+      void (async () => {
+        try {
+          const data = await loadNotesPluginData(api.app);
+          if (cancelled) return;
+          const nextRoot = await resolveNotesWorkspaceRoot(api.app);
+          if (cancelled) return;
+          setRoot(nextRoot);
+          setExpanded(new Set([nextRoot]));
+          setBookmarks(data.bookmarks);
+          setBookmarksReady(true);
+          await bootstrap(nextRoot, data.lastOpenedPath);
+        } catch {
+          if (!cancelled) setMessage(t(textKey('unavailable')));
+        }
+      })();
     });
     return () => {
       cancelled = true;
@@ -684,6 +781,20 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       setTitle(finalName);
       setNameBaseline(finalName);
       nameBaselineRef.current = finalName;
+      searchCacheRef.current[livePath] = body;
+      if (livePath !== path) {
+        delete searchCacheRef.current[path];
+        void persistLastOpened(livePath);
+        if (bookmarks.includes(path)) {
+          const remapped = remapBookmarkPaths(bookmarks, path, livePath);
+          setBookmarks(remapped);
+          try {
+            setBookmarks(await saveNotesBookmarks(api.app, remapped));
+          } catch {
+            // 书签失败不阻断保存
+          }
+        }
+      }
       await refreshTree(root);
       if (options.toast) api.app.showSuccess(t(textKey('saved')));
     } catch (err) {
@@ -749,6 +860,12 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         event.preventDefault();
         toggleSidebar();
       }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        if (narrow) setPane('tree');
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -762,31 +879,75 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }, AUTOSAVE_MS);
   }
 
-  async function applyRoot() {
-    const next = normalizeRoot(rootDraft);
-    setBusy(true);
-    setMessage('');
-    try {
-      if (next) {
-        await api.app.getVault().createFolder(next);
-      }
-      writeStoredRoot(next);
-      setRoot(next);
-      setRootDraft(formatRootInput(next));
-      setSelected(null);
-      selectedRef.current = null;
-      setPreferredFolder(null);
-      setFolderSheet(null);
-      setCopySourcePath(null);
-      setDeletePath(null);
-      await bootstrap(next);
-      if (narrow) setPane('tree');
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
+  useEffect(() => {
+    const query = normalizeSearchQuery(searchQuery);
+    if (!query) {
+      setSearchContents({});
+      return;
     }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const vault = api.app.getVault();
+        const next: Record<string, string> = { ...searchCacheRef.current };
+        for (const path of mdPaths) {
+          if (next[path] != null) continue;
+          try {
+            const bytes = await vault.adapter.readFile(path);
+            next[path] = new TextDecoder().decode(bytes);
+            searchCacheRef.current[path] = next[path];
+          } catch {
+            next[path] = '';
+          }
+          if (cancelled) return;
+        }
+        if (!cancelled) setSearchContents(next);
+      })();
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [api, mdPaths, searchQuery]);
+
+  useEffect(() => {
+    const blobs = imageBlobRef.current;
+    return () => {
+      for (const url of blobs.values()) URL.revokeObjectURL(url);
+      blobs.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    return subscribeNotesRoot(next => {
+      if (next === rootStateRef.current) return;
+      void reloadForRootRef.current(next).catch(() => {
+        setMessage(t(textKey('unavailable')));
+      });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api]);
+
+  async function reloadForRoot(next: string) {
+    if (autosaveRef.current) {
+      clearTimeout(autosaveRef.current);
+      autosaveRef.current = null;
+    }
+    if (dirty) await flushSave();
+    setRoot(next);
+    setSelected(null);
+    selectedRef.current = null;
+    setPreferredFolder(null);
+    setFolderSheet(null);
+    setCopySourcePath(null);
+    setMoveSourcePath(null);
+    setDeletePath(null);
+    setSearchQuery('');
+    setExpanded(new Set([next]));
+    await bootstrap(next, null);
+    if (narrow) setPane('tree');
   }
+  reloadForRootRef.current = reloadForRoot;
 
   const createFolders = useMemo(
     () => foldersUnderNotesRoot(root, folders),
@@ -795,6 +956,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
 
   function openCreateSheet() {
     setCopySourcePath(null);
+    setMoveSourcePath(null);
     setFolderSheetInitial(
       defaultCreateFolder({
         notesRoot: root,
@@ -809,6 +971,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   function requestCopy(path: string) {
     if (!path || busy) return;
     setCopySourcePath(path);
+    setMoveSourcePath(null);
     setFolderSheetInitial(
       defaultCreateFolder({
         notesRoot: root,
@@ -818,6 +981,21 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       }),
     );
     setFolderSheet('copy');
+  }
+
+  function requestMove(path: string) {
+    if (!path || busy) return;
+    setMoveSourcePath(path);
+    setCopySourcePath(null);
+    setFolderSheetInitial(
+      defaultCreateFolder({
+        notesRoot: root,
+        selectedPath: path,
+        preferredFolder: parentDirOfPath(path),
+        folderPaths: folders,
+      }),
+    );
+    setFolderSheet('move');
   }
 
   function requestDelete(path: string) {
@@ -878,6 +1056,68 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }
   }
 
+  async function moveNoteToFolder(targetDir: string) {
+    const source = moveSourcePath;
+    if (!source) return;
+    let liveSource = source;
+    if (selectedRef.current === source && dirty) {
+      await flushSave();
+      liveSource = selectedRef.current ?? source;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const vault = api.app.getVault();
+      const dir = normalizeRoot(targetDir);
+      if (dir) {
+        await vault.createFolder(dir);
+      }
+      if (parentDirOfPath(liveSource) === dir) {
+        setFolderSheet(null);
+        setMoveSourcePath(null);
+        return;
+      }
+      const moved = await vault.moveFile(liveSource, dir);
+      const nextPath = moved.relativePath;
+      if (bookmarks.includes(liveSource) || bookmarks.includes(source)) {
+        const remapped = remapBookmarkPaths(
+          remapBookmarkPaths(bookmarks, source, liveSource),
+          liveSource,
+          nextPath,
+        );
+        setBookmarks(remapped);
+        try {
+          setBookmarks(await saveNotesBookmarks(api.app, remapped));
+        } catch {
+          // ignore bookmark persist failure after a successful move
+        }
+      }
+      delete searchCacheRef.current[liveSource];
+      await api.app.loadAssets();
+      setPreferredFolder(dir);
+      setExpanded(prev => {
+        const next = new Set(prev);
+        next.add(dir);
+        if (root) next.add(root);
+        return next;
+      });
+      setFolderSheet(null);
+      setMoveSourcePath(null);
+      await refreshTree(root);
+      if (
+        selectedRef.current === liveSource ||
+        selectedRef.current === source
+      ) {
+        await openNote(nextPath);
+      }
+      api.app.showSuccess(t(textKey('moved')));
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function confirmDelete() {
     const path = deletePath;
     if (!path) return;
@@ -897,6 +1137,16 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       });
       await api.app.loadAssets();
       setDeletePath(null);
+      delete searchCacheRef.current[path];
+      if (bookmarks.includes(path)) {
+        const nextBookmarks = bookmarks.filter(item => item !== path);
+        setBookmarks(nextBookmarks);
+        try {
+          setBookmarks(await saveNotesBookmarks(api.app, nextBookmarks));
+        } catch {
+          // ignore
+        }
+      }
       if (selectedRef.current === path) {
         selectedRef.current = null;
         setSelected(null);
@@ -905,6 +1155,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         setTitle('');
         setNameBaseline('');
         nameBaselineRef.current = '';
+        void persistLastOpened(null);
         if (narrow) setPane('tree');
       }
       await refreshTree(root);
@@ -916,7 +1167,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }
   }
 
-  async function createNoteInFolder(targetDir: string) {
+  async function createNoteInFolder(targetDir: string, title = '') {
     setBusy(true);
     setMessage('');
     try {
@@ -927,7 +1178,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       } else if (root) {
         await vault.createFolder(root);
       }
-      const path = noteFilePath(root, '', mdPaths, dir);
+      const path = noteFilePath(root, title, mdPaths, dir);
       const diskName = fileDisplayName(path);
       const file = new File(['\n'], diskName, {
         type: 'text/markdown',
@@ -951,12 +1202,19 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }
   }
 
-  async function confirmFolderSheet(targetDir: string) {
+  async function confirmFolderSheet(payload: {
+    folder: string;
+    title: string;
+  }) {
     if (folderSheet === 'copy') {
-      await copyNoteToFolder(targetDir);
+      await copyNoteToFolder(payload.folder);
       return;
     }
-    await createNoteInFolder(targetDir);
+    if (folderSheet === 'move') {
+      await moveNoteToFolder(payload.folder);
+      return;
+    }
+    await createNoteInFolder(payload.folder, payload.title);
   }
 
   function toggleDir(path: string) {
@@ -967,6 +1225,48 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       else next.add(path);
       return next;
     });
+  }
+
+  async function uploadNoteImage(file: File): Promise<string> {
+    const notePath = selectedRef.current;
+    if (!notePath) {
+      throw new Error('No note selected');
+    }
+    const vault = api.app.getVault();
+    const entries = await vault.list();
+    const existing = entries
+      .filter(entry => !entry.deletedAt)
+      .map(entry => entry.relativePath);
+    const dir = parentDirOfPath(notePath);
+    const path = uniqueAssetPath(dir, file.name || 'image.png', existing);
+    const diskName = fileDisplayName(path);
+    await vault.importFile(file, path, {
+      name: diskName,
+      mimeType: file.type || guessImageMimeType(diskName),
+      syncState: 'local-only',
+    });
+    await api.app.loadAssets();
+    return relativeMarkdownAssetPath(notePath, path);
+  }
+
+  async function proxyNoteImageUrl(src: string): Promise<string> {
+    const notePath = selectedRef.current;
+    if (!notePath) return src;
+    const resolved = resolveNoteAssetPath(notePath, src);
+    if (!resolved) return src;
+    const cached = imageBlobRef.current.get(resolved);
+    if (cached) return cached;
+    try {
+      const bytes = await api.app.getVault().adapter.readFile(resolved);
+      const blob = new Blob([bytes.slice()], {
+        type: guessImageMimeType(resolved),
+      });
+      const url = URL.createObjectURL(blob);
+      imageBlobRef.current.set(resolved, url);
+      return url;
+    } catch {
+      return src;
+    }
   }
 
   const onSidebarResizePointerDown = useCallback(
@@ -1026,13 +1326,17 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
 
-  const folderOptions = [
-    ...new Set([
-      WORKSPACE_ROOT_LABEL,
-      rootDraft,
-      ...folders.map(formatRootInput),
-    ]),
-  ];
+  const searchHits = useMemo(
+    () =>
+      collectNoteSearchHits({
+        query: searchQuery,
+        paths: mdPaths,
+        namesByPath,
+        contentsByPath: searchContents,
+      }),
+    [searchQuery, mdPaths, namesByPath, searchContents],
+  );
+  const searching = Boolean(normalizeSearchQuery(searchQuery));
 
   return (
     <section className={className}>
@@ -1047,35 +1351,13 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           />
         ) : null}
         <div className="ext-notes-folder">
-          <label htmlFor="ext-notes-folder">{t(textKey('folder'))}</label>
           <div className="ext-notes-folder-row">
-            <input
-              id="ext-notes-folder"
-              list="ext-notes-folder-options"
-              value={rootDraft}
-              aria-label={t(textKey('folderHint'))}
-              placeholder={WORKSPACE_ROOT_LABEL}
-              onChange={event => setRootDraft(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  void applyRoot();
-                }
-              }}
-            />
-            <datalist id="ext-notes-folder-options">
-              {folderOptions.map(folder => (
-                <option key={folder} value={folder} />
-              ))}
-            </datalist>
-            <button
-              type="button"
-              className="ext-notes-action"
-              disabled={busy || normalizeRoot(rootDraft) === root}
-              onClick={() => void applyRoot()}
+            <span
+              className="ext-notes-root-current"
+              title={t(textKey('folderSettingsHint'))}
             >
-              {t(textKey('folderApply'))}
-            </button>
+              {formatRootInput(root)}
+            </span>
             <button
               type="button"
               className="ext-notes-action"
@@ -1085,6 +1367,19 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               {t(textKey('new'))}
             </button>
           </div>
+          <p className="ext-notes-root-hint">
+            {t(textKey('folderSettingsHint'))}
+          </p>
+        </div>
+        <div className="ext-notes-search">
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            aria-label={t(textKey('search'))}
+            placeholder={t(textKey('searchPlaceholder'))}
+            onChange={event => setSearchQuery(event.target.value)}
+          />
         </div>
         {bookmarkRows.length > 0 ? (
           <div className="ext-notes-bookmarks">
@@ -1132,7 +1427,40 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           </div>
         ) : null}
         <div className="ext-notes-tree-pane">
-          {!tree || (tree.children || []).length === 0 ? (
+          {searching ? (
+            searchHits.length === 0 ? (
+              <p className="ext-notes-muted">{t(textKey('searchEmpty'))}</p>
+            ) : (
+              <ul className="ext-notes-search-results">
+                {searchHits.map(hit => (
+                  <li key={hit.path}>
+                    <button
+                      type="button"
+                      className={[
+                        'ext-notes-search-item',
+                        hit.path === selected
+                          ? 'ext-notes-search-item--active'
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      onClick={() => void openNote(hit.path)}
+                    >
+                      <span className="ext-notes-tree-label" title={hit.name}>
+                        {hit.name}
+                      </span>
+                      <span
+                        className="ext-notes-search-snippet"
+                        title={hit.snippet}
+                      >
+                        {hit.snippet}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : !tree || (tree.children || []).length === 0 ? (
             <p className="ext-notes-muted">{t(textKey('empty'))}</p>
           ) : (
             <ul className="ext-notes-tree">
@@ -1148,6 +1476,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                   onOpen={path => void openNote(path)}
                   onToggleBookmark={path => void toggleBookmark(path)}
                   onCopy={requestCopy}
+                  onMove={requestMove}
                   onDelete={requestDelete}
                   t={t}
                 />
@@ -1292,6 +1621,18 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               </button>
               <button
                 type="button"
+                className="ext-notes-action ext-notes-action--icon"
+                aria-label={t(textKey('move'))}
+                title={t(textKey('move'))}
+                disabled={busy || !selected}
+                onClick={() => {
+                  if (selected) requestMove(selected);
+                }}
+              >
+                <MoveIcon />
+              </button>
+              <button
+                type="button"
                 className="ext-notes-action ext-notes-action--icon ext-notes-action--danger"
                 aria-label={t(textKey('delete'))}
                 title={t(textKey('delete'))}
@@ -1314,8 +1655,11 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
               placeholder={t(textKey('placeholder'))}
               undoLabel={t(textKey('undo'))}
               redoLabel={t(textKey('redo'))}
+              moreLabel={t(textKey('toolbarMore'))}
               surface={zenMode ? 'preview' : 'editor'}
               readonly={zenMode}
+              onUploadImage={file => uploadNoteImage(file)}
+              proxyImageUrl={src => proxyNoteImageUrl(src)}
               onMarkdownChange={
                 zenMode
                   ? undefined
@@ -1339,25 +1683,33 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         title={
           folderSheet === 'copy'
             ? t(textKey('copyTitle'))
-            : t(textKey('createTitle'))
+            : folderSheet === 'move'
+              ? t(textKey('moveTitle'))
+              : t(textKey('createTitle'))
         }
         hint={
           folderSheet === 'copy'
             ? t(textKey('copyHint'))
-            : t(textKey('createHint'))
+            : folderSheet === 'move'
+              ? t(textKey('moveHint'))
+              : t(textKey('createHint'))
         }
         confirmLabel={
           folderSheet === 'copy'
             ? t(textKey('copyConfirm'))
-            : t(textKey('createConfirm'))
+            : folderSheet === 'move'
+              ? t(textKey('moveConfirm'))
+              : t(textKey('createConfirm'))
         }
+        showTitle={folderSheet === 'create'}
         onClose={() => {
           if (!busy) {
             setFolderSheet(null);
             setCopySourcePath(null);
+            setMoveSourcePath(null);
           }
         }}
-        onConfirm={folder => confirmFolderSheet(folder)}
+        onConfirm={payload => confirmFolderSheet(payload)}
       />
       <ConfirmSheet
         open={Boolean(deletePath)}
