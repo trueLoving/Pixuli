@@ -8,6 +8,7 @@ import './i18n';
 import './index.css';
 import { loading } from './boot/loading';
 import { loadAndApplyUserShellSettings } from '@/features/settings/applyUserShellSettings';
+import { hydrateSourceStore } from '@/features/settings/sourceStore';
 import { bindLayeredSettingsLifecycle } from '@/features/settings/bindLayeredSettings';
 import { bindWorkspacePluginLifecycle } from '@/plugins/bindWorkspacePlugins';
 import { createAppPluginAppApi } from '@/plugins/createAppPluginAppApi';
@@ -45,5 +46,9 @@ bootstrapCapacitorNative()
   .then(() => loadAndApplyUserShellSettings())
   .catch(error => {
     console.warn('[settings] load user shell failed:', error);
+  })
+  .then(() => hydrateSourceStore())
+  .catch(error => {
+    console.warn('[sources] load sources failed:', error);
   })
   .finally(mountApp);

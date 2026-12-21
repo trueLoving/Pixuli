@@ -1,7 +1,6 @@
 import {
   createStoredSourceEntry,
   mergeStoredSourceUpdate,
-  normalizeStoredSources,
   type CreateStoredSourceInput,
   type StoredSourceEntry,
 } from '@pixuli/core/sources';
@@ -17,6 +16,12 @@ import {
   bindSourceToActiveSession,
   unbindSourceFromAllSessions,
 } from '@/features/workspace/workspaceSessionBindings';
+import {
+  loadLegacySelectedSourceId,
+  loadLegacySources,
+  loadSourcesFile,
+  persistSources,
+} from '@/features/settings/sourcesPersistence';
 import { create } from 'zustand';
 
 export type SourceConfig = StoredSourceEntry;
@@ -43,85 +48,15 @@ type SourceState = {
   ) => void;
 };
 
-const STORAGE_KEY = 'pixuli.sources.v3';
-
-function loadSources(): SourceConfig[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      return normalizeStoredSources(JSON.parse(raw));
-    }
-
-    const v2Raw = localStorage.getItem('pixuli.sources.v2');
-    if (v2Raw) {
-      const data = JSON.parse(v2Raw);
-      if (Array.isArray(data)) {
-        const migrated = normalizeStoredSources(
-          data.map((s: Record<string, unknown>) =>
-            s.type || s.pluginId ? s : { ...s, type: 'github' },
-          ),
-        );
-        if (migrated.length > 0) {
-          saveSources(migrated);
-          return migrated;
-        }
-      }
-    }
-
-    const v1Raw = localStorage.getItem('pixuli.github.sources.v1');
-    if (v1Raw) {
-      const data = JSON.parse(v1Raw);
-      if (Array.isArray(data)) {
-        const migrated = normalizeStoredSources(
-          data.map((s: Record<string, unknown>) => ({ ...s, type: 'github' })),
-        );
-        if (migrated.length > 0) {
-          saveSources(migrated);
-          localStorage.removeItem('pixuli.github.sources.v1');
-          return migrated;
-        }
-      }
-    }
-
-    return [];
-  } catch {
-    return [];
-  }
-}
-
-function saveSources(sources: SourceConfig[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sources));
-  } catch {
-    // ignore
-  }
-}
-
-const SELECTED_SOURCE_KEY = 'pixuli.selectedSourceId';
-
-function loadSelectedSourceId(): string | null {
-  try {
-    return localStorage.getItem(SELECTED_SOURCE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function saveSelectedSourceId(id: string | null) {
-  try {
-    if (id) {
-      localStorage.setItem(SELECTED_SOURCE_KEY, id);
-    } else {
-      localStorage.removeItem(SELECTED_SOURCE_KEY);
-    }
-  } catch {
-    // ignore
-  }
+function persistCurrent(): void {
+  const { sources, selectedSourceId } = useSourceStore.getState();
+  persistSources(sources, selectedSourceId);
 }
 
 export const useSourceStore = create<SourceState>((set, get) => {
-  const initial = loadSources();
-  const initialSelectedId = loadSelectedSourceId();
+  // 文件异步读取完成前，先用旧 localStorage 作为初始值
+  const initial = loadLegacySources();
+  const initialSelectedId = loadLegacySelectedSourceId();
 
   return {
     sources: initial,
@@ -130,7 +65,7 @@ export const useSourceStore = create<SourceState>((set, get) => {
       const source = createStoredSourceEntry(input);
       const next = [...get().sources, source];
       set({ sources: next });
-      saveSources(next);
+      persistCurrent();
       bindSourceToActiveSession(source.id);
       return source;
     },
@@ -139,18 +74,18 @@ export const useSourceStore = create<SourceState>((set, get) => {
         s.id === id ? mergeStoredSourceUpdate(s, input) : s,
       );
       set({ sources: next });
-      saveSources(next);
+      persistCurrent();
     },
     removeSource: id => {
       const next = get().sources.filter(s => s.id !== id);
       set({ sources: next });
-      saveSources(next);
+      persistCurrent();
       unbindSourceFromAllSessions(id);
     },
     getSourceById: id => get().sources.find(s => s.id === id),
     setSelectedSourceId: id => {
       set({ selectedSourceId: id });
-      saveSelectedSourceId(id);
+      persistCurrent();
       const state = loadWorkspaceSessionsState();
       const active = getActiveWorkspaceSession(state);
       if (!active) return;
@@ -162,7 +97,7 @@ export const useSourceStore = create<SourceState>((set, get) => {
     },
     hydrateSelectedSourceId: id => {
       set({ selectedSourceId: id });
-      saveSelectedSourceId(id);
+      persistCurrent();
     },
     replaceSources: (sources, selectedSourceId) => {
       const selected =
@@ -171,8 +106,16 @@ export const useSourceStore = create<SourceState>((set, get) => {
           ? selectedSourceId
           : (sources[0]?.id ?? null);
       set({ sources, selectedSourceId: selected });
-      saveSources(sources);
-      saveSelectedSourceId(selected);
+      persistCurrent();
     },
   };
 });
+
+/** 启动时从 sources.json 载入连接簿；文件缺失时迁移旧 localStorage */
+export async function hydrateSourceStore(): Promise<void> {
+  const file = await loadSourcesFile();
+  useSourceStore.setState({
+    sources: file.items,
+    selectedSourceId: file.selectedSourceId,
+  });
+}

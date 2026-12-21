@@ -112,4 +112,9 @@ contextBridge.exposeInMainWorld('settingsAPI', {
   write: (text: string) => ipcRenderer.invoke('settings:write', text),
 });
 
+contextBridge.exposeInMainWorld('sourcesAPI', {
+  read: () => ipcRenderer.invoke('sources:read'),
+  write: (text: string) => ipcRenderer.invoke('sources:write', text),
+});
+
 loading();

@@ -1,6 +1,7 @@
 import { registerLanServerHandlers } from './lanServerService';
 import { registerPluginHandlers } from './pluginsService';
 import { registerSettingsHandlers } from './settingsService';
+import { registerSourcesHandlers } from './sourcesService';
 import { registerWorkspaceHandlers } from './workspaceService';
 
 export function registerServiceHandlers() {
@@ -8,4 +9,5 @@ export function registerServiceHandlers() {
   registerLanServerHandlers();
   registerPluginHandlers();
   registerSettingsHandlers();
+  registerSourcesHandlers();
 }
