@@ -32,8 +32,24 @@ export { nestPluginLocaleMessages, pluginLocaleKey } from './locales';
 
 export type { PluginEventBus, PluginEventHandler } from './events';
 export { PLUGIN_EVENT, createPluginEventBus } from './events';
-export type { PluginHostApi, PluginHostService } from './host';
-export { createPluginHostApi } from './host';
+export type {
+  HostCapabilityName,
+  LanServerCapability,
+  LanServerHandle,
+  LanServerRequest,
+  LanServerRequestHandler,
+  LanServerResponse,
+  LanServerStartOptions,
+  PluginHostApi,
+  PluginHostApiOptions,
+  PluginHostCapabilities,
+  PluginHostService,
+} from './host';
+export {
+  createPluginHostApi,
+  createUnavailableHostCapabilities,
+  scopePluginHostApi,
+} from './host';
 export type {
   PluginAppApi,
   PluginDownloadDestination,

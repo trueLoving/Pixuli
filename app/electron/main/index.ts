@@ -21,7 +21,7 @@ import {
 } from './deepLink';
 import { resolvePreloadScript } from './resolvePreload';
 import { registerServiceHandlers } from './services';
-import { stopLanShareIfRunning } from './services/lanShareService';
+import { stopAllLanServers } from './services/lanServerService';
 import {
   registerPluginProtocolHandler,
   registerPluginProtocolScheme,
@@ -285,10 +285,10 @@ app.on('activate', () => {
   }
 });
 
-// 应用退出前清理托盘与局域网共享
+// 应用退出前清理托盘与插件启动的局域网服务
 app.on('before-quit', () => {
   appIsQuitting = true;
-  void stopLanShareIfRunning();
+  void stopAllLanServers();
   destroyTray();
 });
 

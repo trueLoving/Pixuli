@@ -36,12 +36,11 @@ describe('workspaceSettings', () => {
     const file = await readWorkspaceSettings(adapter);
     expect(file['library.viewMode']).toBe('list');
     expect(file['app.theme']).toBeUndefined();
-    expect(file['lanShare.deviceName']).toBeUndefined();
+    expect(file['lanShare.deviceName']).toBe('Mac');
     const raw = new TextDecoder().decode(
       await adapter.readFile(WORKSPACE_PATHS.settings),
     );
     expect(raw).not.toContain('app.theme');
-    expect(raw).not.toContain('lanShare.deviceName');
   });
 
   it('treats malformed JSON as empty', async () => {

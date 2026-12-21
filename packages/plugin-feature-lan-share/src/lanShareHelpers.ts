@@ -1,6 +1,6 @@
 /**
  * 局域网只读共享：纯函数（路径安全、隐藏规则、鉴权、MIME）。
- * Electron main 与 Vitest 共用，勿依赖 DOM / UI。
+ * 服务与 Vitest 共用，勿依赖 DOM / UI。
  */
 
 export const LAN_SHARE_DEFAULT_PORT = 17890;

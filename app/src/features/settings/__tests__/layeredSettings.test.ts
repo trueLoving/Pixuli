@@ -67,7 +67,8 @@ describe('layeredSettings', () => {
     expect(getSetting('library.viewMode')).toBe('grid');
     expect(getSetting('sync.ignorePatterns')).toEqual(['tmp/**']);
     expect(getSetting('app.theme')).toBe('dark');
-    expect(getSetting('lanShare.deviceName')).toBe('Mac');
+    // 未声明 scope 的插件键默认按 workspace 合并
+    expect(getSetting('lanShare.deviceName')).toBe('Hijack');
   });
 
   it('does not create settings.json when the workspace file is missing', async () => {
