@@ -202,15 +202,16 @@ flowchart LR
 }
 ```
 
-| 字段 / 规则     | 作用                                                                                |
-| --------------- | ----------------------------------------------------------------------------------- |
-| `$schema`       | 可选标记，编辑器 / 校验器用                                                         |
-| `schemaVersion` | 文件格式版本；未知大版本拒绝或走迁移                                                |
-| **其余顶层键**  | 全部视为设置项；**只写要覆盖的键**，不要整表 dump 默认值                            |
-| 键名            | 点分命名空间：`app.*` / `library.*` / `sync.*` / `<pluginShort>.*` / `<pluginId>.*` |
-| 值类型          | schema 声明：`string` / `number` / `boolean` / `enum` / 小对象 / 数组               |
-| 校验失败        | **单键**回退默认并提示，不拖垮整文件                                                |
-| 未知键          | 保留（向前兼容）；UI 可标「未识别」                                                 |
+| 字段 / 规则     | 作用                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------ |
+| `$schema`       | 可选标记，编辑器 / 校验器用                                                                      |
+| `schemaVersion` | 文件格式版本；未知大版本拒绝或走迁移                                                             |
+| **其余顶层键**  | 全部视为设置项；**只写要覆盖的键**，不要整表 dump 默认值                                         |
+| 键名            | 点分命名空间：`app.*` / `library.*` / `sync.*` / `<pluginShort>.*` / `<pluginId>.*`              |
+| 值类型          | schema 声明：`string` / `number` / `boolean` / `enum` / 小对象 / 数组                            |
+| 校验失败        | **单键**回退默认并提示，不拖垮整文件                                                             |
+| 未知键          | 保留（向前兼容）；UI 可标「未识别」                                                              |
+| JSONC 读写      | ✅ 用户层与工作区 `settings.json` 可读取注释和尾逗号；程序写入时保留原文中未改动部分的注释和格式 |
 
 **不采用**现行 `pixuli-user-config` 的 `blocks.preferences`
 大包作为长期盘面格式；备份信封可在导出时**从合并结果生成**，与盘上
@@ -415,9 +416,12 @@ type ActivityBarEntry = {
 ### 4.7 工作区会话（本机 · 选根前可读）
 
 **载体（目标）：** `{userData}/workspace-sessions.json`  
-**现状：** `localStorage` `pixuli.workspace-sessions.v1`（+ 旧
-`pixuli.workspace.v1`
-双写、`pixuli.workspaceMode.v1`、`pixuli.workspace-views.v1`）。
+**现状：** Desktop `{userData}/workspace-sessions.json`；Mobile 应用数据目录
+`workspace-sessions.json`；Web `localStorage`
+`pixuli.workspace-sessions.file.v1`（同构 JSON）。文件不存在时，从
+`localStorage` `pixuli.workspace-sessions.v1` 和旧的 `pixuli.workspace.v1`
+迁入。这两个旧键保留为同步副本。`pixuli.workspaceMode.v1` 与同库多视图
+`pixuli.workspace-views.v1` 仍在 `localStorage`。
 
 #### 文件级
 
@@ -797,7 +801,7 @@ sources  ───────────────────────�
 | `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                      |
 | `{userData}/sources.json`（可含明文 token）      | ✅ Desktop / Mobile 文件；Web 同构 JSON `pixuli.sources.file.v1`（§4.5）               |
 | 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                  |
-| 会话文件                                         | `pixuli.workspace-sessions.v1` 等（§4.7）                                              |
+| 会话文件                                         | ✅ Desktop / Mobile `workspace-sessions.json`；Web 同构 JSON（§4.7）                   |
 | Notes 侧栏/根                                    | 侧栏：localStorage 按工作区分桶；根：`ext.notes.root` 在工作区 settings.json（§4.9.3） |
 | 个人备份 UI                                      | transfer 保留；菜单暂藏                                                                |
 

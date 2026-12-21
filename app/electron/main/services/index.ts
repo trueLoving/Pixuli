@@ -3,6 +3,7 @@ import { registerPluginHandlers } from './pluginsService';
 import { registerSettingsHandlers } from './settingsService';
 import { registerSourcesHandlers } from './sourcesService';
 import { registerWorkspaceHandlers } from './workspaceService';
+import { registerWorkspaceSessionsHandlers } from './workspaceSessionsService';
 
 export function registerServiceHandlers() {
   registerWorkspaceHandlers();
@@ -10,4 +11,5 @@ export function registerServiceHandlers() {
   registerPluginHandlers();
   registerSettingsHandlers();
   registerSourcesHandlers();
+  registerWorkspaceSessionsHandlers();
 }

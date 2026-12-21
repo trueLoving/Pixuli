@@ -1,7 +1,7 @@
 import {
+  applyJsoncObject,
   emptyUserSettings,
   parseUserSettingsText,
-  stringifyUserSettings,
   sanitizeWorkspaceSettings,
   type SettingsFile,
 } from '../settings';
@@ -37,9 +37,19 @@ export async function writeWorkspaceSettings(
   file: SettingsFile,
 ): Promise<SettingsFile> {
   const sanitized = sanitizeWorkspaceSettings(file);
+  let original: string | null = null;
+  try {
+    if (await adapter.exists(WORKSPACE_PATHS.settings)) {
+      original = TEXT_DECODER.decode(
+        await adapter.readFile(WORKSPACE_PATHS.settings),
+      );
+    }
+  } catch {
+    original = null;
+  }
   await adapter.writeFile(
     WORKSPACE_PATHS.settings,
-    TEXT_ENCODER.encode(stringifyUserSettings(sanitized)),
+    TEXT_ENCODER.encode(applyJsoncObject(original, sanitized)),
   );
   return sanitized;
 }
