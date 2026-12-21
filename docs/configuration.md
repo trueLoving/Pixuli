@@ -129,7 +129,7 @@ settings、Electron 惯例一致——与具体库解耦、卸载应用时边界
 ```text
 {userData}/
   settings.json          ← 用户层设置（壳 / library 默认 / 插件用户级键）
-  sources.json           ← 远端连接簿（可含 PAT 明文；现实现仍在 localStorage）
+  sources.json           ← 远端连接簿（可含 PAT 明文）
   workspace-sessions.json← 多工作区会话列表（打开过哪些库）
   plugins/               ← 已安装第三方插件代码（D2.14）
 ```
@@ -349,9 +349,13 @@ type ActivityBarEntry = {
 
 **载体（目标）：** `{userData}/sources.json`（与扁平 `settings`
 分文件，仍属配置）。  
-**现状：** `localStorage` `pixuli.sources.v3` +
-`pixuli.selectedSourceId`；legacy `pixuli-github-config` / `pixuli-gitee-config`
-/ v1·v2 sources。
+**现状：** Desktop `{userData}/sources.json`；Mobile 应用数据目录
+`sources.json`；Web `localStorage`
+`pixuli.sources.file.v1`（同构 JSON）。首次启动若文件不存在，从 `localStorage`
+`pixuli.sources.v3`、`pixuli.selectedSourceId`
+及 v1·v2 迁入。旧键保留为同步副本，供启动早期启用已有存储插件。连接向导临时会话仍用
+`pixuli-storage-session.v1` 及 legacy `pixuli-github-config` /
+`pixuli-gitee-config`。
 
 #### 文件级字段
 
@@ -385,7 +389,7 @@ type ActivityBarEntry = {
 | `name`              | `string`（可选）              | —                                        | 保存前可作 label 来源，写入源后常删 | 编辑态      | 不强制进持久条目          |
 
 **进度：** 语义与明文 token ✅；迁 `{userData}/sources.json`
-❌；导出分文件 / 勾选含密钥 ✅ 设计、UI 部分可用（同步面板导 sources）。
+✅；导出分文件 / 勾选含密钥 ✅ 设计、UI 部分可用（同步面板导 sources）。个人配置备份入口仍暂藏。
 
 ---
 
@@ -791,7 +795,7 @@ sources  ───────────────────────�
 | `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3）                         |
 | `<root>/.pixuli/settings.json`                   | ✅ 路径 + 切库加载合并；已接入 `sync.ignorePatterns` / `sync.pullModeDefault`（§4.4）  |
 | `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                      |
-| `{userData}/sources.json`（可含明文 token）      | `pixuli.sources.v3`（§4.5，明文已符合口径）                                            |
+| `{userData}/sources.json`（可含明文 token）      | ✅ Desktop / Mobile 文件；Web 同构 JSON `pixuli.sources.file.v1`（§4.5）               |
 | 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                  |
 | 会话文件                                         | `pixuli.workspace-sessions.v1` 等（§4.7）                                              |
 | Notes 侧栏/根                                    | 侧栏：localStorage 按工作区分桶；根：`ext.notes.root` 在工作区 settings.json（§4.9.3） |
