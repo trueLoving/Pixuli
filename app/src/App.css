@@ -509,10 +509,6 @@ body {
     white-space: nowrap;
   }
 
-  .operation-log-modal-panel {
-    padding-bottom: env(safe-area-inset-bottom, 0);
-  }
-
   .utility-page {
     padding-left: max(1rem, env(safe-area-inset-left, 0));
     padding-right: max(1rem, env(safe-area-inset-right, 0));

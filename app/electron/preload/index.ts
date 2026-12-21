@@ -43,13 +43,42 @@ contextBridge.exposeInMainWorld('workspaceAPI', {
     ipcRenderer.invoke('workspace:exists', relativePath),
 });
 
-contextBridge.exposeInMainWorld('lanShareAPI', {
-  getStatus: () => ipcRenderer.invoke('lanShare:getStatus'),
-  start: (preferredPort?: number) =>
-    ipcRenderer.invoke('lanShare:start', preferredPort),
-  stop: () => ipcRenderer.invoke('lanShare:stop'),
-  rotateToken: () => ipcRenderer.invoke('lanShare:rotateToken'),
-  prepareLibrarySync: () => ipcRenderer.invoke('lanShare:prepareLibrarySync'),
+/** 通用宿主能力通道：局域网 HTTP 服务。请求由主进程转给页面中的插件处理 */
+contextBridge.exposeInMainWorld('pixuliHostAPI', {
+  lanServer: {
+    start: (options: { preferredPort?: number }) =>
+      ipcRenderer.invoke('host:lanServer:start', options),
+    stop: (id: string) => ipcRenderer.invoke('host:lanServer:stop', id),
+    onRequest: (
+      listener: (payload: {
+        serverId: string;
+        requestId: string;
+        request: {
+          method: string;
+          url: string;
+          headers: Record<string, string>;
+          body?: Uint8Array;
+        };
+      }) => void,
+    ) => {
+      const handler = (
+        _event: unknown,
+        payload: Parameters<typeof listener>[0],
+      ) => listener(payload);
+      ipcRenderer.on('host:lanServer:request', handler);
+      return () => {
+        ipcRenderer.off('host:lanServer:request', handler);
+      };
+    },
+    respond: (
+      requestId: string,
+      response: {
+        status: number;
+        headers?: Record<string, string>;
+        body?: Uint8Array | string;
+      },
+    ) => ipcRenderer.send('host:lanServer:response', { requestId, response }),
+  },
 });
 
 contextBridge.exposeInMainWorld('pixuliDeepLink', {

@@ -194,8 +194,27 @@ App 实现：[`app/src/plugins/uiRegistry.ts`](../app/src/plugins/uiRegistry.ts)
 | `registerService(service)`            | `PluginHostService`：`id`、`start`、`stop`、`getStatus?` |
 | `unregisterService(id)`               | 移除                                                     |
 | `getService(id)` / `listServiceIds()` | 查询                                                     |
+| `capabilities.has(name)`              | 当前环境是否提供某项宿主能力                             |
+| `capabilities.lanServer`              | 局域网 HTTP 服务；当前环境不提供时为 `undefined`         |
 
-示例：LAN Share 注册 Host HTTP 服务。
+#### 宿主能力与降级
+
+宿主能力由各平台实现，插件通过 `api.host.capabilities`
+使用统一接口。插件在调用前检查能力是否存在；不存在时只停用依赖该能力的功能，其余功能继续可用。
+`manifest.platforms` 决定插件能否在该平台加载，能力检测决定加载后哪些功能可用。
+
+`lanServer`：
+
+- `start({ preferredPort, handle })` 返回 `{ port, addresses, stop }`
+- 宿主监听端口，把请求转给插件的
+  `handle`，再写回插件返回的状态码、响应头和响应体
+- Desktop 由 Electron 主进程实现（`app/electron/main/services/lanServerService.ts`），经 preload 的通用通道
+  `pixuliHostAPI.lanServer` 与页面通信
+- Mobile 与 Web 暂不提供，相关功能降级
+- 目前只开放给随包插件；第三方插件看到的是不支持
+- 插件卸载、加载失败、页面重新加载或应用退出时，宿主关闭该插件启动的服务
+
+LAN Share 的路由、令牌、文件读取和转移包都在插件包内（`lanShareServer.ts`）。
 
 ---
 

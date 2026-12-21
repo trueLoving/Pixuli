@@ -7,19 +7,16 @@ import {
   type SettingsScope,
 } from './types';
 
-const MACHINE_KEYS = new Set(['lanShare.deviceName']);
-
 export function isSettingsMetaKey(key: string): boolean {
   return key === '$schema' || key === 'schemaVersion';
 }
 
 /**
- * 键 scope：`app.*` → application；已知 machine 键；其余默认 workspace。
+ * 键 scope：`app.*` → application；其余默认 workspace。
  * 插件 manifest 声明的 scope 经 SettingsSchemaRegistry.scopeOf 传入；未声明键按此推断。
  */
 export function inferSettingScope(key: string): SettingsScope {
   if (key === 'app' || key.startsWith('app.')) return 'application';
-  if (MACHINE_KEYS.has(key)) return 'machine';
   return 'workspace';
 }
 

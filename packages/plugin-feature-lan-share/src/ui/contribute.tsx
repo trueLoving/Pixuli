@@ -7,6 +7,7 @@ import type {
 import { lanLocale } from '../locales/keys';
 import { lanShareManifest } from '../manifest';
 import { useTransferImportStore } from '../transferImportStore';
+import { getLanShareController } from '../lanShareServer';
 import { LanShareActivityView } from './LanShareActivityView';
 import { createLanShareSettingsView } from './LanShareSettingsView';
 import { TransferImportHost } from './TransferImportHost';
@@ -70,18 +71,18 @@ export function unregisterLanShareUi(ui: PluginUiHost): void {
   ui.unregisterOverlay(OVERLAY_ID);
 }
 
-/** Renderer 侧 Host 服务：转发到 Electron preload `lanShareAPI` */
+/** 插件侧 Host 服务：操作插件自己的局域网服务 */
 export function registerLanShareHostService(host: PluginHostApi): void {
   host.registerService({
     id: HOST_SERVICE_ID,
     async start() {
-      await window.lanShareAPI?.start();
+      await getLanShareController()?.start();
     },
     async stop() {
-      await window.lanShareAPI?.stop();
+      await getLanShareController()?.stop();
     },
     getStatus() {
-      return window.lanShareAPI?.getStatus();
+      return getLanShareController()?.getStatus();
     },
   });
 }

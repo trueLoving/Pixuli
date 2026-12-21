@@ -23,6 +23,7 @@ import { loadExternalPlugins } from './loadExternalPlugins';
 import { LocalStoragePluginStateStore } from './localStorageStateStore';
 import { enablePersistedStoragePlugins } from './migratePersistedStoragePlugins';
 import { createDeferredPluginAppApi } from './pluginAppApiHolder';
+import { createAppPluginHostApi } from './hostCapabilities';
 import { createAppPluginSettingsHost } from './pluginSettingsHost';
 import { createAppPluginUiHost } from './pluginUiHost';
 import { kindRegistry, storageRegistry } from './registries';
@@ -38,6 +39,7 @@ export const pluginRuntime: PluginRuntime = createPluginRuntime(
     storage: storageRegistry,
     kinds: kindRegistry,
     ui: createAppPluginUiHost(),
+    host: createAppPluginHostApi(),
     app: createDeferredPluginAppApi(),
     settings: createAppPluginSettingsHost(),
     platform: getPlatform(),

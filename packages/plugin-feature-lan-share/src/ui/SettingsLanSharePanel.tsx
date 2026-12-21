@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { lanLocale } from '../locales/keys';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getLanShareController } from '../lanShareServer';
 import { requireLanSharePluginApp } from '../pluginApp';
 import { useTransferImportStore } from '../transferImportStore';
 import type { LanShareStatus } from '../types';
@@ -18,8 +19,9 @@ interface SettingsLanSharePanelProps {
   t: (key: string, params?: Record<string, string | number>) => string;
 }
 
+/** 当前环境提供局域网服务能力，且插件已加载 */
 function isLanShareAvailable(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.lanShareAPI);
+  return getLanShareController() !== null;
 }
 
 /** Activity 主界面工作台 */
@@ -36,11 +38,12 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   const [syncItemCount, setSyncItemCount] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!window.lanShareAPI) {
+    const controller = getLanShareController();
+    if (!controller) {
       setStatus(null);
       return;
     }
-    setStatus(await window.lanShareAPI.getStatus());
+    setStatus(controller.getStatus());
   }, []);
 
   useEffect(() => {
@@ -80,10 +83,11 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   }, [syncDeepLinks, qrUrl]);
 
   const handleStart = async () => {
-    if (!window.lanShareAPI) return;
+    const controller = getLanShareController();
+    if (!controller) return;
     setBusy(true);
     try {
-      const result = await window.lanShareAPI.start();
+      const result = await controller.start();
       setStatus(result.status);
       if (!result.ok) {
         requireLanSharePluginApp().showError(
@@ -98,17 +102,18 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   };
 
   const handleStop = async () => {
-    if (!window.lanShareAPI) return;
+    const controller = getLanShareController();
+    if (!controller) return;
     setBusy(true);
     try {
-      const result = await window.lanShareAPI.stop();
+      const result = await controller.stop();
       setStatus(result.status);
       setSyncDeepLinks([]);
       setSyncItemCount(null);
       requireLanSharePluginApp().showSuccess(t(lanLocale('stopped')));
     } catch {
       try {
-        setStatus(await window.lanShareAPI.getStatus());
+        setStatus(await controller.getStatus());
       } catch {
         setStatus(null);
       }
@@ -119,10 +124,11 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   };
 
   const handleRotate = async () => {
-    if (!window.lanShareAPI) return;
+    const controller = getLanShareController();
+    if (!controller) return;
     setBusy(true);
     try {
-      const result = await window.lanShareAPI.rotateToken();
+      const result = await controller.rotateToken();
       setStatus(result.status);
       if (result.ok) {
         setSyncDeepLinks([]);
@@ -135,10 +141,11 @@ export const SettingsLanSharePanel: React.FC<SettingsLanSharePanelProps> = ({
   };
 
   const handlePrepareLibrarySync = async () => {
-    if (!window.lanShareAPI?.prepareLibrarySync) return;
+    const controller = getLanShareController();
+    if (!controller) return;
     setBusy(true);
     try {
-      const result = await window.lanShareAPI.prepareLibrarySync();
+      const result = await controller.prepareLibrarySync();
       setStatus(result.status);
       if (!result.ok || !result.deepLinks?.length) {
         requireLanSharePluginApp().showError(

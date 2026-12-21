@@ -5,3 +5,4 @@ export * from './randomUUID';
 export * from './mime';
 export * from './assetCaptureMetadata';
 export * from './metadataManifest';
+export * from './relativePath';

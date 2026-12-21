@@ -9,19 +9,23 @@ import {
 import { parseUserSettings } from '../userSettings';
 
 describe('inferSettingScope', () => {
-  it('treats app.* as application and deviceName as machine', () => {
+  it('treats app.* as application and other keys as workspace by default', () => {
     expect(inferSettingScope('app.theme')).toBe('application');
     expect(inferSettingScope('app.language')).toBe('application');
-    expect(inferSettingScope('lanShare.deviceName')).toBe('machine');
+    expect(inferSettingScope('lanShare.deviceName')).toBe('workspace');
     expect(inferSettingScope('library.viewMode')).toBe('workspace');
     expect(inferSettingScope('ext.notes.root')).toBe('workspace');
   });
 
   it('blocks application/machine writes on the workspace layer', () => {
     expect(canWriteSettingToLayer('app.theme', 'workspace')).toBe(false);
-    expect(canWriteSettingToLayer('lanShare.deviceName', 'workspace')).toBe(
-      false,
-    );
+    expect(
+      canWriteSettingToLayer(
+        'lanShare.deviceName',
+        'workspace',
+        () => 'machine',
+      ),
+    ).toBe(false);
     expect(canWriteSettingToLayer('library.viewMode', 'workspace')).toBe(true);
     expect(canWriteSettingToLayer('app.theme', 'user')).toBe(true);
   });
@@ -44,6 +48,8 @@ describe('mergeSettingsLayers', () => {
         'app.theme': 'light',
         'lanShare.deviceName': 'Hijack',
       }),
+      scopeOf: key =>
+        key === 'lanShare.deviceName' ? 'machine' : inferSettingScope(key),
     });
     expect(getSetting(merged, 'app.theme')).toBe('dark');
     expect(getSetting(merged, 'lanShare.deviceName')).toBe('Mac');
@@ -71,7 +77,7 @@ describe('sanitizeWorkspaceSettings / patchSettingsFile', () => {
       }),
     );
     expect(sanitized['app.theme']).toBeUndefined();
-    expect(sanitized['lanShare.deviceName']).toBeUndefined();
+    expect(sanitized['lanShare.deviceName']).toBe('Mac');
     expect(sanitized['library.viewMode']).toBe('list');
   });
 

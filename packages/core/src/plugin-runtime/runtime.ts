@@ -4,7 +4,7 @@ import {
   type PluginPlatform,
 } from './app';
 import { createPluginEventBus } from './events';
-import { createPluginHostApi } from './host';
+import { createPluginHostApi, scopePluginHostApi } from './host';
 import { MemoryPluginStateStore } from './memoryStateStore';
 import {
   createMemoryPluginSettingsHost,
@@ -59,6 +59,11 @@ export class DefaultPluginRuntime implements PluginRuntime {
   private readonly manifests = new Map<string, RuntimePlugin['manifest']>();
   private readonly order: string[] = [];
   private readonly loaded = new Map<string, RuntimePlugin>();
+  /** 各插件限定后的宿主能力，卸载时关闭其启动的局域网服务 */
+  private readonly scopedHosts = new Map<
+    string,
+    ReturnType<typeof scopePluginHostApi>
+  >();
   private readonly store: PluginStateStore;
   private readonly platform: PluginPlatform | undefined;
   private readonly settingsHost: PluginSettingsHost;
@@ -88,8 +93,14 @@ export class DefaultPluginRuntime implements PluginRuntime {
     if (contributes?.settings?.length) {
       this.settingsHost.registerSchema(id, namespace, contributes.settings);
     }
+    const host = scopePluginHostApi(this.api.host, id, {
+      // 局域网服务先只开放给随包插件
+      allowLanServer: plugin.manifest.origin !== 'external',
+    });
+    this.scopedHosts.set(id, host);
     return {
       ...this.api,
+      host,
       settings: scopePluginSettingsApi(this.settingsHost, namespace),
     };
   }
@@ -221,6 +232,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
         await plugin.onload(this.apiFor(plugin));
       } catch (err) {
         this.settingsHost.unregisterSchema(id);
+        await this.releaseHost(id);
         throw err;
       }
       this.markLoaded(plugin);
@@ -254,10 +266,12 @@ export class DefaultPluginRuntime implements PluginRuntime {
         ret = plugin.onload(this.apiFor(plugin));
       } catch (err) {
         this.settingsHost.unregisterSchema(id);
+        void this.releaseHost(id);
         throw err;
       }
       if (isThenable(ret)) {
         this.settingsHost.unregisterSchema(id);
+        void this.releaseHost(id);
         return {
           id,
           ok: false,
@@ -282,6 +296,12 @@ export class DefaultPluginRuntime implements PluginRuntime {
     });
   }
 
+  private async releaseHost(id: string): Promise<void> {
+    const host = this.scopedHosts.get(id);
+    this.scopedHosts.delete(id);
+    await host?.stopOwnedLanServers();
+  }
+
   async unload(id: string): Promise<void> {
     const plugin = this.loaded.get(id);
     if (!plugin) return;
@@ -290,6 +310,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
     } finally {
       this.loaded.delete(id);
       this.settingsHost.unregisterSchema(id);
+      await this.releaseHost(id);
     }
   }
 
