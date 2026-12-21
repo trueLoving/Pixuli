@@ -1,11 +1,11 @@
 import {
+  applyJsoncObject,
   emptyUserSettings,
   getAppShellSettings,
   parseAppLanguage,
   parseUserSettingsText,
   patchAppShellSettings,
   patchSettingsFile,
-  stringifyUserSettings,
   type SettingScopeResolver,
   type AppLanguage,
   type AppShellSettings,
@@ -24,6 +24,8 @@ import {
 import { setBootLocale, detectNavigatorLocale } from '@/i18n/brandCopy';
 
 let cached: UserSettingsFile = emptyUserSettings();
+/** 用户层文件原文，写入时保留其中的注释和格式 */
+let cachedText: string | null = null;
 let persistQueue: Promise<void> = Promise.resolve();
 let changeListener: (() => void) | null = null;
 
@@ -59,8 +61,10 @@ export function readCachedAppShell(): AppShellSettings {
 
 function enqueuePersist(): void {
   const snapshot = cached;
+  const text = applyJsoncObject(cachedText, snapshot);
+  cachedText = text;
   persistQueue = persistQueue
-    .then(() => writeUserSettingsText(stringifyUserSettings(snapshot)))
+    .then(() => writeUserSettingsText(text))
     .catch(error => {
       console.warn('[settings] persist failed:', error);
     });
@@ -106,6 +110,7 @@ export function setAppActivityBar(activityBar: ActivityBarEntry[]): void {
  */
 export async function loadUserShellSettings(): Promise<AppShellSettings> {
   const text = await readUserSettingsText();
+  cachedText = text;
   cached = text ? parseUserSettingsText(text) : emptyUserSettings();
   const shell = readCachedAppShell();
   setBootLocale(shell.language);

@@ -26,6 +26,7 @@ export {
   patchAppShellSettings,
   stringifyUserSettings,
 } from './userSettings';
+export { applyJsoncObject, parseJsonc, stripJsonc } from './jsonc';
 export {
   canWriteSettingToLayer,
   inferSettingScope,

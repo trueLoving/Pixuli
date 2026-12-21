@@ -117,4 +117,9 @@ contextBridge.exposeInMainWorld('sourcesAPI', {
   write: (text: string) => ipcRenderer.invoke('sources:write', text),
 });
 
+contextBridge.exposeInMainWorld('workspaceSessionsAPI', {
+  read: () => ipcRenderer.invoke('workspaceSessions:read'),
+  write: (text: string) => ipcRenderer.invoke('workspaceSessions:write', text),
+});
+
 loading();

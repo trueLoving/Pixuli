@@ -9,6 +9,7 @@ import './index.css';
 import { loading } from './boot/loading';
 import { loadAndApplyUserShellSettings } from '@/features/settings/applyUserShellSettings';
 import { hydrateSourceStore } from '@/features/settings/sourceStore';
+import { hydrateWorkspaceSessions } from '@/features/workspace/workspacePersist';
 import { bindLayeredSettingsLifecycle } from '@/features/settings/bindLayeredSettings';
 import { bindWorkspacePluginLifecycle } from '@/plugins/bindWorkspacePlugins';
 import { createAppPluginAppApi } from '@/plugins/createAppPluginAppApi';
@@ -50,5 +51,9 @@ bootstrapCapacitorNative()
   .then(() => hydrateSourceStore())
   .catch(error => {
     console.warn('[sources] load sources failed:', error);
+  })
+  .then(() => hydrateWorkspaceSessions())
+  .catch(error => {
+    console.warn('[workspace-sessions] load sessions failed:', error);
   })
   .finally(mountApp);

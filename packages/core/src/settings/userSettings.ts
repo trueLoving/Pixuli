@@ -10,6 +10,7 @@ import {
   type AppTheme,
   type UserSettingsFile,
 } from './types';
+import { parseJsonc } from './jsonc';
 
 const APP_LANGUAGES = new Set<string>(['zh-CN', 'en-US']);
 const APP_THEMES = new Set<string>(['system', 'light', 'dark']);
@@ -108,7 +109,7 @@ export function parseUserSettings(raw: unknown): UserSettingsFile {
 
 export function parseUserSettingsText(text: string): UserSettingsFile {
   try {
-    return parseUserSettings(JSON.parse(text) as unknown);
+    return parseUserSettings(parseJsonc(text));
   } catch {
     return emptyUserSettings();
   }
