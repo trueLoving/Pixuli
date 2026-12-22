@@ -50,7 +50,9 @@ import {
 } from './notesAssets';
 import { collectNoteSearchHits, normalizeSearchQuery } from './notesSearch';
 import { resolveNotesWorkspaceRoot, subscribeNotesRoot } from './notesRoot';
+import { saveNoteSnapshot, type NoteSaveSnapshot } from './notesSave';
 import type { PluginApi } from '@pixuli/core/plugin-runtime';
+import type { LocalVault } from '@pixuli/core/vault';
 import './styles.css';
 
 type NotesViewProps = {
@@ -508,6 +510,19 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   );
   const autosaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selectedRef = useRef<string | null>(null);
+  /** 打开当前笔记时的工作区，换库后仍写回原库 */
+  const noteVaultRef = useRef<LocalVault | null>(null);
+  const conflictCopyPathRef = useRef<string | null>(null);
+  const saveChainRef = useRef<Promise<unknown>>(Promise.resolve());
+  const mountedRef = useRef(true);
+  const flushSaveRef = useRef<
+    (
+      options?: { toast?: boolean },
+      snapshot?: NoteSaveSnapshot,
+    ) => Promise<boolean>
+  >(async () => true);
+  const openGenerationRef = useRef(0);
+  const renamedPathsRef = useRef(new Map<string, string>());
   const draftRef = useRef('');
   const baselineRef = useRef('');
   const titleRef = useRef('');
@@ -594,15 +609,50 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }
   }
 
+  function captureSaveSnapshot(): NoteSaveSnapshot | null {
+    const path = selectedRef.current;
+    const vault = noteVaultRef.current;
+    if (!path || !vault) return null;
+    return {
+      path,
+      body: draftRef.current,
+      baseline: baselineRef.current,
+      title: titleRef.current,
+      nameBaseline: nameBaselineRef.current,
+      vault,
+      conflictCopyPath: conflictCopyPathRef.current,
+    };
+  }
+
+  function cancelAutosave() {
+    if (autosaveRef.current) {
+      clearTimeout(autosaveRef.current);
+      autosaveRef.current = null;
+    }
+  }
+
   async function openNote(path: string) {
+    const generation = ++openGenerationRef.current;
+    if (selectedRef.current) {
+      const saved = await flushSaveRef.current();
+      if (!saved) return;
+    }
+    if (generation !== openGenerationRef.current) return;
     setMessage('');
     const vault = api.app.getVault();
     const [bytes, entry] = await Promise.all([
       vault.adapter.readFile(path),
       vault.getByPath(path),
     ]);
+    if (generation !== openGenerationRef.current) return;
     const text = new TextDecoder().decode(bytes);
     const display = assetDisplayName(path, entry?.name);
+    noteVaultRef.current = vault;
+    conflictCopyPathRef.current = null;
+    selectedRef.current = path;
+    draftRef.current = text;
+    baselineRef.current = text;
+    titleRef.current = display;
     setSelected(path);
     setTitle(display);
     setNameBaseline(display);
@@ -638,6 +688,25 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     nameBaselineRef.current = '';
     if (narrow) setPane('tree');
   }
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const flushPending = () => {
+      cancelAutosave();
+      const snapshot = captureSaveSnapshot();
+      if (snapshot) void flushSaveRef.current({}, snapshot);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPending();
+    };
+    window.addEventListener('pagehide', flushPending);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flushPending);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -676,7 +745,10 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     return () => {
       cancelled = true;
       mq?.removeEventListener?.('change', syncNarrow);
-      if (autosaveRef.current) clearTimeout(autosaveRef.current);
+      cancelAutosave();
+      const snapshot = captureSaveSnapshot();
+      mountedRef.current = false;
+      if (snapshot) void flushSaveRef.current({}, snapshot);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -693,10 +765,13 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       setSidebarWidth(readStoredSidebarWidth(next));
       // 换库：补回可能被 unload 掉的 CSS，并重置编辑器 / 树，避免错位与脏状态
       ensureStyle();
-      if (autosaveRef.current) {
-        clearTimeout(autosaveRef.current);
-        autosaveRef.current = null;
-      }
+      cancelAutosave();
+      const pending = captureSaveSnapshot();
+      if (pending) void flushSaveRef.current({}, pending);
+      noteVaultRef.current = null;
+      conflictCopyPathRef.current = null;
+      selectedRef.current = null;
+      openGenerationRef.current += 1;
       setZenMode(false);
       setBusy(false);
       setMessage('');
@@ -749,69 +824,142 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
-  async function flushSave(options: { toast?: boolean } = {}) {
-    const path = selectedRef.current;
-    if (!path) return;
-    const body = draftRef.current;
-    const nextName =
-      sanitizeAssetDisplayName(titleRef.current) ||
-      namesByPathRef.current[path] ||
-      fileDisplayName(path);
-    const contentDirty = body !== baselineRef.current;
-    const nameDirty = nextName !== nameBaselineRef.current;
-    if (!contentDirty && !nameDirty) return;
-    setBusy(true);
-    setMessage('');
-    try {
-      const vault = api.app.getVault();
-      let livePath = path;
-      if (contentDirty) {
-        await vault.writeContent(livePath, new TextEncoder().encode(body));
-      }
-      if (nameDirty) {
-        const currentBase = fileDisplayName(livePath);
-        const extMatch = /\.[^./]+$/.exec(currentBase);
-        const ext = extMatch?.[0] ?? '';
-        const nextFile =
-          ext && !nextName.toLowerCase().endsWith(ext.toLowerCase())
-            ? `${nextName}${ext}`
-            : nextName;
-        if (nextFile !== currentBase) {
-          const renamed = await vault.renameFile(livePath, nextFile);
-          livePath = renamed.relativePath;
-          selectedRef.current = livePath;
-          setSelected(livePath);
+  async function flushSave(
+    options: { toast?: boolean } = {},
+    prepared?: NoteSaveSnapshot,
+  ): Promise<boolean> {
+    const run = async (): Promise<boolean> => {
+      let snapshot = prepared ?? captureSaveSnapshot();
+      if (!snapshot) return true;
+      const renamedPath = renamedPathsRef.current.get(snapshot.path);
+      if (renamedPath && renamedPath !== snapshot.path) {
+        const original = await snapshot.vault.getByPath(snapshot.path);
+        if (!original || original.deletedAt) {
+          snapshot = { ...snapshot, path: renamedPath };
         }
       }
-      await api.app.loadAssets();
-      setBaseline(body);
-      baselineRef.current = body;
-      const finalName = fileDisplayName(livePath);
-      setTitle(finalName);
-      setNameBaseline(finalName);
-      nameBaselineRef.current = finalName;
-      searchCacheRef.current[livePath] = body;
-      if (livePath !== path) {
-        delete searchCacheRef.current[path];
-        void persistLastOpened(livePath);
-        if (bookmarks.includes(path)) {
-          const remapped = remapBookmarkPaths(bookmarks, path, livePath);
-          setBookmarks(remapped);
-          try {
-            setBookmarks(await saveNotesBookmarks(api.app, remapped));
-          } catch {
-            // 书签失败不阻断保存
+      const sameNote =
+        selectedRef.current === snapshot.path &&
+        noteVaultRef.current === snapshot.vault;
+      if (mountedRef.current && sameNote) {
+        setBusy(true);
+        setMessage('');
+      }
+      try {
+        const result = await saveNoteSnapshot(
+          snapshot,
+          t(textKey('conflictSuffix')),
+        );
+        if (result.status === 'failed') {
+          if (mountedRef.current && sameNote) {
+            setMessage(result.error ?? '');
+          }
+          return false;
+        }
+        if (result.status === 'unchanged') return true;
+
+        const stillCurrent =
+          selectedRef.current === snapshot.path &&
+          noteVaultRef.current === snapshot.vault;
+        const body = snapshot.body;
+        const livePath = result.path;
+
+        if (result.status === 'conflict-copy') {
+          if (stillCurrent) {
+            conflictCopyPathRef.current = result.conflictCopyPath;
+            if (draftRef.current === body) {
+              baselineRef.current = body;
+              if (mountedRef.current) setBaseline(body);
+            }
+            if (mountedRef.current) {
+              setMessage(
+                t(textKey('conflictSaved')).replace(
+                  '{path}',
+                  result.conflictCopyPath ?? '',
+                ),
+              );
+              try {
+                await api.app.loadAssets();
+                await refreshTree(rootStateRef.current);
+              } catch {
+                // 副本已写入，刷新列表失败不影响保存结果
+              }
+            }
+          }
+          searchCacheRef.current[result.conflictCopyPath ?? livePath] = body;
+          return true;
+        }
+
+        searchCacheRef.current[livePath] = body;
+        if (livePath !== snapshot.path) {
+          renamedPathsRef.current.set(snapshot.path, livePath);
+        }
+        if (stillCurrent) {
+          conflictCopyPathRef.current = null;
+          if (draftRef.current === body) {
+            baselineRef.current = body;
+            if (mountedRef.current) setBaseline(body);
+          }
+          if (livePath !== snapshot.path) {
+            selectedRef.current = livePath;
+            if (mountedRef.current) setSelected(livePath);
+          }
+          const finalName = fileDisplayName(livePath);
+          if (
+            sanitizeAssetDisplayName(titleRef.current) ===
+            sanitizeAssetDisplayName(snapshot.title)
+          ) {
+            titleRef.current = finalName;
+            nameBaselineRef.current = finalName;
+            if (mountedRef.current) {
+              setTitle(finalName);
+              setNameBaseline(finalName);
+            }
           }
         }
+        if (livePath !== snapshot.path) {
+          delete searchCacheRef.current[snapshot.path];
+          if (stillCurrent) void persistLastOpened(livePath);
+          if (stillCurrent && bookmarks.includes(snapshot.path)) {
+            const remapped = remapBookmarkPaths(
+              bookmarks,
+              snapshot.path,
+              livePath,
+            );
+            if (mountedRef.current) setBookmarks(remapped);
+            try {
+              const savedBookmarks = await saveNotesBookmarks(
+                api.app,
+                remapped,
+              );
+              if (mountedRef.current && stillCurrent) {
+                setBookmarks(savedBookmarks);
+              }
+            } catch {
+              // 书签失败不阻断保存
+            }
+          }
+        }
+        if (mountedRef.current && stillCurrent) {
+          try {
+            await api.app.loadAssets();
+            await refreshTree(rootStateRef.current);
+          } catch {
+            // 内容已写入
+          }
+          if (options.toast) api.app.showSuccess(t(textKey('saved')));
+        }
+        return true;
+      } finally {
+        if (mountedRef.current && sameNote) setBusy(false);
       }
-      await refreshTree(root);
-      if (options.toast) api.app.showSuccess(t(textKey('saved')));
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    };
+
+    const task = saveChainRef.current.then(run, run);
+    saveChainRef.current = task.catch(() => undefined);
+    return task;
   }
+  flushSaveRef.current = flushSave;
 
   function toggleSidebar() {
     if (zenMode) return;
@@ -942,10 +1090,13 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       clearTimeout(autosaveRef.current);
       autosaveRef.current = null;
     }
-    if (dirty) await flushSave();
+    const saved = await flushSave();
+    if (!saved) return;
     setRoot(next);
     setSelected(null);
     selectedRef.current = null;
+    noteVaultRef.current = null;
+    conflictCopyPathRef.current = null;
     setPreferredFolder(null);
     setFolderSheet(null);
     setCopySourcePath(null);
@@ -1130,9 +1281,16 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   async function confirmDelete() {
     const path = deletePath;
     if (!path) return;
-    if (autosaveRef.current) {
-      clearTimeout(autosaveRef.current);
-      autosaveRef.current = null;
+    cancelAutosave();
+    if (selectedRef.current !== path) {
+      const saved = await flushSave();
+      if (!saved) return;
+    } else {
+      // 删除当前笔记时丢弃尚未写入的修改，并等待已开始的保存结束
+      await saveChainRef.current;
+      selectedRef.current = null;
+      noteVaultRef.current = null;
+      conflictCopyPathRef.current = null;
     }
     setBusy(true);
     setMessage('');

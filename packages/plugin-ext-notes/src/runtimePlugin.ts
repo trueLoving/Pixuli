@@ -74,6 +74,9 @@ const LOCALES = {
     deleteTitle: '删除笔记',
     deleteConfirm: '确定删除「{name}」？仅本机先移除，同步时才会删远端。',
     deleted: '已删除',
+    conflictSuffix: '冲突副本',
+    conflictSaved:
+      '磁盘上的笔记已被其他修改更新。当前编辑已另存为「{path}」，原文件保留磁盘上的内容。',
   },
   'en-US': {
     title: 'Notes',
@@ -141,6 +144,9 @@ const LOCALES = {
     deleteConfirm:
       'Delete “{name}”? Removed locally first; remote deletion happens on sync.',
     deleted: 'Deleted',
+    conflictSuffix: 'conflict copy',
+    conflictSaved:
+      'This note was changed on disk. Your edits were saved as “{path}”, and the original file keeps the content on disk.',
   },
 };
 
