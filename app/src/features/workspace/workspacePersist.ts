@@ -12,13 +12,14 @@ import {
   isWorkspaceSessionsFileLoaded,
   persistWorkspaceSessionsFile,
   readWorkspaceSessionsFile,
+  shouldWriteLegacyWorkspaceSessions,
   setCachedWorkspaceSessions,
   writeMigratedWorkspaceSessionsFile,
 } from '@/features/workspace/workspaceSessionsPersistence';
 
 const WORKSPACE_STORAGE_KEY = 'pixuli.workspace.v1';
 const WORKSPACE_MODE_KEY = 'pixuli.workspaceMode.v1';
-/** 多工作区会话表（页签数据模型）；与 v1 双写 */
+/** 旧的多工作区会话表；仅在新文件不存在时作为迁移来源 */
 const WORKSPACE_SESSIONS_KEY = 'pixuli.workspace-sessions.v1';
 
 export type WorkspacePersist = {
@@ -62,7 +63,7 @@ function readLegacyRaw(): unknown {
 type SessionsListener = () => void;
 const sessionsListeners = new Set<SessionsListener>();
 
-/** UI / store 订阅会话表变更（双写落盘后通知） */
+/** UI / store 订阅会话表变更 */
 export function subscribeWorkspaceSessions(
   listener: SessionsListener,
 ): () => void {
@@ -84,17 +85,20 @@ function emitSessionsChanged(): void {
 
 function writeSessionsState(state: WorkspaceSessionsState): void {
   setCachedWorkspaceSessions(state);
-  // 权威数据写入 workspace-sessions.json；旧键保留为同步副本
+  // 权威数据写入 workspace-sessions.json
   persistWorkspaceSessionsFile(state);
-  try {
-    localStorage.setItem(WORKSPACE_SESSIONS_KEY, JSON.stringify(state));
-  } catch {
-    // ignore
+  if (shouldWriteLegacyWorkspaceSessions()) {
+    try {
+      localStorage.setItem(WORKSPACE_SESSIONS_KEY, JSON.stringify(state));
+    } catch {
+      // ignore
+    }
   }
   emitSessionsChanged();
 }
 
 function writeLegacyPersist(persist: WorkspacePersist): void {
+  if (!shouldWriteLegacyWorkspaceSessions()) return;
   try {
     localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(persist));
   } catch {
@@ -123,34 +127,11 @@ export async function hydrateWorkspaceSessions(): Promise<void> {
   const result = await readWorkspaceSessionsFile();
   if (result.state) {
     setCachedWorkspaceSessions(result.state);
-    try {
-      localStorage.setItem(
-        WORKSPACE_SESSIONS_KEY,
-        JSON.stringify(result.state),
-      );
-    } catch {
-      // ignore
-    }
-    const legacy = workspaceSessionToLegacyPersist(result.state);
-    if (legacy) {
-      writeLegacyPersist(legacy);
-    } else {
-      try {
-        localStorage.removeItem(WORKSPACE_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-    }
   } else {
     const migrated = loadLegacyWorkspaceSessionsState();
     setCachedWorkspaceSessions(migrated);
     if (result.missing) {
       await writeMigratedWorkspaceSessionsFile(migrated);
-      try {
-        localStorage.setItem(WORKSPACE_SESSIONS_KEY, JSON.stringify(migrated));
-      } catch {
-        // ignore
-      }
     }
   }
   emitSessionsChanged();
@@ -163,7 +144,7 @@ export function saveWorkspaceSessionsState(
   const legacy = workspaceSessionToLegacyPersist(state);
   if (legacy) {
     writeLegacyPersist(legacy);
-  } else {
+  } else if (shouldWriteLegacyWorkspaceSessions()) {
     try {
       localStorage.removeItem(WORKSPACE_STORAGE_KEY);
     } catch {
@@ -185,6 +166,9 @@ export function loadPersistedWorkspace(): WorkspacePersist | null {
     }
     return fromSessions;
   }
+
+  // 会话文件已载入且为空时，以文件为准，不再从旧的单工作区记录恢复
+  if (!shouldWriteLegacyWorkspaceSessions()) return null;
 
   try {
     const raw = localStorage.getItem(WORKSPACE_STORAGE_KEY);
@@ -214,8 +198,6 @@ export function savePersistedWorkspace(
       folderLabel,
       absolutePath: nextAbsolute,
     };
-    writeLegacyPersist(persist);
-
     const sessions = activateWorkspaceSessionForRoot(
       loadWorkspaceSessionsState(),
       {
@@ -226,6 +208,7 @@ export function savePersistedWorkspace(
       },
     );
     writeSessionsState(sessions);
+    writeLegacyPersist(persist);
   } catch {
     // ignore
   }
@@ -242,8 +225,10 @@ export function clearPersistedWorkspace(): void {
     if (next.sessions.length === 0) {
       setCachedWorkspaceSessions(next);
       persistWorkspaceSessionsFile(next);
-      localStorage.removeItem(WORKSPACE_SESSIONS_KEY);
-      localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+      if (shouldWriteLegacyWorkspaceSessions()) {
+        localStorage.removeItem(WORKSPACE_SESSIONS_KEY);
+        localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+      }
       emitSessionsChanged();
     } else {
       saveWorkspaceSessionsState(next);

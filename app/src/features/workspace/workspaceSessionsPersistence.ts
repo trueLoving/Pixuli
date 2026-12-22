@@ -17,6 +17,11 @@ export function isWorkspaceSessionsFileLoaded(): boolean {
   return loaded;
 }
 
+/** 文件尚未载入，或文件无法读取时，旧键仍作为临时落盘位置 */
+export function shouldWriteLegacyWorkspaceSessions(): boolean {
+  return !loaded || persistenceBlocked;
+}
+
 export function getCachedWorkspaceSessions(): WorkspaceSessionsState | null {
   return cache;
 }

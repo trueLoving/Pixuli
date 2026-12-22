@@ -226,11 +226,11 @@ flowchart LR
 
 #### 4.2.1 字段一览（目标键 ↔ 现状）
 
-| 目标键            | 合法值                        | 出厂默认                                                                                                          | 作用                                                                 | **现状**（存储 / 读写）                                                                                                                                         | **目标**                                                                                                                     |
-| ----------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `app.language`    | `zh-CN` \| `en-US`            | 启动时：读已存语言 → 否则看 `navigator` / 系统 locale；中文环境偏 `zh-CN`，否则 `en-US`（见 `resolveBootLocale`） | 界面与品牌文案语言；切工作区不变                                     | `localStorage` 键 **`i18nextLng`**（i18next 默认）；设置 · 偏好 · 语言；导出块 `preferences.language`                                                           | 迁入用户层 `{userData}/settings.json` 的 `app.language`；启动仍可先读该键再 hydrate i18n；旧 `i18nextLng` 首次启动迁移后可删 |
-| `app.theme`       | `system` \| `light` \| `dark` | `system`                                                                                                          | 色彩主题偏好；`system` 跟随 OS                                       | `localStorage` 键 **`pixuli-theme`**（`theme.ts` / `themeStore`）；设置 · 偏好 · 外观；导出块 `preferences.theme`                                               | 同上，键名 `app.theme`；语义与合法值**保持不变**                                                                             |
-| `app.activityBar` | `ActivityBarEntry[]`（见下）  | 内置目录全可见，顺序见目录                                                                                        | 活动栏条目**顺序**与**显隐**；插件 Activity 以动态 `id` 出现在列表中 | `localStorage` 键 **`pixuli.activity-bar.v1`**（JSON 数组）；`activityBarPrefs.ts` + `activityBarStore`；设置 · 偏好 · 活动栏；导出块 `preferences.activityBar` | 键名 `app.activityBar`；数组元素形状不变；归一化规则（补齐内置、钉住 settings、丢弃已移除 id）保留在读写层                   |
+| 目标键            | 合法值                        | 出厂默认                                                                                                          | 作用                                                                 | **现状**（存储 / 读写）                                                                                                                                | **目标**                                                                                                           |
+| ----------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `app.language`    | `zh-CN` \| `en-US`            | 启动时：读已存语言 → 否则看 `navigator` / 系统 locale；中文环境偏 `zh-CN`，否则 `en-US`（见 `resolveBootLocale`） | 界面与品牌文案语言；切工作区不变                                     | ✅ 用户层 `settings.json` 的 `app.language`（Desktop `{userData}/settings.json` / Mobile 应用数据目录 / Web `pixuli.settings.v1`）；设置 · 偏好 · 语言 | 已落地；键名 `app.language`                                                                                        |
+| `app.theme`       | `system` \| `light` \| `dark` | `system`                                                                                                          | 色彩主题偏好；`system` 跟随 OS                                       | ✅ 用户层 `settings.json` 的 `app.theme`；设置 · 偏好 · 外观                                                                                           | 已落地；键名 `app.theme`；语义与合法值保持不变                                                                     |
+| `app.activityBar` | `ActivityBarEntry[]`（见下）  | 内置目录全可见，顺序见目录                                                                                        | 活动栏条目**顺序**与**显隐**；插件 Activity 以动态 `id` 出现在列表中 | ✅ 用户层 `settings.json` 的 `app.activityBar`；设置 · 偏好 · 活动栏                                                                                   | 已落地；键名 `app.activityBar`；数组元素形状不变；归一化规则（补齐内置、钉住 settings、丢弃已移除 id）保留在读写层 |
 
 #### 4.2.2 `app.activityBar` 值形状
 
@@ -291,9 +291,12 @@ type ActivityBarEntry = {
 导出「仅应用壳」时：可导出上述三键（或整份用户 `settings` 里所有
 `app.*`），**不含** `sources` / token。
 
-#### 4.2.4 现状持久化对照（迁移源）
+#### 4.2.4 旧持久化键对照
 
-| 现状键                   | 现值示例                                                | 迁到                                                  |
+以下是迁移到用户层 `settings.json` 之前使用的旧键。当前读写以用户层
+`settings.json` 为准，启动时**不迁移**这些旧键。
+
+| 旧键                     | 旧值示例                                                | 对应用户层键                                          |
 | ------------------------ | ------------------------------------------------------- | ----------------------------------------------------- |
 | `i18nextLng`             | `"zh-CN"` / `"en"`（读时 `en*`→`en-US`，`zh*`→`zh-CN`） | `app.language`（规范化为 `zh-CN` \| `en-US`）         |
 | `pixuli-theme`           | `"system"` \| `"light"` \| `"dark"`                     | `app.theme`                                           |
@@ -354,18 +357,18 @@ type ActivityBarEntry = {
 `sources.json`；Web `localStorage`
 `pixuli.sources.file.v1`（同构 JSON）。首次启动若文件不存在，从 `localStorage`
 `pixuli.sources.v3`、`pixuli.selectedSourceId`
-及 v1·v2 迁入。旧键保留为同步副本，供启动早期启用已有存储插件。连接向导临时会话仍用
+及 v1·v2 迁入。旧键只在新文件不存在时作为迁移来源读取，不再随连接簿更新。启动时在连接簿载入后，按其中的连接启用对应的存储插件。连接向导临时会话仍用
 `pixuli-storage-session.v1` 及 legacy `pixuli-github-config` /
 `pixuli-gitee-config`。
 
 #### 文件级字段
 
-| 字段               | 类型                  | 默认   | 作用          | 现状                                            | 目标                                      |
-| ------------------ | --------------------- | ------ | ------------- | ----------------------------------------------- | ----------------------------------------- |
-| `kind`             | `"pixuli-sources"`    | —      | 识别导出/文件 | 导出走 `pixuli-user-config` 的 `blocks.sources` | 独立文件可带 `kind`                       |
-| `schemaVersion`    | `number`              | `1`    | 格式版本      | 无独立 schema（数组直存）                       | 有                                        |
-| `selectedSourceId` | `string \| null`      | `null` | 当前选中源    | ✅ `pixuli.selectedSourceId`；会话也会记        | 写入 sources 文件；会话可覆盖「本库绑定」 |
-| `items`            | `StoredSourceEntry[]` | `[]`   | 连接列表      | ✅ `pixuli.sources.v3`                          | 同形迁文件                                |
+| 字段               | 类型                  | 默认   | 作用          | 现状                                    | 目标                                      |
+| ------------------ | --------------------- | ------ | ------------- | --------------------------------------- | ----------------------------------------- |
+| `kind`             | `"pixuli-sources"`    | —      | 识别导出/文件 | ✅ `sources.json` 写入 `pixuli-sources` | 独立文件带 `kind`                         |
+| `schemaVersion`    | `number`              | `1`    | 格式版本      | ✅ `sources.json` 写入 `1`              | 有                                        |
+| `selectedSourceId` | `string \| null`      | `null` | 当前选中源    | ✅ 写入 `sources.json`；会话也会记      | 写入 sources 文件；会话可覆盖「本库绑定」 |
+| `items`            | `StoredSourceEntry[]` | `[]`   | 连接列表      | ✅ 写入 `sources.json`                  | 同形迁文件                                |
 
 #### `items[]` 条目（`StoredSourceEntry`）
 
@@ -420,17 +423,17 @@ type ActivityBarEntry = {
 `workspace-sessions.json`；Web `localStorage`
 `pixuli.workspace-sessions.file.v1`（同构 JSON）。文件不存在时，从
 `localStorage` `pixuli.workspace-sessions.v1` 和旧的 `pixuli.workspace.v1`
-迁入。这两个旧键保留为同步副本。`pixuli.workspaceMode.v1` 与同库多视图
-`pixuli.workspace-views.v1` 仍在 `localStorage`。
+迁入。这两个旧键只在新文件不存在时作为迁移来源读取，文件载入后不再随会话更新。`pixuli.workspaceMode.v1`
+与同库多视图 `pixuli.workspace-views.v1` 仍在 `localStorage`。
 
 #### 文件级
 
-| 字段              | 类型                          | 作用         | 现状              | 目标          |
-| ----------------- | ----------------------------- | ------------ | ----------------- | ------------- |
-| `kind`            | `"pixuli-workspace-sessions"` | 识别         | 逻辑 kind 在 core | 导出/文件可带 |
-| `schemaVersion`   | `1`                           | 版本         | ✅                | ✅            |
-| `activeSessionId` | `string \| null`              | 当前活动会话 | ✅                | ✅            |
-| `sessions`        | 数组                          | 打开过的库   | ✅                | ✅            |
+| 字段              | 类型                          | 作用         | 现状                                              | 目标          |
+| ----------------- | ----------------------------- | ------------ | ------------------------------------------------- | ------------- |
+| `kind`            | `"pixuli-workspace-sessions"` | 识别         | ✅ `workspace-sessions.json` 写入该值             | 导出/文件可带 |
+| `schemaVersion`   | `1`                           | 版本         | ✅ `workspace-sessions.json` 写入 `schemaVersion` | ✅            |
+| `activeSessionId` | `string \| null`              | 当前活动会话 | ✅                                                | ✅            |
+| `sessions`        | 数组                          | 打开过的库   | ✅                                                | ✅            |
 
 #### `sessions[]` 条目
 
@@ -468,7 +471,9 @@ type ActivityBarEntry = {
 
 ### 4.9 插件配置字段（按插件）
 
-命名空间进扁平 `settings.json`（目标）；今日多在 `data.json` 或 localStorage。
+插件设置项写入扁平
+`settings.json`，键位于插件命名空间内。插件的运行状态仍可保存在 `data.json`
+或本机存储中。
 
 #### 4.9.1 LAN Share（`feature.lan-share` / 短前缀 `lanShare.*`）
 
@@ -602,12 +607,12 @@ manifest（示意）：
 }
 ```
 
-| 规则           | 说明                                                                                                |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| 读写           | 只经 Runtime「读合并值 / 写指定层」；插件**不**自己拼 `.pixuli/settings.json` 路径                  |
-| 命名空间       | 内置短前缀；第三方强制 `pluginId.`                                                                  |
-| UI             | 设置页按 schema 生成；同时允许高级用户直接编辑 JSON                                                 |
-| 与 `data.json` | **设置**进 `settings.json`；**大体量或高频状态**仍落 `.pixuli/plugins/<id>/data.json`（如操作日志） |
+| 规则           | 说明                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 读写           | 只经 Runtime「读合并值 / 写指定层」；插件**不**自己拼 `.pixuli/settings.json` 路径                                       |
+| 命名空间       | 内置短前缀；第三方强制 `pluginId.`                                                                                       |
+| UI             | 设置界面由插件通过 `registerSettingsSection` 提供菜单名与渲染组件，表单内容由插件自己实现；同时允许高级用户直接编辑 JSON |
+| 与 `data.json` | **设置**进 `settings.json`；**大体量或高频状态**仍落 `.pixuli/plugins/<id>/data.json`（如操作日志）                      |
 
 ---
 
@@ -804,6 +809,7 @@ sources  ───────────────────────�
 | 会话文件                                         | ✅ Desktop / Mobile `workspace-sessions.json`；Web 同构 JSON（§4.7）                   |
 | Notes 侧栏/根                                    | 侧栏：localStorage 按工作区分桶；根：`ext.notes.root` 在工作区 settings.json（§4.9.3） |
 | 个人备份 UI                                      | transfer 保留；菜单暂藏                                                                |
+| JSONC                                            | ✅ 用户层与工作区 `settings.json` 支持注释和尾逗号；写回时保留未改动部分的注释和格式   |
 
 个人配置信封（过渡期仍可用）：
 

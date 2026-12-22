@@ -100,8 +100,10 @@ Token 与连接配置仅存客户端。
 ## 5. 本地工作区与同步（摘要）
 
 - **工作区会话**：`@pixuli/core/workspace-session` + App
-  `workspaceSessionStore`；持久化
-  `pixuli.workspace-sessions.v1`（与 v1 单根双写）。**新建 / 打开 / 切换工作区**经 Activity
+  `workspaceSessionStore`；持久化 `workspace-sessions.json`（Web 为同构的
+  `pixuli.workspace-sessions.file.v1`）。旧键 `pixuli.workspace-sessions.v1` 与
+  `pixuli.workspace.v1`
+  仅在新文件不存在时作为迁移来源。**新建 / 打开 / 切换工作区**经 Activity
   Bar「管理工作区」视图。每会话独立 `rootPath` /
   `boundSourceIds`；语言·主题等壳层偏好全局共享。
 - **同库多视图页签**：`workspaceViewStore`（`pixuli.workspace-views.v1`，按
