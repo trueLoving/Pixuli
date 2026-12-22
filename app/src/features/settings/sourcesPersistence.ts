@@ -31,6 +31,20 @@ function writeLocal(key: string, value: string): void {
   }
 }
 
+/** 文件尚未载入，或文件无法读取时，旧键仍作为临时落盘位置 */
+function writeLegacyFallback(file: SourcesFile): void {
+  writeLocal(LEGACY_SOURCES_KEY, JSON.stringify(file.items));
+  if (file.selectedSourceId) {
+    writeLocal(LEGACY_SELECTED_SOURCE_KEY, file.selectedSourceId);
+  } else {
+    try {
+      localStorage.removeItem(LEGACY_SELECTED_SOURCE_KEY);
+    } catch {
+      // ignore
+    }
+  }
+}
+
 /** 读取旧 localStorage 连接簿，包含 v2 / v1 迁移 */
 export function loadLegacySources(): StoredSourceEntry[] {
   try {
@@ -71,23 +85,6 @@ export function loadLegacySelectedSourceId(): string | null {
   return readLocal(LEGACY_SELECTED_SOURCE_KEY);
 }
 
-/**
- * 旧键保留为同步副本，供启动早期按已有源启用存储插件的逻辑读取。
- * 权威数据是 sources.json。
- */
-function mirrorLegacy(file: SourcesFile): void {
-  writeLocal(LEGACY_SOURCES_KEY, JSON.stringify(file.items));
-  if (file.selectedSourceId) {
-    writeLocal(LEGACY_SELECTED_SOURCE_KEY, file.selectedSourceId);
-  } else {
-    try {
-      localStorage.removeItem(LEGACY_SELECTED_SOURCE_KEY);
-    } catch {
-      // ignore
-    }
-  }
-}
-
 let persistQueue: Promise<void> = Promise.resolve();
 let persistenceBlocked = false;
 let loaded = false;
@@ -102,14 +99,16 @@ function enqueueWrite(file: SourcesFile): Promise<void> {
   return persistQueue;
 }
 
-/** 将当前连接簿写入 sources.json，并同步旧键副本 */
+/** 将当前连接簿写入 sources.json。旧 localStorage 键只在迁移时读取，不再写入。 */
 export function persistSources(
   items: StoredSourceEntry[],
   selectedSourceId: string | null,
 ): void {
   const file = buildSourcesFile(items, selectedSourceId);
-  mirrorLegacy(file);
-  if (persistenceBlocked || !loaded) return;
+  if (persistenceBlocked || !loaded) {
+    writeLegacyFallback(file);
+    return;
+  }
   void enqueueWrite(file);
 }
 
@@ -141,7 +140,6 @@ export async function loadSourcesFile(): Promise<SourcesFile> {
     const parsed = parseSourcesFileText(result.text);
     if (parsed) {
       persistenceBlocked = false;
-      mirrorLegacy(parsed);
       return parsed;
     }
     console.warn('[sources] sources.json 无法解析，本次不覆盖该文件');
@@ -151,7 +149,6 @@ export async function loadSourcesFile(): Promise<SourcesFile> {
 
   const migrated = legacy();
   persistenceBlocked = false;
-  mirrorLegacy(migrated);
   await enqueueWrite(migrated);
   return migrated;
 }

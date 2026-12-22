@@ -12,18 +12,20 @@ describe('enablePersistedStoragePlugins', () => {
     localStorage.clear();
   });
 
-  it('seeds enabled when a source references the plugin', () => {
-    localStorage.setItem(
-      'pixuli.sources.v3',
-      JSON.stringify([
+  it('seeds enabled when a source references the plugin', async () => {
+    const { useSourceStore } = await import('@/features/settings/sourceStore');
+    useSourceStore.setState({
+      sources: [
         {
           id: 's1',
           label: 'o/r',
           pluginId: 'gitee',
           config: {},
+          createdAt: 1,
+          updatedAt: 1,
         },
-      ]),
-    );
+      ],
+    });
 
     const runtime = createPluginRuntime({
       storage: createStoragePluginRegistry(),

@@ -76,13 +76,17 @@ pluginRuntime.registerBuiltin(
 pluginRuntime.registerBuiltin(createLanShareRuntimePlugin);
 pluginRuntime.registerBuiltin(createOperationLogRuntimePlugin);
 
-enablePersistedStoragePlugins(pluginRuntime);
-
-// 须在 seed（含已有 Gitee 源）之后拍快照，供无 plugins.json 的库迁移
-captureLegacyEnabledOptionalFeatures(stateStore.list(), id => {
-  const manifest = pluginRuntime.getManifest(id);
-  return manifest != null && isWorkspaceScopedPlugin(manifest);
-});
+/**
+ * 连接簿载入后，按其中的存储源启用对应插件，并记录升级前的可选插件启用快照。
+ * 快照只写一次；须在无 plugins.json 的工作区读取快照之前完成。
+ */
+export function applyPersistedStoragePlugins(): void {
+  enablePersistedStoragePlugins(pluginRuntime);
+  captureLegacyEnabledOptionalFeatures(stateStore.list(), id => {
+    const manifest = pluginRuntime.getManifest(id);
+    return manifest != null && isWorkspaceScopedPlugin(manifest);
+  });
+}
 
 let bootResults: PluginLoadResult[] | null = null;
 let resolveExternalRegistered: () => void = () => {};

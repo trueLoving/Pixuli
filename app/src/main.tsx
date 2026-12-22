@@ -15,7 +15,10 @@ import { bindWorkspacePluginLifecycle } from '@/plugins/bindWorkspacePlugins';
 import { createAppPluginAppApi } from '@/plugins/createAppPluginAppApi';
 import { installHostReact } from '@/plugins/installHostReact';
 import { setPluginAppApi } from '@/plugins/pluginAppApiHolder';
-import { startPluginRuntime } from '@/plugins/runtime';
+import {
+  applyPersistedStoragePlugins,
+  startPluginRuntime,
+} from '@/plugins/runtime';
 
 // Desktop 生产包经 file:// 加载，pathname 是磁盘路径，只能用 hash 路由
 const Router =
@@ -51,6 +54,10 @@ bootstrapCapacitorNative()
   .then(() => hydrateSourceStore())
   .catch(error => {
     console.warn('[sources] load sources failed:', error);
+  })
+  .then(() => applyPersistedStoragePlugins())
+  .catch(error => {
+    console.warn('[plugins] enable persisted storage plugins failed:', error);
   })
   .then(() => hydrateWorkspaceSessions())
   .catch(error => {

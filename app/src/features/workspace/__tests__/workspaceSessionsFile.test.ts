@@ -88,6 +88,26 @@ describe('workspace sessions file persistence', () => {
     expect(persist.loadPersistedWorkspace()).toBeNull();
   });
 
+  it('does not restore a stale legacy workspace when the file is empty', async () => {
+    localStorage.setItem(
+      'pixuli.workspace.v1',
+      JSON.stringify({ rootPath: '/old', workspaceId: 'wid' }),
+    );
+    const io = await import('../workspaceSessionsIo');
+    localStorage.setItem(
+      io.WEB_WORKSPACE_SESSIONS_FILE_KEY,
+      stringifyWorkspaceSessionsFile({
+        version: 1,
+        activeSessionId: null,
+        sessions: [],
+      }),
+    );
+    const persist = await import('../workspacePersist');
+    await persist.hydrateWorkspaceSessions();
+    expect(persist.loadPersistedWorkspace()).toBeNull();
+    expect(persist.loadWorkspaceSessionsState().sessions).toEqual([]);
+  });
+
   it('writes session changes to the file', async () => {
     const persist = await import('../workspacePersist');
     const io = await import('../workspaceSessionsIo');
@@ -96,6 +116,8 @@ describe('workspace sessions file persistence', () => {
     persist.savePersistedWorkspace('/next', 'w2', 'Next');
     await persistence.whenWorkspaceSessionsPersisted();
 
+    expect(localStorage.getItem('pixuli.workspace-sessions.v1')).toBeNull();
+    expect(localStorage.getItem('pixuli.workspace.v1')).toBeNull();
     const stored = JSON.parse(
       localStorage.getItem(io.WEB_WORKSPACE_SESSIONS_FILE_KEY) ?? '{}',
     );

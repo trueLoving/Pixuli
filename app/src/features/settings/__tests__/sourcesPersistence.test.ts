@@ -52,9 +52,19 @@ describe('sources persistence', () => {
     const persistence = await import('../sourcesPersistence');
     const file = await persistence.loadSourcesFile();
     expect(file.items).toEqual([]);
+    // 旧键不再作为副本更新
     expect(
       JSON.parse(localStorage.getItem('pixuli.sources.v3') ?? 'null'),
-    ).toEqual([]);
+    ).toEqual([entry]);
+  });
+
+  it('does not write later changes back to legacy localStorage', async () => {
+    const persistence = await import('../sourcesPersistence');
+    await persistence.loadSourcesFile();
+    persistence.persistSources([entry], 'src_1');
+    await persistence.whenSourcesPersisted();
+    expect(localStorage.getItem('pixuli.sources.v3')).toBeNull();
+    expect(localStorage.getItem('pixuli.selectedSourceId')).toBeNull();
   });
 
   it('writes later changes to the sources file', async () => {
@@ -85,6 +95,10 @@ describe('sources persistence', () => {
     persistence.persistSources([], null);
     await persistence.whenSourcesPersisted();
     expect(localStorage.getItem(io.WEB_SOURCES_FILE_KEY)).toBe('{broken');
+    // 文件不可写时，变更暂存到旧键，下次读取仍能恢复
+    expect(
+      JSON.parse(localStorage.getItem('pixuli.sources.v3') ?? 'null'),
+    ).toEqual([]);
   });
 
   it('hydrates the source store from the sources file', async () => {
