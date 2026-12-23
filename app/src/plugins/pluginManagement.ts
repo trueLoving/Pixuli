@@ -83,6 +83,26 @@ export function listManagedPlugins(): ManagedPluginRow[] {
   });
 }
 
+const TIER_DISPLAY_ORDER: Record<PluginTier, number> = {
+  core: 0,
+  optional: 1,
+  'third-party': 2,
+};
+
+/** 展示顺序：核心插件、官方可选插件、第三方插件。同一层级保留原有相对顺序。 */
+export function sortManagedPluginsByTier(
+  rows: ManagedPluginRow[],
+): ManagedPluginRow[] {
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((left, right) => {
+      const tier =
+        TIER_DISPLAY_ORDER[left.row.tier] - TIER_DISPLAY_ORDER[right.row.tier];
+      return tier !== 0 ? tier : left.index - right.index;
+    })
+    .map(item => item.row);
+}
+
 export function listManagedPluginsForPlatform(): ManagedPluginRow[] {
   const platform = getPlatform();
   const rows = listManagedPlugins().filter(row => {
@@ -90,10 +110,11 @@ export function listManagedPluginsForPlatform(): ManagedPluginRow[] {
     return isManifestAvailableOnPlatform(manifest ?? {}, platform);
   });
   // D2.9：Web 不管理 external；Desktop / Mobile 展示全部
-  if (isDesktop() || isNativeMobile()) {
-    return rows;
-  }
-  return rows.filter(row => row.origin === 'builtin');
+  const visible =
+    isDesktop() || isNativeMobile()
+      ? rows
+      : rows.filter(row => row.origin === 'builtin');
+  return sortManagedPluginsByTier(visible);
 }
 
 export async function setPluginEnabled(
