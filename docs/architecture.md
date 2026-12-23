@@ -106,9 +106,13 @@ Token 与连接配置仅存客户端。
   仅在新文件不存在时作为迁移来源。**新建 / 打开 / 切换工作区**经 Activity
   Bar「管理工作区」视图。每会话独立 `rootPath` /
   `boundSourceIds`；语言·主题等壳层偏好全局共享。
-- **同库多视图页签**：`workspaceViewStore`（`pixuli.workspace-views.v1`，按
-  `workspaceId` 分桶）+
-  `WorkspaceSessionTabBar`（Desk/宽屏）。页签只切换浏览路径，不换库。运行时仍单Vault。**SceneProfile 过滤尚未接线**。
+- **同库多视图页签**：`workspaceViewStore`；持久化
+  `workspace-views.json`（Web 为同构的 `pixuli.workspace-views.file.v1`），按
+  `workspaceId` 分桶。旧键 `pixuli.workspace-views.v1`
+  仅在新文件不存在时作为迁移来源。工作区模式另存 `workspace-mode.json`（Web 为
+  `pixuli.workspace-mode.file.v1`）；旧键 `pixuli.workspaceMode.v1`
+  同样只作迁移来源。
+  `WorkspaceSessionTabBar`（Desk/宽屏）只切换浏览路径，不换库。运行时仍单Vault。**SceneProfile 过滤尚未接线**。
 - 远端配置 `path` =
   **configRoot**；工作区相对路径与远端（相对 configRoot）**1:1**。
 - `.pixuli/` **永不同步**；各目录 `.metadata/manifest.json`

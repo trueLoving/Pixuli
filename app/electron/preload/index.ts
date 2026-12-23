@@ -122,4 +122,14 @@ contextBridge.exposeInMainWorld('workspaceSessionsAPI', {
   write: (text: string) => ipcRenderer.invoke('workspaceSessions:write', text),
 });
 
+contextBridge.exposeInMainWorld('workspaceViewsAPI', {
+  read: () => ipcRenderer.invoke('workspaceViews:read'),
+  write: (text: string) => ipcRenderer.invoke('workspaceViews:write', text),
+});
+
+contextBridge.exposeInMainWorld('workspaceModeAPI', {
+  read: () => ipcRenderer.invoke('workspaceMode:read'),
+  write: (text: string) => ipcRenderer.invoke('workspaceMode:write', text),
+});
+
 loading();

@@ -128,10 +128,12 @@ settings、Electron 惯例一致——与具体库解耦、卸载应用时边界
 
 ```text
 {userData}/
-  settings.json          ← 用户层设置（壳 / library 默认 / 插件用户级键）
-  sources.json           ← 远端连接簿（可含 PAT 明文）
-  workspace-sessions.json← 多工作区会话列表（打开过哪些库）
-  plugins/               ← 已安装第三方插件代码（D2.14）
+  settings.json           ← 用户层设置（壳 / library 默认 / 插件用户级键）
+  sources.json            ← 远端连接簿（可含 PAT 明文）
+  workspace-sessions.json ← 多工作区会话列表（打开过哪些库）
+  workspace-views.json    ← 同库多视图（按 workspaceId 分桶）
+  workspace-mode.json     ← 上次写入的工作区模式
+  plugins/                ← 已安装第三方插件代码（D2.14）
 ```
 
 **为何不放进工作区：**
@@ -423,8 +425,7 @@ type ActivityBarEntry = {
 `workspace-sessions.json`；Web `localStorage`
 `pixuli.workspace-sessions.file.v1`（同构 JSON）。文件不存在时，从
 `localStorage` `pixuli.workspace-sessions.v1` 和旧的 `pixuli.workspace.v1`
-迁入。这两个旧键只在新文件不存在时作为迁移来源读取，文件载入后不再随会话更新。`pixuli.workspaceMode.v1`
-与同库多视图 `pixuli.workspace-views.v1` 仍在 `localStorage`。
+迁入。这两个旧键只在新文件不存在时作为迁移来源读取，文件载入后不再随会话更新。同库多视图和工作区模式见 §4.7.1。
 
 #### 文件级
 
@@ -450,8 +451,48 @@ type ActivityBarEntry = {
 | `sceneProfileId`               | `string \| null` | 场景包（后置）                | ✅ 字段有；未接线 | 后置                             |
 | `createdAt` / `updatedAt`      | `number`         | 时间                          | ✅                | ✅                               |
 
-**另：** 同库多视图 `pixuli.workspace-views.v1`（按 `workspaceId`
-分桶）——现状有；目标可并入会话模型或保持旁路，属浏览记忆非壳设置。
+### 4.7.1 同库多视图与工作区模式
+
+**同库多视图：** Desktop `{userData}/workspace-views.json`；Mobile 应用数据目录
+`workspace-views.json`；Web `localStorage` `pixuli.workspace-views.file.v1`
+（同构 JSON）。按 `workspaceId` 分桶，属浏览记忆，不进库内
+`.pixuli/`。文件不存在时，从 `localStorage` `pixuli.workspace-views.v1`
+迁入。该旧键只在新文件不存在时作为迁移来源读取，文件载入后不再随视图更新。文件无法读取或无法解析时，本次运行不覆盖原文件。
+
+```jsonc
+{
+  "kind": "pixuli-workspace-views",
+  "schemaVersion": 1,
+  "byWorkspaceId": {
+    "workspace-id": {
+      "activeViewId": "view-1",
+      "views": [
+        {
+          "id": "view-1",
+          "title": "库根",
+          "selectedFolderPath": "",
+          "createdAt": 0,
+          "updatedAt": 0,
+        },
+      ],
+    },
+  },
+}
+```
+
+**工作区模式：** Desktop `{userData}/workspace-mode.json`；Mobile 应用数据目录
+`workspace-mode.json`；Web `localStorage` `pixuli.workspace-mode.file.v1`
+（同构 JSON）。`mode` 为 `"local"` 或 `null`。文件不存在时，从 `localStorage`
+`pixuli.workspaceMode.v1`
+迁入。该旧键只在新文件不存在时作为迁移来源读取。启动恢复仍以会话里的库根为准，不靠这一项单独打开库。
+
+```jsonc
+{
+  "kind": "pixuli-workspace-mode",
+  "schemaVersion": 1,
+  "mode": "local",
+}
+```
 
 ---
 
@@ -687,7 +728,8 @@ manifest（示意）：
 ```
 
 Web 另存 FSA 句柄（IndexedDB）；Mobile 另存 SAF
-URI——属于授权材料，仍不进 settings。
+URI——属于授权材料，仍不进 settings。同库多视图与工作区模式分别落在同目录的
+`workspace-views.json` 与 `workspace-mode.json`（见 §4.7.1）。
 
 ### 6.3 库身份 `.pixuli/config.json`
 
@@ -799,17 +841,18 @@ sources  ───────────────────────�
 
 ## 8. 现状对照（实现尚未对齐设计时）
 
-| 设计                                             | 现状                                                                                   |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3）                         |
-| `<root>/.pixuli/settings.json`                   | ✅ 路径 + 切库加载合并；已接入 `sync.ignorePatterns` / `sync.pullModeDefault`（§4.4）  |
-| `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                      |
-| `{userData}/sources.json`（可含明文 token）      | ✅ Desktop / Mobile 文件；Web 同构 JSON `pixuli.sources.file.v1`（§4.5）               |
-| 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                  |
-| 会话文件                                         | ✅ Desktop / Mobile `workspace-sessions.json`；Web 同构 JSON（§4.7）                   |
-| Notes 侧栏/根                                    | 侧栏：localStorage 按工作区分桶；根：`ext.notes.root` 在工作区 settings.json（§4.9.3） |
-| 个人备份 UI                                      | transfer 保留；菜单暂藏                                                                |
-| JSONC                                            | ✅ 用户层与工作区 `settings.json` 支持注释和尾逗号；写回时保留未改动部分的注释和格式   |
+| 设计                                             | 现状                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3）                             |
+| `<root>/.pixuli/settings.json`                   | ✅ 路径 + 切库加载合并；已接入 `sync.ignorePatterns` / `sync.pullModeDefault`（§4.4）      |
+| `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                          |
+| `{userData}/sources.json`（可含明文 token）      | ✅ Desktop / Mobile 文件；Web 同构 JSON `pixuli.sources.file.v1`（§4.5）                   |
+| 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                      |
+| 会话文件                                         | ✅ Desktop / Mobile `workspace-sessions.json`；Web 同构 JSON（§4.7）                       |
+| 同库多视图 / 工作区模式                          | ✅ Desktop / Mobile `workspace-views.json`、`workspace-mode.json`；Web 同构 JSON（§4.7.1） |
+| Notes 侧栏/根                                    | 侧栏：localStorage 按工作区分桶；根：`ext.notes.root` 在工作区 settings.json（§4.9.3）     |
+| 个人备份 UI                                      | transfer 保留；菜单暂藏                                                                    |
+| JSONC                                            | ✅ 用户层与工作区 `settings.json` 支持注释和尾逗号；写回时保留未改动部分的注释和格式       |
 
 个人配置信封（过渡期仍可用）：
 
