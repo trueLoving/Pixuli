@@ -79,6 +79,19 @@ describe('saveNoteSnapshot', () => {
     expect(files.get('notes/a.md')).toBe('edited');
   });
 
+  it('keeps saving after a local write when the baseline matches that write', async () => {
+    const { files, vault } = memoryVault({ 'notes/a.md': 'edited' });
+    const result = await saveNoteSnapshot(
+      snapshot(vault, {
+        body: 'edited again',
+        baseline: 'edited',
+      }),
+      '冲突副本',
+    );
+    expect(result.status).toBe('saved');
+    expect(files.get('notes/a.md')).toBe('edited again');
+  });
+
   it('keeps an external change and saves local edits as a conflict copy', async () => {
     const { files, vault } = memoryVault({ 'notes/a.md': 'external' });
     const result = await saveNoteSnapshot(snapshot(vault), '冲突副本');

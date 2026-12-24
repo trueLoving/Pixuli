@@ -867,10 +867,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         if (result.status === 'conflict-copy') {
           if (stillCurrent) {
             conflictCopyPathRef.current = result.conflictCopyPath;
-            if (draftRef.current === body) {
-              baselineRef.current = body;
-              if (mountedRef.current) setBaseline(body);
-            }
+            // 保存期间继续输入时，基线仍要推进到刚写入的正文，否则下次保存会误判为外部修改
+            baselineRef.current = body;
+            if (mountedRef.current) setBaseline(body);
             if (mountedRef.current) {
               setMessage(
                 t(textKey('conflictSaved')).replace(
@@ -896,10 +895,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         }
         if (stillCurrent) {
           conflictCopyPathRef.current = null;
-          if (draftRef.current === body) {
-            baselineRef.current = body;
-            if (mountedRef.current) setBaseline(body);
-          }
+          // 保存期间继续输入时，基线仍要推进到刚写入的正文，否则下次保存会误判为外部修改
+          baselineRef.current = body;
+          if (mountedRef.current) setBaseline(body);
           if (livePath !== snapshot.path) {
             selectedRef.current = livePath;
             if (mountedRef.current) setSelected(livePath);
