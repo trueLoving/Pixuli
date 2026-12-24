@@ -1,1 +1,1 @@
-export type WorkspaceManageSection = 'current' | 'local';
+export type WorkspaceManageSection = 'current' | 'local' | 'pixuli';

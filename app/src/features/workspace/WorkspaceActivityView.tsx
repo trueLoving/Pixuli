@@ -1,9 +1,16 @@
-import { ChevronLeft, ChevronRight, FolderKanban, Folders } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  FolderKanban,
+  Folders,
+  FolderTree,
+} from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useEscapeKey } from '@/ui';
 import { useMobileViewport } from '@/hooks/useMobileViewport';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { WorkspaceManagePanel } from '@/features/workspace/WorkspaceManagePanel';
+import { WorkspacePixuliPanel } from '@/features/workspace/WorkspacePixuliPanel';
 import type { WorkspaceManageSection } from '@/features/workspace/workspaceManageTypes';
 import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
 import { useUIStore } from '@/stores/uiStore';
@@ -25,6 +32,12 @@ const NAV_ITEMS: Array<{
     id: 'local',
     labelKey: 'workspace.localWorkspacesTitle',
     icon: <Folders size={18} />,
+  },
+  {
+    id: 'pixuli',
+    labelKey: 'workspace.pixuliSectionTitle',
+    icon: <FolderTree size={18} />,
+    requiresActive: true,
   },
 ];
 
@@ -49,7 +62,9 @@ export function WorkspaceActivityView({ t }: { t: (key: string) => string }) {
 
   useEffect(() => {
     if (localActive) return;
-    if (activeSection === 'current') setActiveSection('local');
+    if (activeSection === 'current' || activeSection === 'pixuli') {
+      setActiveSection('local');
+    }
   }, [localActive, activeSection]);
 
   const navItems = NAV_ITEMS.filter(
@@ -161,7 +176,11 @@ export function WorkspaceActivityView({ t }: { t: (key: string) => string }) {
           <div
             className={`workspace-activity-panel ${isMobile ? 'px-4 py-4' : 'px-6 py-5'}`}
           >
-            <WorkspaceManagePanel section={activeSection} />
+            {activeSection === 'pixuli' ? (
+              <WorkspacePixuliPanel />
+            ) : (
+              <WorkspaceManagePanel section={activeSection} />
+            )}
           </div>
         </div>
       )}
