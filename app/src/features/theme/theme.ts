@@ -11,13 +11,6 @@ export function isThemePreference(
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
-/** @deprecated 壳主题以用户 settings 为准；保留签名供测试兼容时可删 */
-export const THEME_STORAGE_KEY = 'pixuli-theme';
-
-export function readThemePreference(): ThemePreference {
-  return 'system';
-}
-
 export function writeThemePreference(preference: ThemePreference) {
   setAppTheme(preference);
 }

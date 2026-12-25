@@ -329,6 +329,16 @@ export function hasLegacyStoredRoot(): boolean {
   }
 }
 
+/** 旧全局笔记根已迁入工作区设置后删除残留键 */
+export function clearLegacyStoredRoot(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(ROOT_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 /** 路径改名/移动后同步书签列表 */
 export function remapBookmarkPaths(
   bookmarks: readonly string[],
