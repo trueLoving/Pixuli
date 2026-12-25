@@ -8,6 +8,7 @@ import {
   DEFAULT_ROOT,
   PLUGIN_ID,
   ROOT_SETTING_KEY,
+  clearLegacyStoredRoot,
   hasLegacyStoredRoot,
   normalizeRoot,
   readStoredRoot,
@@ -54,6 +55,7 @@ export async function resolveNotesWorkspaceRoot(
 ): Promise<string> {
   await api.settings.ready();
   if (api.settings.isSet(ROOT_SETTING_KEY)) {
+    clearLegacyStoredRoot();
     return normalizeRoot(api.settings.get<string>(ROOT_SETTING_KEY));
   }
   const hasWorkspace = Boolean(
@@ -61,16 +63,18 @@ export async function resolveNotesWorkspaceRoot(
   );
   if (!hasWorkspace) return DEFAULT_ROOT;
   const data = await loadNotesPluginData(api.app);
+  const fromLocalStorage = hasLegacyStoredRoot();
   const legacy =
     data.root !== undefined
       ? data.root
-      : hasLegacyStoredRoot()
+      : fromLocalStorage
         ? readStoredRoot()
         : undefined;
   if (legacy === undefined) return DEFAULT_ROOT;
   try {
     await api.settings.set(ROOT_SETTING_KEY, legacy);
     await clearLegacyDataRoot(api.app);
+    if (fromLocalStorage) clearLegacyStoredRoot();
   } catch {
     // 迁移失败不挡住读取
   }
@@ -113,6 +117,7 @@ export async function applyNotesRoot(
   await api.settings.set(ROOT_SETTING_KEY, next);
   await saveNotesPluginData(api.app, { lastOpenedPath: null });
   await clearLegacyDataRoot(api.app);
+  clearLegacyStoredRoot();
   notifyNotesRoot(next);
   return next;
 }

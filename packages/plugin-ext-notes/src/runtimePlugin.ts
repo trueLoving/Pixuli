@@ -191,7 +191,7 @@ export function createRuntimePlugin(): RuntimePlugin {
     manifest: {
       id: PLUGIN_ID,
       name: 'Notes',
-      version: '0.6.2',
+      version: '0.6.3',
       origin: 'external',
       capabilities: ['feature'],
       platforms: ['desktop', 'mobile'],

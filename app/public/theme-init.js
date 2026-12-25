@@ -1,15 +1,8 @@
-// 首帧前应用主题，避免闪烁；外链脚本以满足生产 CSP（禁止 inline script）
+// 首帧前按系统外观应用主题，避免闪烁；用户偏好在 settings hydrate 后再覆盖。
+// 外链脚本以满足生产 CSP（禁止 inline script）
 (function () {
   try {
-    var stored = localStorage.getItem('pixuli-theme');
-    var mode =
-      stored === 'light' || stored === 'dark' || stored === 'system'
-        ? stored
-        : 'system';
-    var dark =
-      mode === 'dark' ||
-      (mode === 'system' &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches);
+    var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.classList.toggle('dark', dark);
     document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
     var meta = document.querySelector('meta[name="theme-color"]');

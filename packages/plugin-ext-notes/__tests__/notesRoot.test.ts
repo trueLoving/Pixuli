@@ -90,16 +90,24 @@ describe('notes root plugin setting', () => {
     expect(data.bookmarks).toEqual(['a.md']);
   });
 
-  it('migrates the legacy global root once', async () => {
+  it('migrates the legacy global root once and then drops the old key', async () => {
     localStorage.setItem(ROOT_STORAGE_KEY, 'notes');
     const api = memoryApi();
     await expect(resolveNotesWorkspaceRoot(api)).resolves.toBe('notes');
     expect(api.settings.isSet(ROOT_SETTING_KEY)).toBe(true);
+    expect(localStorage.getItem(ROOT_STORAGE_KEY)).toBeNull();
 
     // 用户改回工作区根后不再被旧全局值覆盖
     await api.settings.set(ROOT_SETTING_KEY, '');
     await expect(resolveNotesWorkspaceRoot(api)).resolves.toBe('');
-    localStorage.removeItem(ROOT_STORAGE_KEY);
+  });
+
+  it('drops the leftover global root key once the setting is already saved', async () => {
+    localStorage.setItem(ROOT_STORAGE_KEY, 'notes');
+    const api = memoryApi();
+    await api.settings.set(ROOT_SETTING_KEY, 'diary');
+    await expect(resolveNotesWorkspaceRoot(api)).resolves.toBe('diary');
+    expect(localStorage.getItem(ROOT_STORAGE_KEY)).toBeNull();
   });
 
   it('falls back to the workspace root when nothing was saved', async () => {

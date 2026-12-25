@@ -1,6 +1,3 @@
-/** @deprecated 活动栏以用户 settings `app.activityBar` 为准 */
-export const ACTIVITY_BAR_STORAGE_KEY = 'pixuli.activity-bar.v1';
-
 /** 底栏一排放得下的图标数；超出后末位改为「更多」。 */
 export const MOBILE_ACTIVITY_BAR_MAX = 4;
 
@@ -198,15 +195,6 @@ export function moveActivityBarEntry(
   if (!item) return entries;
   next.splice(nextIndex, 0, item);
   return next;
-}
-
-export function readActivityBarEntries(): ActivityBarEntry[] {
-  return defaultActivityBarEntries();
-}
-
-/** 持久化由 activityBarStore → userShellSettings 负责 */
-export function writeActivityBarEntries(_entries: ActivityBarEntry[]) {
-  /* no-op: see setAppActivityBar */
 }
 
 export function firstVisibleActivityView(
