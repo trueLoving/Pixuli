@@ -463,6 +463,60 @@ describe('createSyncEngine', () => {
     expect(await vault.list({ includeDeleted: true })).toHaveLength(0);
   });
 
+  it.each([false, true])(
+    'restores a deleted file and uploads it (deletion already synced: %s)',
+    async alreadySynced => {
+      const { engine, vault, adapter, syncPush } = await createTestContext();
+      const path = 'notes/restored.md';
+      const data = new TextEncoder().encode('restored content');
+      adapter.seedFile(path, data);
+      await vault.importFile(path, path, {
+        name: 'restored.md',
+        tags: ['keep'],
+        syncState: 'synced',
+        remotePath: path,
+        bindingId: 'binding-1',
+      });
+      await vault.softDelete(path);
+      await engine.enqueuePush({ type: 'delete', relativePath: path });
+      const deleted = (await vault.getByPath(path))!;
+      if (alreadySynced) {
+        await engine.run({ direction: 'push' });
+        expect(await vault.getByPath(path)).toBeNull();
+        syncPush.mockClear();
+      }
+
+      const restored = await vault.restoreFile!(path, data, {
+        ...deleted,
+      });
+      await engine.enqueueRestore!(path);
+      expect(restored.deletedAt).toBeUndefined();
+      expect(restored.tags).toEqual(['keep']);
+      expect(await adapter.readFile(path)).toEqual(data);
+      await expect(vault.restoreFile!(path, data)).rejects.toThrow(
+        'File already exists',
+      );
+
+      const preview = await engine.preview();
+      expect(
+        preview.pendingPush
+          .filter(item => item.relativePath === path)
+          .map(item => item.action),
+      ).toEqual([alreadySynced ? 'upload' : 'update']);
+
+      const result = await engine.run({ direction: 'push' });
+      expect(result.errors).toHaveLength(0);
+      const pushedItems = syncPush.mock.calls[0]?.[0] as Array<{
+        action: string;
+        remotePath: string;
+      }>;
+      expect(pushedItems).toEqual([
+        expect.objectContaining({ action: 'upload', remotePath: path }),
+      ]);
+      expect((await vault.getByPath(path))?.deletedAt).toBeUndefined();
+    },
+  );
+
   it('run push uploads files synced to another binding', async () => {
     const adapter = new MemoryWorkspaceAdapter('desktop');
     await adapter.pickRoot();

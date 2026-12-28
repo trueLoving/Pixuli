@@ -9,7 +9,14 @@ import {
 import { redoDepth, undoDepth } from '@milkdown/kit/prose/history';
 import { Milkdown, MilkdownProvider, useEditor } from '@milkdown/react';
 import { useEffect, useRef, type RefObject } from 'react';
+import { $prose } from '@milkdown/kit/utils';
 import { applyNotesHistoryButtons } from './notesHistory';
+import {
+  createNoteSearchHighlightPlugin,
+  findSearchHighlightElement,
+  noteSearchHighlightKey,
+} from './notesSearchHighlight';
+import { normalizeSearchQuery } from './notesSearch';
 import {
   applyNotesToolbarOverflow,
   isApplyingNotesToolbarOverflow,
@@ -21,6 +28,7 @@ import '@milkdown/crepe/theme/frame.css';
 
 export type NotesCrepeEditorProps = {
   defaultMarkdown: string;
+  searchHighlight?: string;
   onMarkdownChange?: (markdown: string) => void;
   readonly?: boolean;
   placeholder?: string;
@@ -178,6 +186,7 @@ function trimTopBarToQuickLists(builder: TopBarGroupBuilder): void {
 
 function NotesCrepeEditorInner({
   defaultMarkdown,
+  searchHighlight = '',
   onMarkdownChange,
   readonly = false,
   placeholder,
@@ -274,6 +283,11 @@ function NotesCrepeEditorInner({
       },
     });
 
+    crepe.editor.use(
+      $prose(() =>
+        createNoteSearchHighlightPlugin(normalizeSearchQuery(searchHighlight)),
+      ),
+    );
     crepe.setReadonly(isPreview);
     crepe.on(listener => {
       listener.mounted(() => {
@@ -297,6 +311,36 @@ function NotesCrepeEditorInner({
     if (loading) return;
     crepeRef.current?.setReadonly(isPreview);
   }, [isPreview, loading]);
+
+  useEffect(() => {
+    if (loading) return;
+    const query = normalizeSearchQuery(searchHighlight);
+    try {
+      crepeRef.current?.editor.action(ctx => {
+        const view = ctx.get(editorViewCtx);
+        const current = noteSearchHighlightKey.getState(view.state);
+        if (current && current.query !== query) {
+          view.dispatch(
+            view.state.tr
+              .setMeta(noteSearchHighlightKey, query)
+              .setMeta('addToHistory', false),
+          );
+        }
+      });
+    } catch {
+      return;
+    }
+    if (!query) return;
+    const frame = window.requestAnimationFrame(() => {
+      const root = hostRef.current;
+      if (!root) return;
+      findSearchHighlightElement(root, query)?.scrollIntoView?.({
+        block: 'center',
+        inline: 'nearest',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [hostRef, loading, searchHighlight]);
 
   useEffect(() => {
     if (loading || isPreview) return;

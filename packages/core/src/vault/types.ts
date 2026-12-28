@@ -140,6 +140,12 @@ export interface LocalVault {
     data: Uint8Array,
   ): Promise<LocalAssetIndexEntry>;
   softDelete(relativePath: string): Promise<void>;
+  /** 撤销软删除；原路径已有其他文件时拒绝覆盖 */
+  restoreFile?(
+    relativePath: string,
+    data: Uint8Array,
+    previous?: LocalAssetIndexEntry,
+  ): Promise<LocalAssetIndexEntry>;
   /** 从索引移除并删除磁盘文件（同步路径归并等内部用途） */
   removeEntry(relativePath: string): Promise<void>;
   /** 列出已登记的空文件夹（及有文件的祖先由 index 派生） */
@@ -296,6 +302,8 @@ export interface SyncRunResult {
 
 export interface SyncEngine {
   enqueuePush(op: SyncPushOperation): Promise<void>;
+  /** 撤销删除后取消该路径尚未同步的删除操作，并加入上传队列 */
+  enqueueRestore?(relativePath: string): Promise<void>;
   getStatus(bindingId?: string): Promise<SyncStatusSummary>;
   /** 只读预览即将推/拉的路径清单（确认前展示） */
   preview(options?: SyncPreviewOptions): Promise<SyncPreview>;

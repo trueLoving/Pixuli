@@ -19,6 +19,7 @@ export const SIDEBAR_WIDTH_STORAGE_KEY =
 export const UI_PREFS_STORAGE_KEY = 'pixuli.plugin.ext.notes.ui.v1';
 export const UI_PREF_SIDEBAR_OPEN = 'ext.notes.sidebar.open';
 export const UI_PREF_SIDEBAR_WIDTH = 'ext.notes.sidebar.width';
+export const UI_PREF_EXPANDED_FOLDERS = 'ext.notes.tree.expanded';
 /** 最多保留的工作区条目数（超出丢弃最久未写入的） */
 export const UI_PREFS_MAX_WORKSPACES = 50;
 /** 默认比旧 16.5rem 更宽，长文件名少被截断 */
@@ -385,7 +386,7 @@ function readUiPref(workspaceKey: string | null, field: string): unknown {
 function writeUiPref(
   workspaceKey: string | null,
   field: string,
-  value: boolean | number,
+  value: boolean | number | Record<string, string[]>,
 ): void {
   if (!workspaceKey) return;
   try {
@@ -457,6 +458,76 @@ export function writeStoredSidebarWidth(
   px: number,
 ): void {
   writeUiPref(workspaceKey, UI_PREF_SIDEBAR_WIDTH, clampSidebarWidth(px));
+}
+
+function readExpandedFolderMap(
+  workspaceKey: string | null,
+): Record<string, string[]> {
+  const stored = readUiPref(workspaceKey, UI_PREF_EXPANDED_FOLDERS);
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+  const out: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(stored)) {
+    if (Array.isArray(value)) {
+      out[key] = value.filter(
+        (item): item is string => typeof item === 'string',
+      );
+    }
+  }
+  return out;
+}
+
+/** 本机按工作区和笔记根目录记忆展开的文件夹 */
+export function readStoredExpandedFolders(
+  workspaceKey: string | null,
+  root: string,
+): Set<string> {
+  const base = normalizeRoot(root);
+  const stored = readExpandedFolderMap(workspaceKey)[base] ?? [];
+  return new Set([base, ...stored.filter(path => isUnderRoot(base, path))]);
+}
+
+export function writeStoredExpandedFolders(
+  workspaceKey: string | null,
+  root: string,
+  expanded: ReadonlySet<string>,
+): void {
+  if (!workspaceKey) return;
+  const base = normalizeRoot(root);
+  const map = readExpandedFolderMap(workspaceKey);
+  const next = Array.from(expanded)
+    .filter(path => isUnderRoot(base, path))
+    .sort();
+  const previous = map[base];
+  if (
+    previous &&
+    previous.length === next.length &&
+    previous.every((path, index) => path === next[index])
+  ) {
+    return;
+  }
+  map[base] = next;
+  writeUiPref(workspaceKey, UI_PREF_EXPANDED_FOLDERS, map);
+}
+
+/** 展开笔记所在目录及其上级目录，保留其他已展开目录 */
+export function expandNoteParents(
+  previous: Set<string>,
+  root: string,
+  notePath: string,
+): Set<string> {
+  const base = normalizeRoot(root);
+  const parent = parentDirOfPath(notePath);
+  const next = new Set(previous);
+  next.add(base);
+  if (parent && isUnderRoot(base, parent)) {
+    const relative = base ? parent.slice(base.length + 1) : parent;
+    let cursor = base;
+    for (const part of relative.split('/').filter(Boolean)) {
+      cursor = cursor ? `${cursor}/${part}` : part;
+      next.add(cursor);
+    }
+  }
+  return next.size === previous.size ? previous : next;
 }
 
 export function textKey(name: string): string {
