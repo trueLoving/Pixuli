@@ -51,6 +51,7 @@ Pixuli/
 │   ├── plugin-kind-* /
 │   ├── plugin-feature-lan-share/  # @pixuli/feature-lan-share
 │   ├── plugin-feature-operation-log/  # @pixuli/feature-operation-log
+│   ├── plugin-ext-reader/ # @pixuli/ext-reader（外部安装，仅 Desktop / Mobile）
 │   └── plugin-ext-notes/  # @pixuli/ext-notes（外部安装，仅 Desktop / Mobile）
 ├── docs/                # guide · product · architecture
 ├── PLANS.md · DECISIONS.md · AGENTS.md

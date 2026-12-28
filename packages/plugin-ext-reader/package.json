@@ -1,0 +1,32 @@
+{
+  "name": "@pixuli/ext-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pixuli 外部阅读插件（Desktop / Mobile；自带 pdfjs，非内置）",
+  "license": "MIT",
+  "files": ["plugin", "README.md"],
+  "scripts": {
+    "build:plugin": "node ./scripts/build-plugin.mjs",
+    "test": "pnpm build:plugin && vitest run",
+    "test:watch": "vitest",
+    "pack:plugin": "pnpm build:plugin && node ../../app/tooling/scripts/pack-pixuli-plugin.mjs ./plugin"
+  },
+  "dependencies": {
+    "lucide-react": "^0.556.0",
+    "pdfjs-dist": "^4.10.38"
+  },
+  "devDependencies": {
+    "@pixuli/core": "workspace:*",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "esbuild": "^0.25.0",
+    "jsdom": "^25.0.1",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.0.0",
+    "vitest": "^2.1.8"
+  }
+}

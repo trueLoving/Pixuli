@@ -126,7 +126,8 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 `@pixuli/feature-lan-share`（Desk+Mobile，官方可选，默认关）；官方 **操作日志**
 = `@pixuli/feature-operation-log`（全平台，核心；App 经
 `PLUGIN_EVENT.operationLogAdd` 写入）。官方 **Gitee**
-为官方可选，默认关闭（`defaultEnabled: false`）。场景包（挂工作区会话）与商店、多页签实现均后置；Web 仍遵守 D2.9。
+为官方可选，默认关闭（`defaultEnabled: false`）。场景包（挂工作区会话）与商店、多页签实现均后置；Web 仍遵守 D2.9。阅读插件
+`@pixuli/ext-reader` 为第三方，仅 Desktop / Mobile 离线安装。
 
 与 [#126](https://github.com/trueLoving/Pixuli/issues/126) 同向。详见
 [docs/product.md](docs/product.md)、[docs/plugins-runtime.md](docs/plugins-runtime.md)。
@@ -139,7 +140,7 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 | ------------ | ------------ | -------------------------- | ---------------------------------------------- | --------------------------------------------------- |
 | **核心**     | 随 App 打包  | **不可关**（设置内仅展示） | 三端                                           | GitHub Storage、文件支持、操作日志                  |
 | **官方可选** | 随 App 打包  | 用户启停，**默认关**       | 三端（含 Web）；可经 `manifest.platforms` 收窄 | **Gitee Storage**；**局域网共享**（仅 Desk/Mobile） |
-| **第三方**   | 用户离线安装 | 用户启停，**安装后默认关** | **仅 Desktop + Mobile**（D2.9）                | `@pixuli/ext-notes` 等                              |
+| **第三方**   | 用户离线安装 | 用户启停，**安装后默认关** | **仅 Desktop + Mobile**（D2.9）                | `@pixuli/ext-notes`、`@pixuli/ext-reader` 等        |
 
 **代码与配置位置：**
 

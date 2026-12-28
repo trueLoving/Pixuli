@@ -186,6 +186,18 @@ Token 与连接配置仅存客户端。
 
 ---
 
+## 7.3 阅读（外部插件）
+
+- 包：`@pixuli/ext-reader`（`ext.reader`；仅 Desktop /
+  Mobile；第三方，安装后默认关）
+- 活动栏「阅读」列出当前工作区 PDF；阅读器、目录、全文搜索、书签与进度在包内
+- PDF 解析自维护 `pdfjs-dist`，不依赖
+  `@pixuli/kind-pdf`；库内预览仍由核心文件插件负责
+- 进度 / 书签按工作区写入 `.pixuli/plugins/ext.reader/data.json`（永不同步）
+- 原文件只读；添加文档仍走资源库
+
+---
+
 ## 8. 发版
 
 | 规则   | 说明                                                               |
