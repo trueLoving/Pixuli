@@ -13,6 +13,7 @@ export default defineWorkspace([
   './packages/plugin-feature-operation-log/vitest.config.ts',
   './packages/plugin-ext-reader/vitest.config.ts',
   './packages/plugin-ext-notes/vitest.config.ts',
+  './packages/plugin-ext-graph/vitest.config.ts',
   './examples/plugin-example-kind/vitest.config.ts',
   // app - jsdom 环境（含内联 UI）
   './app/vitest.config.ts',

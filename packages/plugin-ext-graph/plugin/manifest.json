@@ -1,0 +1,8 @@
+{
+  "id": "ext.graph",
+  "name": "Graph",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["feature"],
+  "platforms": ["desktop", "mobile"]
+}
