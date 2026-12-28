@@ -35,6 +35,7 @@ packages/plugin-feature-lan-share/ → @pixuli/feature-lan-share
 packages/plugin-feature-operation-log/ → @pixuli/feature-operation-log
 packages/plugin-ext-reader/ → @pixuli/ext-reader（外部安装，仅 Desktop / Mobile）
 packages/plugin-ext-notes/ → @pixuli/ext-notes（外部安装，仅 Desktop / Mobile）
+packages/plugin-ext-graph/ → @pixuli/ext-graph（外部安装，仅 Desktop / Mobile）
 ```
 
 连接 UI：`@pixuli/storage-github/ui`、`@pixuli/storage-gitee/ui`（各自维护，无共享 git-ui 包）。
@@ -57,6 +58,8 @@ packages/plugin-ext-notes/ → @pixuli/ext-notes（外部安装，仅 Desktop / 
   自声明）；`@pixuli/feature-operation-log`（Activity；经
   `PLUGIN_EVENT.operationLogAdd` 写入 / `app.downloadTextFile` 导出）
 - 外部阅读：`@pixuli/ext-reader`（Activity；库内 PDF 阅读，自维护 pdfjs；仅 Desktop
+  / Mobile）
+- 外部图谱：`@pixuli/ext-graph`（Activity；宿主只挂页面，节点与关系由插件实现；仅Desktop
   / Mobile）
 - 激活存储：`storageType` + `storageConfig`（非 github/gitee 双轨）
 - 说明：[docs/plugins-runtime.md](docs/plugins-runtime.md)
