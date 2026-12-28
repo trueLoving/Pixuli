@@ -1,0 +1,8 @@
+{
+  "id": "ext.reader",
+  "name": "Reader",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["feature"],
+  "platforms": ["desktop", "mobile"]
+}

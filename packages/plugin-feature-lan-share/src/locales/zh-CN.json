@@ -14,6 +14,8 @@
   "tokenRotated": "已更换访问口令（请重新复制链接）",
   "statusRunning": "共享中",
   "statusStopped": "未开启",
+  "idleTitle": "开启后即可扫码连接",
+  "idleHint": "同一 Wi‑Fi 下的手机可用浏览器浏览并下载；整理与删除仍在各自本机库完成。",
   "token": "口令",
   "urls": "访问链接",
   "qrTitle": "扫码连接",
@@ -42,6 +44,10 @@
   "importCount": "将导入 {{count}} 个文件",
   "importMore": "还有 {{count}} 个…",
   "importTarget": "导入到文件夹",
+  "settingsImportTitle": "导入偏好",
+  "settingsImportLead": "导入转移包时默认使用的文件夹与重名策略，仅对当前工作区生效。",
+  "settingsNeedsWorkspace": "未打开工作区，暂时无法修改。",
+  "settingsRootFolder": "工作区根目录",
   "importStrategy": "导入策略",
   "importStrategy_skip": "跳过同名",
   "importStrategyHint_skip": "目标已有同名文件时保留本机文件，只写入新路径。",
@@ -55,6 +61,5 @@
   "importConfirmReplace": "清空并导入",
   "importing": "正在导入…",
   "importDone": "已导入 {{imported}} 个（跳过 {{skipped}}，失败 {{failed}}，清空 {{removed}}）",
-  "importFailed": "导入转移包失败",
-  "menuLabel": "局域网共享"
+  "importFailed": "导入转移包失败"
 }

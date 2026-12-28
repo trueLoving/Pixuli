@@ -8,12 +8,14 @@ import {
   mobileExists,
   mobileListFiles,
   mobileReadFile,
+  mobileRemoveDir,
   mobileWriteFile,
   parseMobileRootPath,
 } from './mobileWorkspaceFs';
 import {
   formatMobileSafRootPath,
   parseMobileSafRootPath,
+  safCopyFile,
   safDeleteFile,
   safExists,
   safGetDisplayName,
@@ -21,6 +23,7 @@ import {
   safListFiles,
   safPickDirectory,
   safReadFile,
+  safRemoveDir,
   safWriteFile,
 } from './safWorkspaceFs';
 
@@ -182,6 +185,40 @@ export class MobileWorkspaceAdapter implements WorkspaceAdapter {
       return;
     }
     await mobileDeleteFile(this.requireWorkspaceId(), relativePath);
+  }
+
+  async copyFile(
+    fromRelativePath: string,
+    toRelativePath: string,
+  ): Promise<void> {
+    if (this.backend === 'saf') {
+      await safCopyFile(
+        await this.requireSafTreeUri(),
+        fromRelativePath,
+        toRelativePath,
+      );
+      return;
+    }
+    const data = await mobileReadFile(
+      this.requireWorkspaceId(),
+      fromRelativePath,
+    );
+    await mobileWriteFile(this.requireWorkspaceId(), toRelativePath, data);
+  }
+
+  async removeDir(relativePath: string): Promise<void> {
+    if (this.backend === 'saf') {
+      const startedAt = Date.now();
+      console.info('[pixuli.sync] checkpoint.clearMode saf-removeDir-native', {
+        relativePath,
+      });
+      await safRemoveDir(await this.requireSafTreeUri(), relativePath);
+      console.info('[pixuli.sync] checkpoint.clearMode saf-removeDir-done', {
+        ms: Date.now() - startedAt,
+      });
+      return;
+    }
+    await mobileRemoveDir(this.requireWorkspaceId(), relativePath);
   }
 
   async listFiles(

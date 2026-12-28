@@ -9,7 +9,6 @@ import './SettingsActivityBarPanel.css';
 const LABEL_KEYS: Record<string, string> = {
   library: 'sidebar.library',
   sync: 'sidebar.sync',
-  keyboard: 'sidebar.keyboardShortcuts',
   workspaces: 'workspace.manageExplorer',
   settings: 'settings.title',
 };

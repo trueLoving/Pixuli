@@ -10,6 +10,11 @@ import {
 } from '../syncIgnore';
 import { intentFromEntry } from '../syncApply';
 import { WORKSPACE_PATHS } from '../paths';
+import {
+  readWorkspaceSettings,
+  writeWorkspaceSettings,
+} from '../workspaceSettings';
+import { parseUserSettings } from '../../settings';
 import type { LocalAssetIndexEntry } from '../types';
 
 function entry(
@@ -63,7 +68,7 @@ describe('syncIgnore', () => {
     ).toBe(2);
   });
 
-  it('reads and writes sync-ignore.json under .pixuli', async () => {
+  it('reads and writes sync.ignorePatterns in .pixuli/settings.json', async () => {
     const adapter = new MemoryWorkspaceAdapter('desktop');
     await adapter.pickRoot();
     const vault = createLocalVault(adapter);
@@ -75,7 +80,24 @@ describe('syncIgnore', () => {
       '*.psd',
       'private/**',
     ]);
-    expect(await adapter.exists(WORKSPACE_PATHS.syncIgnore)).toBe(true);
+    expect(await adapter.exists(WORKSPACE_PATHS.settings)).toBe(true);
+    const raw = new TextDecoder().decode(
+      await adapter.readFile(WORKSPACE_PATHS.settings),
+    );
+    expect(raw).toContain('sync.ignorePatterns');
+
+    await writeWorkspaceSettings(
+      adapter,
+      parseUserSettings({
+        schemaVersion: 1,
+        'library.viewMode': 'list',
+        'sync.ignorePatterns': ['*.psd'],
+      }),
+    );
+    await writeSyncIgnorePatterns(adapter, ['private/**']);
+    expect(await readSyncIgnorePatterns(adapter)).toEqual(['private/**']);
+    const next = await readWorkspaceSettings(adapter);
+    expect(next['library.viewMode']).toBe('list');
   });
 
   it('intentFromEntry skips ignored paths', () => {

@@ -122,9 +122,43 @@ export class GitHubStorageProvider
     }
   }
 
-  /** 工作区相对路径 → 仓库内完整路径（configRoot + relative） */
+  /** 工作区相对路径 → 仓库内完整路径（configRoot + relative；NFC，避免 macOS NFD） */
   private joinRemotePath(relativePath: string): string {
-    return joinConfigRoot(this.config.path, relativePath);
+    return joinConfigRoot(this.config.path, relativePath).normalize('NFC');
+  }
+
+  /** Contents API：按段 encode，保留 `/` 分隔 */
+  private encodeContentPath(repoPath: string): string {
+    return repoPath
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '')
+      .split('/')
+      .map(segment => encodeURIComponent(segment))
+      .join('/');
+  }
+
+  private formatGitHubError(status: number, errorData: unknown): string {
+    const record =
+      errorData && typeof errorData === 'object'
+        ? (errorData as Record<string, unknown>)
+        : null;
+    const message =
+      typeof record?.message === 'string' && record.message
+        ? record.message
+        : `GitHub API error: ${status}`;
+    const errors = Array.isArray(record?.errors)
+      ? record.errors
+          .map(item => {
+            if (!item || typeof item !== 'object') return String(item);
+            const entry = item as Record<string, unknown>;
+            return [entry.resource, entry.field, entry.code, entry.message]
+              .filter(Boolean)
+              .join(' ');
+          })
+          .filter(Boolean)
+          .join('; ')
+      : '';
+    return errors ? `${message} (${errors})` : message;
   }
 
   getRawUrl(path: string): string {
@@ -136,7 +170,7 @@ export class GitHubStorageProvider
   async downloadRemoteFile(remotePath: string): Promise<Uint8Array> {
     this.assertConfigured();
     const filePath = this.joinRemotePath(remotePath);
-    const endpoint = `/repos/${this.config.owner}/${this.config.repo}/contents/${filePath}?ref=${encodeURIComponent(this.config.branch)}`;
+    const endpoint = `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(filePath)}?ref=${encodeURIComponent(this.config.branch)}`;
     const url = `${this.baseUrl}${endpoint}`;
     const response = await this.fetchFn(url, {
       headers: {
@@ -297,9 +331,7 @@ export class GitHubStorageProvider
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(
-        errorData.message || `GitHub API error: ${response.status}`,
-      );
+      throw new Error(this.formatGitHubError(response.status, errorData));
     }
 
     return response.json();
@@ -337,7 +369,7 @@ export class GitHubStorageProvider
   ): Promise<string | undefined> {
     try {
       const existingFile = await this.makeGitHubRequest(
-        `/repos/${this.config.owner}/${this.config.repo}/contents/${filePath}?ref=${this.config.branch}`,
+        `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(filePath)}?ref=${encodeURIComponent(this.config.branch)}`,
       );
       if (Array.isArray(existingFile)) {
         return undefined;
@@ -382,7 +414,7 @@ export class GitHubStorageProvider
 
     // 调用 GitHub API 上传文件
     const response = await this.makeGitHubRequest(
-      `/repos/${this.config.owner}/${this.config.repo}/contents/${filePath}`,
+      `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(filePath)}`,
       {
         method: 'PUT',
         body: JSON.stringify(requestBody),
@@ -506,7 +538,7 @@ export class GitHubStorageProvider
       let fileInfo: { sha: string };
       try {
         fileInfo = await this.makeGitHubRequest(
-          `/repos/${this.config.owner}/${this.config.repo}/contents/${filePath}?ref=${this.config.branch}`,
+          `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(filePath)}?ref=${encodeURIComponent(this.config.branch)}`,
         );
       } catch (error) {
         const errorMessage =
@@ -525,7 +557,7 @@ export class GitHubStorageProvider
 
       // 删除文件
       await this.makeGitHubRequest(
-        `/repos/${this.config.owner}/${this.config.repo}/contents/${filePath}`,
+        `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(filePath)}`,
         {
           method: 'DELETE',
           body: JSON.stringify({
@@ -570,7 +602,7 @@ export class GitHubStorageProvider
     const filePath = this.joinRemotePath(relativePath);
     try {
       const existingFile = await this.makeGitHubRequest(
-        `/repos/${this.config.owner}/${this.config.repo}/contents/${filePath}?ref=${this.config.branch}`,
+        `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(filePath)}?ref=${encodeURIComponent(this.config.branch)}`,
       );
       if (
         Array.isArray(existingFile) ||
@@ -615,7 +647,7 @@ export class GitHubStorageProvider
       requestBody.sha = existingSha;
     }
     await this.makeGitHubRequest(
-      `/repos/${this.config.owner}/${this.config.repo}/contents/${filePath}`,
+      `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(filePath)}`,
       {
         method: 'PUT',
         body: JSON.stringify(requestBody),
@@ -639,6 +671,23 @@ export class GitHubStorageProvider
   ): Promise<void> {
     const manifestPath = getDirManifestRelativePath(dirPath);
     const existing = await this.readRepoJsonFile(manifestPath);
+    // 子目录清空后删掉 manifest，否则远端目录残留，拉取会把文件夹带回来
+    if (dirPath && Object.keys(manifest.files).length === 0) {
+      if (existing) {
+        await this.makeGitHubRequest(
+          `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(this.joinRemotePath(manifestPath))}`,
+          {
+            method: 'DELETE',
+            body: JSON.stringify({
+              message: `Delete metadata manifest: ${summary}`,
+              sha: existing.sha,
+              branch: this.config.branch,
+            }),
+          },
+        );
+      }
+      return;
+    }
     await this.writeRepoJsonFile(
       manifestPath,
       manifest,
@@ -705,7 +754,7 @@ export class GitHubStorageProvider
   ): Promise<Array<{ remotePath: string; item: any }>> {
     const dirPath = this.joinRemotePath(dirRelative);
     const response = await this.makeGitHubRequest(
-      `/repos/${this.config.owner}/${this.config.repo}/contents/${dirPath}?ref=${this.config.branch}`,
+      `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(dirPath)}?ref=${encodeURIComponent(this.config.branch)}`,
     );
     if (!Array.isArray(response)) {
       return [];
@@ -750,7 +799,7 @@ export class GitHubStorageProvider
         imageEntries = await this.collectImageFilesFromTree();
       } else {
         const response = await this.makeGitHubRequest(
-          `/repos/${this.config.owner}/${this.config.repo}/contents/${this.joinRemotePath('')}?ref=${this.config.branch}`,
+          `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(this.joinRemotePath(''))}?ref=${encodeURIComponent(this.config.branch)}`,
         );
         imageEntries = (Array.isArray(response) ? response : [])
           .filter(
@@ -1042,7 +1091,7 @@ export class GitHubStorageProvider
     let response: unknown;
     try {
       response = await this.makeGitHubRequest(
-        `/repos/${this.config.owner}/${this.config.repo}/contents/${dirPath}?ref=${this.config.branch}`,
+        `/repos/${this.config.owner}/${this.config.repo}/contents/${this.encodeContentPath(dirPath)}?ref=${encodeURIComponent(this.config.branch)}`,
       );
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
@@ -1160,23 +1209,50 @@ export class GitHubStorageProvider
     if (items.length === 0) {
       return;
     }
-    const committed = await commitSyncPush(
-      this.gitTransport(),
-      {
-        owner: this.config.owner,
-        repo: this.config.repo,
-        branch: this.config.branch,
-      },
-      items,
-      {
-        toRepoPath: path => this.joinRemotePath(path),
-        readManifest: dir => this.loadDirManifest(dir),
-      },
-    );
-    if (committed) {
-      return;
+    const startedAt = Date.now();
+    console.info(`[pixuli.sync] github.syncPush.start items=${items.length}`);
+    try {
+      const committed = await commitSyncPush(
+        this.gitTransport(),
+        {
+          owner: this.config.owner,
+          repo: this.config.repo,
+          branch: this.config.branch,
+        },
+        items,
+        {
+          toRepoPath: path => this.joinRemotePath(path),
+          readManifest: dir => this.loadDirManifest(dir),
+        },
+      );
+      if (committed) {
+        console.info(
+          `[pixuli.sync] github.syncPush.gitData ${Date.now() - startedAt}ms`,
+          { items: items.length },
+        );
+        return;
+      }
+      console.info(
+        `[pixuli.sync] github.syncPush.gitDataSkipped ${Date.now() - startedAt}ms`,
+        { items: items.length },
+      );
+    } catch (error) {
+      // 批量 Git Data 失败（如中文路径 / 删不存在文件 422）时退回 Contents API
+      this.logger.warn(
+        'Git Data syncPush failed; falling back to sequential Contents API:',
+        error,
+      );
+      console.info(
+        `[pixuli.sync] github.syncPush.fallback ${Date.now() - startedAt}ms`,
+        { items: items.length },
+      );
     }
+    const sequentialStartedAt = Date.now();
     await this.syncPushSequential(items);
+    console.info(
+      `[pixuli.sync] github.syncPush.sequential ${Date.now() - sequentialStartedAt}ms`,
+      { items: items.length, totalMs: Date.now() - startedAt },
+    );
   }
 
   private async syncPushSequential(items: SyncPushItem[]): Promise<void> {

@@ -45,6 +45,23 @@ export class DesktopWorkspaceAdapter implements WorkspaceAdapter {
     await assertWorkspaceAPI().deleteFile(relativePath);
   }
 
+  async copyFile(
+    fromRelativePath: string,
+    toRelativePath: string,
+  ): Promise<void> {
+    const api = assertWorkspaceAPI();
+    if (typeof api.copyFile === 'function') {
+      await api.copyFile(fromRelativePath, toRelativePath);
+      return;
+    }
+    const data = await api.readFile(fromRelativePath);
+    await api.writeFile(toRelativePath, data);
+  }
+
+  async removeDir(relativePath: string): Promise<void> {
+    await assertWorkspaceAPI().removeDir(relativePath);
+  }
+
   async listFiles(
     relativeDir: string,
     options?: { recursive?: boolean },

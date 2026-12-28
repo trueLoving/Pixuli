@@ -9,6 +9,7 @@ const KEY_LABELS: Record<string, string> = {
   ArrowRight: '→',
   ',': ',',
   '/': '/',
+  '?': '?',
 };
 
 function keyLabel(key: string): string {
@@ -44,7 +45,7 @@ export function formatShortcutChord(
 export interface ShortcutHelpRow {
   description: string;
   category: string;
-  /** 展示用组合键，如「⌘K / Ctrl+K」或「F5」 */
+  /** 展示用组合键，如「⌘K / Ctrl+K」或「?」 */
   chord: string;
 }
 

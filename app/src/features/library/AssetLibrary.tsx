@@ -17,7 +17,6 @@ import {
   nextSelectedIds,
   pruneSelectedIds,
 } from '@/features/library/utils/librarySelection';
-import { BrandPixelMark } from '@/ui/brand/BrandPixelMark';
 import {
   getVirtualWindow,
   LIBRARY_ROW_HEIGHT,
@@ -26,11 +25,17 @@ import { AssetLibraryStatusBar } from './AssetLibraryStatusBar';
 import { sumListedFileSize } from './libraryListStats';
 import { SelectionActionBar } from './SelectionActionBar';
 import { AssetLibraryContextMenu } from './AssetLibraryContextMenu';
+import { AssetLibraryDropHint } from './AssetLibraryDropHint';
 import { AssetLibraryEmptyState } from './AssetLibraryEmptyState';
+import { AssetLibraryLoadingState } from './AssetLibraryLoadingState';
+import { AssetLibraryPullPlaceholder } from './AssetLibraryPullPlaceholder';
+import { AssetLibrarySearchScopeBanner } from './AssetLibrarySearchScopeBanner';
 import { AssetLibraryTable } from './AssetLibraryTable';
 import { AssetLibraryToolbar } from './AssetLibraryToolbar';
 import { LibraryFolderNav } from './LibraryFolderNav';
+import { FolderPullBanner } from './FolderPullBanner';
 import { LibrarySearchOverlay } from './LibrarySearchOverlay';
+import { normalizeFolderSyncKey } from '@/features/workspace/folderSyncUi';
 import { getPlatform } from '@/platforms/platform';
 import { startPluginRuntime } from '@/plugins/runtime';
 import { uiRegistry } from '@/plugins/uiRegistry';
@@ -448,10 +453,16 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
   );
   const indexPaths = useWorkspaceStore(state => state.indexPaths);
   const localFolders = useWorkspaceStore(state => state.localFolders);
+  const folderPull = useWorkspaceStore(state => state.folderPull);
+  const retryFolderPull = useWorkspaceStore(state => state.retryFolderPull);
   const createLocalFolder = useWorkspaceStore(state => state.createLocalFolder);
   const workspaceMode = useWorkspaceStore(state => state.mode);
   const localWorkspaceActive =
     isWorkspaceAvailable() && workspaceMode === 'local';
+  const folderKey = normalizeFolderSyncKey(selectedFolderPath);
+  const activeFolderPull =
+    folderPull && folderPull.folderKey === folderKey ? folderPull : null;
+  const folderPulling = activeFolderPull?.status === 'pulling';
 
   const handleEmptyAddFiles = useCallback(() => {
     uploadButtonRef.current?.open();
@@ -485,8 +496,15 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
   const searchActive = Boolean(search?.searchQuery?.trim());
   const canGoUp = Boolean(normalizeLibraryFolderPath(selectedFolderPath));
   const showFolders =
-    !loading && !searchActive && (childFolders.length > 0 || canGoUp);
-  const showEmpty = !loading && files.length === 0 && childFolders.length === 0;
+    !loading &&
+    !folderPulling &&
+    !searchActive &&
+    (childFolders.length > 0 || canGoUp);
+  const showEmpty =
+    !loading &&
+    !folderPulling &&
+    files.length === 0 &&
+    childFolders.length === 0;
   const isFilteredEmpty = showEmpty && Boolean(search?.searchQuery);
 
   /** 进入多选或列表变化时维护键盘焦点；退出时清空 */
@@ -833,28 +851,7 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
         />
       ) : null}
 
-      {search?.searchQuery && search.canSearchInAll ? (
-        <div
-          className="asset-library-search-scope"
-          role="status"
-          aria-live="polite"
-        >
-          <span>
-            {search.searchScope === 'workspace'
-              ? t('image.library.searchScopeAll')
-              : t('image.library.searchScopeFolder')}
-          </span>
-          {search.searchScope === 'workspace' && search.onSearchInFolder ? (
-            <button
-              type="button"
-              className="asset-library-search-scope-btn"
-              onClick={search.onSearchInFolder}
-            >
-              {t('image.library.searchInFolder')}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {search ? <AssetLibrarySearchScopeBanner search={search} t={t} /> : null}
 
       <div
         className={`asset-library-content${libraryDragOver ? ' is-drag-over' : ''}${showStatusBar ? ' has-status-bar' : ''}${showFolders && files.length > 0 ? ' has-folders' : ''}`}
@@ -863,10 +860,20 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
         onDragLeave={handleLibraryDragLeave}
         onDrop={handleLibraryDrop}
       >
-        {libraryDragOver ? (
-          <div className="asset-library-drop-hint" aria-hidden>
-            {t('image.upload.dragActive')}
-          </div>
+        {libraryDragOver ? <AssetLibraryDropHint t={t} /> : null}
+        {activeFolderPull ? (
+          <FolderPullBanner
+            state={activeFolderPull}
+            t={t}
+            onRetry={() => {
+              void (async () => {
+                await retryFolderPull(selectedFolderPath);
+                await useAssetStore.getState().loadAssets({
+                  folderPath: selectedFolderPath,
+                });
+              })();
+            }}
+          />
         ) : null}
         <LibraryFolderNav
           currentPath={selectedFolderPath}
@@ -883,13 +890,10 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
           }}
           onOpenFolder={setSelectedFolderPath}
         />
-        {loading && files.length === 0 && !showFolders ? (
-          <div className="asset-library-loading" aria-busy="true">
-            <BrandPixelMark variant="loading" size={72} />
-            <p className="mt-3 text-sm text-gray-500">
-              {t('image.library.loading')}
-            </p>
-          </div>
+        {folderPulling && files.length === 0 ? (
+          <AssetLibraryPullPlaceholder />
+        ) : loading && files.length === 0 && !showFolders ? (
+          <AssetLibraryLoadingState t={t} />
         ) : showEmpty ? (
           <AssetLibraryEmptyState
             isFilteredEmpty={isFilteredEmpty}

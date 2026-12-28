@@ -45,10 +45,7 @@ export async function openPdfDocument(
 
   if (path && readFile && localOk) {
     const bytes = await readFile(path);
-    const data = bytes.buffer.slice(
-      bytes.byteOffset,
-      bytes.byteOffset + bytes.byteLength,
-    );
+    const data = new Uint8Array(bytes).buffer;
     return pdfjs.getDocument({
       data,
       isEvalSupported: false,

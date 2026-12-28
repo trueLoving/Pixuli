@@ -1,5 +1,7 @@
+import type { PluginDownloadDestination } from '@pixuli/core/plugin-runtime';
 import { create } from 'zustand';
 import { getLogService } from './logService';
+import { requireOperationLogPluginApp } from './pluginApp';
 import type {
   LogActionType,
   LogQueryOptions,
@@ -41,7 +43,7 @@ interface LogState {
   exportToFile: (
     format: 'json' | 'csv',
     options?: LogQueryOptions,
-  ) => Promise<void>;
+  ) => Promise<PluginDownloadDestination>;
 }
 
 const getService = () => getLogService();
@@ -145,19 +147,14 @@ export const useLogStore = create<LogState>((set, get) => ({
           : get().exportToCSV(options);
       const extension = format === 'json' ? 'json' : 'csv';
       const mimeType = format === 'json' ? 'application/json' : 'text/csv';
-
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const fileName = `pixuli-logs-${timestamp}.${extension}`;
 
-      const blob = new Blob([content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      return await requireOperationLogPluginApp().downloadTextFile({
+        name: fileName,
+        content,
+        mimeType,
+      });
     } catch (error) {
       console.error('Failed to export logs:', error);
       throw error;

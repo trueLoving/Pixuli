@@ -12,6 +12,8 @@ export enum LogActionType {
   CONFIG_CHANGE = 'config_change',
   BATCH_UPLOAD = 'batch_upload',
   BATCH_DELETE = 'batch_delete',
+  /** 显式同步（推/拉）摘要 */
+  SYNC = 'sync',
 }
 
 export enum LogStatus {

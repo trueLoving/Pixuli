@@ -2,7 +2,6 @@ import {
   clearActiveStorageSession,
   loadActiveStorageSession,
   saveActiveStorageSession,
-  type ActiveStorageSession,
 } from '@/features/settings/config/storageSession';
 import {
   createConfiguredStorageProvider,
@@ -64,12 +63,4 @@ export function persistActiveSession(
 
 export function clearPersistedActiveSession(): void {
   clearActiveStorageSession();
-}
-
-export function toActiveSession(
-  pluginId: string | null,
-  config: StorageProviderConfig | null,
-): ActiveStorageSession | null {
-  if (!pluginId || !config) return null;
-  return { pluginId, config };
 }

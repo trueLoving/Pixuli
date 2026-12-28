@@ -9,20 +9,24 @@ const brands: Record<BrandLocale, BrandCopy> = {
   'en-US': enBrand.brand,
 };
 
-const LOCALE_STORAGE_KEY = 'i18nextLng';
+/** 用户层 settings hydrate 后覆盖；loading 文案优先用此值 */
+let bootLocaleOverride: BrandLocale | null = null;
 
-/** React 挂载前解析语言（与 i18next localStorage 键一致） */
-export function resolveBootLocale(): BrandLocale {
-  try {
-    const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (stored?.startsWith('en')) return 'en-US';
-    if (stored?.startsWith('zh')) return 'zh-CN';
-  } catch {
-    // localStorage 不可用
-  }
+export function setBootLocale(locale: BrandLocale): void {
+  bootLocaleOverride = locale;
+}
+
+/** 仅按系统 / navigator 探测（不读旧 i18nextLng） */
+export function detectNavigatorLocale(): BrandLocale {
   const nav = typeof navigator !== 'undefined' ? navigator.language : '';
   if (nav.toLowerCase().startsWith('en')) return 'en-US';
   return 'zh-CN';
+}
+
+/** React 挂载前解析语言 */
+export function resolveBootLocale(): BrandLocale {
+  if (bootLocaleOverride) return bootLocaleOverride;
+  return detectNavigatorLocale();
 }
 
 export function getBrandCopy(locale?: BrandLocale): BrandCopy {

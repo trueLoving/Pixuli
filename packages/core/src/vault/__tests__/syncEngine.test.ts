@@ -83,6 +83,46 @@ describe('createSyncEngine', () => {
     expect(entry?.syncState).toBe('synced');
   });
 
+  it('preview lists pending push items without pushing', async () => {
+    const { engine, vault, syncPush } = await createTestContext();
+    await vault.importFile(new Uint8Array([1, 2, 3]), 'images/a.jpg', {
+      syncState: 'local-only',
+    });
+
+    const preview = await engine.preview({ direction: 'push' });
+    expect(preview.pendingPush).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          relativePath: 'images/a.jpg',
+          action: 'upload',
+        }),
+      ]),
+    );
+    expect(syncPush).not.toHaveBeenCalled();
+  });
+
+  it('run reports onProgress for push', async () => {
+    const { engine, vault } = await createTestContext();
+    await vault.importFile(new Uint8Array([1, 2, 3]), 'images/a.jpg', {
+      syncState: 'local-only',
+    });
+    const events: Array<{ phase: string; completed: number; total: number }> =
+      [];
+    await engine.run({
+      direction: 'push',
+      onProgress: event => {
+        events.push({
+          phase: event.phase,
+          completed: event.completed,
+          total: event.total,
+        });
+      },
+    });
+    expect(events.some(e => e.phase === 'negotiate')).toBe(true);
+    expect(events.some(e => e.phase === 'push' && e.total >= 1)).toBe(true);
+    expect(events.some(e => e.phase === 'push' && e.completed >= 1)).toBe(true);
+  });
+
   it('run push leaves already synced entries on the remote', async () => {
     const { engine, vault, syncPush } = await createTestContext();
     await vault.importFile(new Uint8Array([1, 2, 3]), 'images/a.jpg', {
@@ -423,6 +463,60 @@ describe('createSyncEngine', () => {
     expect(await vault.list({ includeDeleted: true })).toHaveLength(0);
   });
 
+  it.each([false, true])(
+    'restores a deleted file and uploads it (deletion already synced: %s)',
+    async alreadySynced => {
+      const { engine, vault, adapter, syncPush } = await createTestContext();
+      const path = 'notes/restored.md';
+      const data = new TextEncoder().encode('restored content');
+      adapter.seedFile(path, data);
+      await vault.importFile(path, path, {
+        name: 'restored.md',
+        tags: ['keep'],
+        syncState: 'synced',
+        remotePath: path,
+        bindingId: 'binding-1',
+      });
+      await vault.softDelete(path);
+      await engine.enqueuePush({ type: 'delete', relativePath: path });
+      const deleted = (await vault.getByPath(path))!;
+      if (alreadySynced) {
+        await engine.run({ direction: 'push' });
+        expect(await vault.getByPath(path)).toBeNull();
+        syncPush.mockClear();
+      }
+
+      const restored = await vault.restoreFile!(path, data, {
+        ...deleted,
+      });
+      await engine.enqueueRestore!(path);
+      expect(restored.deletedAt).toBeUndefined();
+      expect(restored.tags).toEqual(['keep']);
+      expect(await adapter.readFile(path)).toEqual(data);
+      await expect(vault.restoreFile!(path, data)).rejects.toThrow(
+        'File already exists',
+      );
+
+      const preview = await engine.preview();
+      expect(
+        preview.pendingPush
+          .filter(item => item.relativePath === path)
+          .map(item => item.action),
+      ).toEqual([alreadySynced ? 'upload' : 'update']);
+
+      const result = await engine.run({ direction: 'push' });
+      expect(result.errors).toHaveLength(0);
+      const pushedItems = syncPush.mock.calls[0]?.[0] as Array<{
+        action: string;
+        remotePath: string;
+      }>;
+      expect(pushedItems).toEqual([
+        expect.objectContaining({ action: 'upload', remotePath: path }),
+      ]);
+      expect((await vault.getByPath(path))?.deletedAt).toBeUndefined();
+    },
+  );
+
   it('run push uploads files synced to another binding', async () => {
     const adapter = new MemoryWorkspaceAdapter('desktop');
     await adapter.pickRoot();
@@ -598,6 +692,160 @@ describe('createSyncEngine', () => {
     );
     expect((await vault.getByPath('images/a.jpg'))?.syncState).toBe('synced');
     expect(await engine.listDirtyFolders()).not.toContain('images');
+  });
+
+  it('pullMode all-dirty pulls nested folders without entering them', async () => {
+    const adapter = new MemoryWorkspaceAdapter('desktop');
+    await adapter.pickRoot();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+    await vault.importFile(
+      new File([new Uint8Array([9])], 'keep.jpg', { type: 'image/jpeg' }),
+      'keep.jpg',
+      { syncState: 'synced' },
+    );
+    const remoteBytes = new Uint8Array([1, 2, 3]);
+    const pullCalls: string[] = [];
+    const tree = {
+      version: 1 as const,
+      revision: 'tree-all-dirty',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+      folders: {
+        '': { revision: 'r0', updatedAt: '2026-01-02T00:00:00.000Z' },
+        images: { revision: 'r1', updatedAt: '2026-01-02T00:00:00.000Z' },
+        'images/trip': {
+          revision: 'r2',
+          updatedAt: '2026-01-02T00:00:00.000Z',
+        },
+      },
+    };
+    const provider = createMockSyncProvider({
+      readSyncTree: async () => tree,
+      syncPull: async options => {
+        pullCalls.push(options?.pathPrefix ?? '');
+        if (options?.pathPrefix === 'images/trip') {
+          return {
+            items: [
+              {
+                remotePath: 'images/trip/a.jpg',
+                action: 'add' as const,
+                metadata: {
+                  name: 'a.jpg',
+                  updatedAt: '2026-01-02T00:00:00.000Z',
+                  url: 'https://example.test/images/trip/a.jpg',
+                },
+              },
+            ],
+            folderKeys: [],
+          };
+        }
+        if (options?.pathPrefix === 'images') {
+          return { items: [], folderKeys: ['images/trip'] };
+        }
+        return { items: [], folderKeys: ['images'] };
+      },
+      downloadRemoteFile: async () => remoteBytes,
+    });
+    const engine = createSyncEngine({
+      vault,
+      getBindings: () => [{ bindingId: 'binding-1', provider }],
+    });
+
+    const result = await engine.run({
+      direction: 'pull',
+      pullMode: 'all-dirty',
+      pathPrefix: '',
+    });
+    expect(result.pulled).toBe(1);
+    expect(result.dirtyFolders).toEqual([]);
+    expect((await vault.getByPath('keep.jpg'))?.relativePath).toBe('keep.jpg');
+    expect((await vault.getByPath('images/trip/a.jpg'))?.syncState).toBe(
+      'synced',
+    );
+    expect(pullCalls).toEqual(['', 'images', 'images/trip']);
+  });
+
+  it('push removes a locally deleted folder from the remote tree so pull does not recreate it', async () => {
+    const adapter = new MemoryWorkspaceAdapter('desktop');
+    await adapter.pickRoot();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+    let remoteTree = {
+      version: 1 as const,
+      revision: 'tree-1',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      folders: {
+        '': { revision: 'r0', updatedAt: '2026-01-01T00:00:00.000Z' },
+        empty: { revision: 'r1', updatedAt: '2026-01-01T00:00:00.000Z' },
+        keep: { revision: 'r2', updatedAt: '2026-01-01T00:00:00.000Z' },
+      },
+    };
+    const writeSyncTree = vi.fn(async (tree: typeof remoteTree) => {
+      remoteTree = tree;
+    });
+    const provider = createMockSyncProvider({
+      readSyncTree: async () => remoteTree,
+      writeSyncTree,
+      syncPull: async () => ({ items: [], folderKeys: [] }),
+    });
+    const engine = createSyncEngine({
+      vault,
+      getBindings: () => [{ bindingId: 'binding-1', provider }],
+    });
+
+    await engine.run({ direction: 'pull', pathPrefix: '' });
+    expect(await vault.listFolders()).toEqual(
+      expect.arrayContaining(['empty', 'keep']),
+    );
+
+    await vault.deleteFolder('empty');
+    expect((await engine.getStatus('binding-1')).pendingPush).toBe(1);
+    const preview = await engine.preview({ direction: 'push' });
+    expect(preview.pendingPush).toEqual([
+      { relativePath: 'empty/', action: 'delete' },
+    ]);
+
+    const pushed = await engine.run({ direction: 'push' });
+    expect(pushed.errors).toEqual([]);
+    expect(pushed.pushed).toBe(1);
+    expect(Object.keys(remoteTree.folders).sort()).toEqual(['', 'keep']);
+    expect((await engine.getStatus('binding-1')).pendingPush).toBe(0);
+
+    await engine.run({ direction: 'pull', pathPrefix: '' });
+    expect(await vault.listFolders()).not.toContain('empty');
+    expect(await vault.listFolders()).toContain('keep');
+  });
+
+  it('pull does not recreate a deleted folder before it is pushed', async () => {
+    const adapter = new MemoryWorkspaceAdapter('desktop');
+    await adapter.pickRoot();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+    const tree = {
+      version: 1 as const,
+      revision: 'tree-1',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      folders: {
+        '': { revision: 'r0', updatedAt: '2026-01-01T00:00:00.000Z' },
+        empty: { revision: 'r1', updatedAt: '2026-01-01T00:00:00.000Z' },
+      },
+    };
+    const provider = createMockSyncProvider({
+      readSyncTree: async () => ({ ...tree, revision: 'tree-2' }),
+      syncPull: async () => ({ items: [], folderKeys: ['empty'] }),
+    });
+    const engine = createSyncEngine({
+      vault,
+      getBindings: () => [{ bindingId: 'binding-1', provider }],
+    });
+
+    await engine.run({ direction: 'pull', pathPrefix: '' });
+    expect(await vault.listFolders()).toContain('empty');
+    await vault.deleteFolder('empty');
+
+    await engine.run({ direction: 'pull', pathPrefix: '' });
+    await engine.syncFolder('', { direction: 'pull' });
+    expect(await vault.listFolders()).not.toContain('empty');
   });
 
   it('downloads nested folder files when the workspace is empty', async () => {

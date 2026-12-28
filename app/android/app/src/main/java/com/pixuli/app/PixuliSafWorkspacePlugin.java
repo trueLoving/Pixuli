@@ -175,6 +175,65 @@ public class PixuliSafWorkspacePlugin extends Plugin {
             );
     }
 
+    /**
+     * 同树内复制文件（流式，不经 JS base64）。用于 checkpoint 拷贝。
+     */
+    @PluginMethod
+    public void copyFile(PluginCall call) {
+        Uri uri = parseUri(call);
+        String fromPath = call.getString("fromPath");
+        String toPath = call.getString("toPath");
+        if (uri == null) {
+            return;
+        }
+        if (fromPath == null || toPath == null) {
+            call.reject("missing fromPath/toPath");
+            return;
+        }
+        final String fromNormalized = normalizeRelativePath(fromPath);
+        final String toNormalized = normalizeRelativePath(toPath);
+        if (fromNormalized.isEmpty() || toNormalized.isEmpty()) {
+            call.reject("invalid fromPath/toPath");
+            return;
+        }
+        getBridge()
+            .execute(
+                () -> {
+                    try {
+                        DocumentFile root = requireRoot(uri);
+                        DocumentFile src = findFile(root, fromNormalized, false);
+                        if (src == null || !src.isFile()) {
+                            call.reject("file not found: " + fromNormalized);
+                            return;
+                        }
+                        DocumentFile dest = ensureFile(root, toNormalized);
+                        try (
+                            InputStream input =
+                                getContext().getContentResolver().openInputStream(src.getUri());
+                            OutputStream output =
+                                getContext()
+                                    .getContentResolver()
+                                    .openOutputStream(dest.getUri(), "wt")
+                        ) {
+                            if (input == null || output == null) {
+                                call.reject("cannot open streams for copy");
+                                return;
+                            }
+                            byte[] buffer = new byte[8192];
+                            int read;
+                            while ((read = input.read(buffer)) != -1) {
+                                output.write(buffer, 0, read);
+                            }
+                            output.flush();
+                        }
+                        call.resolve();
+                    } catch (Exception error) {
+                        rejectIo(call, error);
+                    }
+                }
+            );
+    }
+
     @PluginMethod
     public void deleteFile(PluginCall call) {
         Uri uri = parseUri(call);
@@ -193,6 +252,49 @@ public class PixuliSafWorkspacePlugin extends Plugin {
                         }
                         if (!file.delete()) {
                             call.reject("delete failed: " + relativePath);
+                            return;
+                        }
+                        call.resolve();
+                    } catch (Exception error) {
+                        rejectIo(call, error);
+                    }
+                }
+            );
+    }
+
+    /**
+     * 递归删除目录（含内容）。用于 checkpoint 清旧，避免 JS 侧逐文件 IPC。
+     * 路径不存在视为成功。
+     */
+    @PluginMethod
+    public void removeDir(PluginCall call) {
+        Uri uri = parseUri(call);
+        String relativePath = requirePath(call);
+        if (uri == null || relativePath == null) {
+            return;
+        }
+        getBridge()
+            .execute(
+                () -> {
+                    try {
+                        DocumentFile root = requireRoot(uri);
+                        DocumentFile target = findFile(root, relativePath, true);
+                        if (target == null) {
+                            // 兼容：路径可能曾是文件，或已被删
+                            DocumentFile asAny = findFile(root, relativePath, false);
+                            if (asAny == null) {
+                                call.resolve();
+                                return;
+                            }
+                            if (!deleteRecursive(asAny)) {
+                                call.reject("removeDir failed: " + relativePath);
+                                return;
+                            }
+                            call.resolve();
+                            return;
+                        }
+                        if (!deleteRecursive(target)) {
+                            call.reject("removeDir failed: " + relativePath);
                             return;
                         }
                         call.resolve();
@@ -260,6 +362,21 @@ public class PixuliSafWorkspacePlugin extends Plugin {
                     }
                 }
             );
+    }
+
+    /** 先删子项再删自身；DocumentFile 目录通常需清空后才能 delete。 */
+    private boolean deleteRecursive(DocumentFile file) {
+        if (file.isDirectory()) {
+            DocumentFile[] children = file.listFiles();
+            if (children != null) {
+                for (DocumentFile child : children) {
+                    if (!deleteRecursive(child)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return file.delete();
     }
 
     private void collectFiles(

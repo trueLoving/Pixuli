@@ -1,11 +1,11 @@
 import { create } from 'zustand';
+import type { PluginSettingsApi } from '@pixuli/core/plugin-runtime';
+import type { PluginSettingDefinition } from '@pixuli/core/settings';
 import {
   isTransferImportStrategy,
+  TRANSFER_IMPORT_STRATEGIES,
   type TransferImportStrategy,
 } from './importStrategy';
-
-const TARGET_FOLDER_KEY = 'pixuli.transferImport.targetFolder';
-const STRATEGY_KEY = 'pixuli.transferImport.strategy';
 
 let pendingSeedFile: File | null = null;
 
@@ -73,37 +73,56 @@ export const useTransferImportStore = create<TransferImportState>(set => ({
   },
 }));
 
+/** 设置键命名空间（官方内置短前缀，对应 manifest `contributes.settingsNamespace`） */
+export const LAN_SHARE_SETTINGS_NAMESPACE = 'lanShare';
+export const IMPORT_TARGET_FOLDER_KEY = 'lanShare.import.targetFolder';
+export const IMPORT_STRATEGY_KEY = 'lanShare.import.strategy';
+
+/** 导入偏好：工作区级插件设置（写 `.pixuli/settings.json`）；空串 = 未记忆（库根） */
+export const LAN_SHARE_SETTING_DEFINITIONS: PluginSettingDefinition[] = [
+  {
+    key: IMPORT_TARGET_FOLDER_KEY,
+    type: 'string',
+    default: '',
+    scope: 'workspace',
+  },
+  {
+    key: IMPORT_STRATEGY_KEY,
+    type: 'string',
+    default: 'skip',
+    enum: TRANSFER_IMPORT_STRATEGIES,
+    scope: 'workspace',
+  },
+];
+
+let importSettings: PluginSettingsApi | null = null;
+
+export function bindTransferImportSettings(
+  settings: PluginSettingsApi | null,
+): void {
+  importSettings = settings;
+}
+
+function writeSetting(key: string, value: string): void {
+  importSettings?.set(key, value).catch(error => {
+    console.warn(`[lan-share] save ${key} failed:`, error);
+  });
+}
+
 export function readRememberedImportFolder(): string | null {
-  try {
-    const raw = localStorage.getItem(TARGET_FOLDER_KEY);
-    return raw == null ? null : raw;
-  } catch {
-    return null;
-  }
+  const folder = importSettings?.get<string>(IMPORT_TARGET_FOLDER_KEY);
+  return folder ? folder : null;
 }
 
 export function rememberImportFolder(folder: string): void {
-  try {
-    localStorage.setItem(TARGET_FOLDER_KEY, folder);
-  } catch {
-    // ignore
-  }
+  writeSetting(IMPORT_TARGET_FOLDER_KEY, folder);
 }
 
 export function readRememberedImportStrategy(): TransferImportStrategy {
-  try {
-    const raw = localStorage.getItem(STRATEGY_KEY);
-    if (raw && isTransferImportStrategy(raw)) return raw;
-  } catch {
-    // ignore
-  }
-  return 'skip';
+  const strategy = importSettings?.get<string>(IMPORT_STRATEGY_KEY);
+  return strategy && isTransferImportStrategy(strategy) ? strategy : 'skip';
 }
 
 export function rememberImportStrategy(strategy: TransferImportStrategy): void {
-  try {
-    localStorage.setItem(STRATEGY_KEY, strategy);
-  } catch {
-    // ignore
-  }
+  writeSetting(IMPORT_STRATEGY_KEY, strategy);
 }

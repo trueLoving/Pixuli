@@ -7,19 +7,31 @@ import {
   Puzzle,
   Trash2,
 } from 'lucide-react';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { showError, showSuccess } from '@/ui/feedback/toast';
 import { isNativeMobile } from '@/platforms/platform';
 import {
   canInstallOfflinePlugins,
   canUninstallOfflinePlugins,
   installOfflinePlugin,
+  isPluginEnabled,
   listManagedPluginsForPlatform,
-  originLabelKey,
   setPluginEnabled,
+  tierLabelKey,
   uninstallOfflinePlugin,
   type ManagedPluginRow,
 } from '@/plugins/pluginManagement';
+import {
+  hasActiveWorkspaceForPlugins,
+  listMissingWorkspacePlugins,
+  subscribeWorkspacePlugins,
+} from '@/plugins/workspacePlugins';
 
 type PluginsTab = 'all' | 'enabled' | 'disabled' | 'install';
 
@@ -47,9 +59,20 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
     [],
   );
 
+  const [hasWorkspace, setHasWorkspace] = useState(() =>
+    hasActiveWorkspaceForPlugins(),
+  );
+  const [missingIds, setMissingIds] = useState<string[]>(() =>
+    allowInstall ? listMissingWorkspacePlugins() : [],
+  );
+
   const refresh = useCallback(() => {
     setRows(listManagedPluginsForPlatform());
-  }, []);
+    setHasWorkspace(hasActiveWorkspaceForPlugins());
+    setMissingIds(allowInstall ? listMissingWorkspacePlugins() : []);
+  }, [allowInstall]);
+
+  useEffect(() => subscribeWorkspacePlugins(refresh), [refresh]);
 
   const filteredRows = useMemo(() => {
     if (activeTab === 'enabled') return rows.filter(row => row.enabled);
@@ -95,12 +118,32 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
       }
       refresh();
       setActiveTab('all');
+      const pluginId = result.pluginId ?? '';
       showSuccess(
-        t('settings.plugins.installSuccess').replace(
-          '{id}',
-          result.pluginId ?? '',
-        ),
+        t('settings.plugins.installSuccess').replace('{id}', pluginId),
       );
+      if (
+        pluginId &&
+        hasActiveWorkspaceForPlugins() &&
+        !isPluginEnabled(pluginId) &&
+        window.confirm(
+          t('settings.plugins.enableAfterInstallConfirm').replace(
+            '{id}',
+            pluginId,
+          ),
+        )
+      ) {
+        try {
+          await setPluginEnabled(pluginId, true);
+          refresh();
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          showError(
+            t('settings.plugins.toggleFailed').replace('{error}', message),
+          );
+        }
+      }
     } finally {
       setInstalling(false);
     }
@@ -160,6 +203,19 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
             ? t('settings.plugins.hintDesktopMobile')
             : t('settings.plugins.hintWeb')}
         </p>
+        {allowInstall && !hasWorkspace ? (
+          <p className="mt-1 text-xs text-amber-600">
+            {t('settings.plugins.noWorkspaceHint')}
+          </p>
+        ) : null}
+        {missingIds.length > 0 ? (
+          <p className="mt-1 text-xs text-amber-600">
+            {t('settings.plugins.missingInWorkspace').replace(
+              '{ids}',
+              missingIds.join(', '),
+            )}
+          </p>
+        ) : null}
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
@@ -241,23 +297,32 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
                             {t('settings.plugins.uninstall')}
                           </button>
                         ) : null}
-                        <label className="inline-flex cursor-pointer items-center gap-2">
-                          <span className="sr-only">
-                            {t('settings.plugins.toggleLabel').replace(
-                              '{name}',
-                              row.name,
-                            )}
+                        {row.tier === 'core' ? (
+                          <span className="text-xs text-gray-400">
+                            {t('settings.plugins.alwaysOn')}
                           </span>
-                          <input
-                            type="checkbox"
-                            className="h-4 w-4 rounded border-gray-300 text-[color:var(--pix-violet)] focus:ring-[color:var(--pix-violet)]"
-                            checked={row.enabled}
-                            disabled={busyId === row.id}
-                            onChange={event => {
-                              void handleToggle(row, event.target.checked);
-                            }}
-                          />
-                        </label>
+                        ) : (
+                          <label className="inline-flex cursor-pointer items-center gap-2">
+                            <span className="sr-only">
+                              {t('settings.plugins.toggleLabel').replace(
+                                '{name}',
+                                row.name,
+                              )}
+                            </span>
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 rounded border-gray-300 text-[color:var(--pix-violet)] focus:ring-[color:var(--pix-violet)]"
+                              checked={row.enabled}
+                              disabled={
+                                busyId === row.id ||
+                                (row.tier === 'third-party' && !hasWorkspace)
+                              }
+                              onChange={event => {
+                                void handleToggle(row, event.target.checked);
+                              }}
+                            />
+                          </label>
+                        )}
                       </div>
                     </div>
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -265,7 +330,7 @@ export function SettingsPluginsPanel({ t }: { t: (key: string) => string }) {
                         v{row.version}
                       </span>
                       <span className="rounded-md bg-gray-50 px-2 py-0.5 text-xs text-gray-600">
-                        {t(originLabelKey(row.origin))}
+                        {t(tierLabelKey(row.tier))}
                       </span>
                       {row.capabilities.map(capability => (
                         <span

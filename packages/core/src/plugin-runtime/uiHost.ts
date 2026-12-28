@@ -62,32 +62,28 @@ export interface PluginUiHost {
     match: (input: PluginUiMatchInput) => boolean;
     capture: (url: string) => Promise<string | null>;
   }): void;
-  registerEditor(contribution: {
+  /**
+   * Kind 类型操作入口：插件自行决定按钮数量、文案、图标与打开的面板。
+   * App 壳只按 match 列出并打开；不写死「处理 / 编辑正文」槽位。
+   * panel 告知宿主如何接线（editor=原地写回；process=旁路产物）。
+   */
+  registerKindAction(contribution: {
     id: string;
-    priority?: number;
     match: (input: PluginUiMatchInput) => boolean;
+    labelKey: string;
+    titleKey?: string;
+    icon?: unknown;
+    order?: number;
+    /** 单选 / 多选 / 两者；缺省 single */
+    selection?: 'single' | 'multiple' | 'both';
+    panel: 'editor' | 'process';
     component: unknown;
     placement?: PluginUiPlacement;
-    labelKey?: string;
-    /** 入口按钮 title / hint i18n key */
-    titleKey?: string;
-    /** 保存成功 toast i18n key */
     savedMessageKey?: string;
-  }): void;
-  registerProcess(contribution: {
-    id: string;
-    priority?: number;
-    match: (input: PluginUiMatchInput) => boolean;
-    component: unknown;
-    placement?: PluginUiPlacement;
-    labelKey?: string;
-    titleKey?: string;
-    /** onApplied 后 App 壳 toast 用的词条 */
     resultKeys?: {
       success: string;
       partial: string;
       failed: string;
-      /** 无产出且有失败项时（如裁剪失败） */
       emptyFailed?: string;
     };
   }): void;
@@ -157,8 +153,7 @@ export interface PluginUiHost {
   registerLocales(contribution: PluginLocaleContribution): void;
   unregisterPreview(id: string): boolean;
   unregisterThumbnail(id: string): boolean;
-  unregisterEditor(id: string): boolean;
-  unregisterProcess(id: string): boolean;
+  unregisterKindAction(id: string): boolean;
   unregisterConnectionFields(pluginId: string): boolean;
   unregisterSourceIcon(pluginId: string): boolean;
   unregisterSettingsSection(id: string): boolean;
@@ -175,8 +170,7 @@ export function createEmptyPluginUiHost(
   return {
     registerPreview() {},
     registerThumbnail() {},
-    registerEditor() {},
-    registerProcess() {},
+    registerKindAction() {},
     registerConnectionFields() {},
     registerSourceIcon() {},
     registerSettingsSection() {},
@@ -190,10 +184,7 @@ export function createEmptyPluginUiHost(
     unregisterThumbnail() {
       return false;
     },
-    unregisterEditor() {
-      return false;
-    },
-    unregisterProcess() {
+    unregisterKindAction() {
       return false;
     },
     unregisterConnectionFields() {

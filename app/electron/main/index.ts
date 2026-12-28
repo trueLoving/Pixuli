@@ -21,7 +21,7 @@ import {
 } from './deepLink';
 import { resolvePreloadScript } from './resolvePreload';
 import { registerServiceHandlers } from './services';
-import { stopLanShareIfRunning } from './services/lanShareService';
+import { stopAllLanServers } from './services/lanServerService';
 import {
   registerPluginProtocolHandler,
   registerPluginProtocolScheme,
@@ -47,7 +47,6 @@ const APP_NAME = packageJson.productName || packageJson.name;
 //
 process.env.APP_ROOT = path.join(__dirname, '../..');
 
-export const MAIN_DIST = path.join(process.env.APP_ROOT, 'dist-electron');
 export const RENDERER_DIST = path.join(process.env.APP_ROOT, 'dist');
 export const VITE_DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
 
@@ -166,6 +165,10 @@ function getAppIcon(): Electron.NativeImage {
 
 async function createWindow() {
   const appIcon = getAppIcon();
+  // 开发模式下 Dock 默认是 Electron 图标；打包后由 .icns 提供
+  if (process.platform === 'darwin' && !appIcon.isEmpty()) {
+    app.dock?.setIcon(appIcon);
+  }
   const brand = getBrandCopyForElectronLocale(app.getLocale());
 
   win = new BrowserWindow({
@@ -282,10 +285,10 @@ app.on('activate', () => {
   }
 });
 
-// 应用退出前清理托盘与局域网共享
+// 应用退出前清理托盘与插件启动的局域网服务
 app.on('before-quit', () => {
   appIsQuitting = true;
-  void stopLanShareIfRunning();
+  void stopAllLanServers();
   destroyTray();
 });
 

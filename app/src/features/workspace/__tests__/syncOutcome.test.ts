@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { buildSyncResultOutcome, formatSyncOutcome } from '../syncOutcome';
+import {
+  buildSyncErrorOutcome,
+  buildSyncResultOutcome,
+  formatSyncOutcome,
+} from '../syncOutcome';
 
 const t = (key: string, params?: Record<string, string | number>) => {
   const map: Record<string, string> = {
@@ -43,5 +47,17 @@ describe('syncOutcome', () => {
       dirtyFolders: ['images', 'video'],
     });
     expect(formatSyncOutcome(t, outcome)).toBe('2 folders pending');
+  });
+
+  it('keeps path-level errors on failure outcome', () => {
+    const outcome = buildSyncErrorOutcome({
+      pushed: 0,
+      pulled: 0,
+      conflicts: [],
+      errors: [{ path: 'notes/a.md', message: '422' }],
+    });
+    expect(outcome.kind).toBe('error');
+    expect(outcome.errors).toEqual([{ path: 'notes/a.md', message: '422' }]);
+    expect(formatSyncOutcome(t, outcome)).toBe('sync failed');
   });
 });

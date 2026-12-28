@@ -13,6 +13,16 @@ export interface WorkspaceAdapter {
   readFile(relativePath: string): Promise<Uint8Array>;
   writeFile(relativePath: string, data: Uint8Array): Promise<void>;
   deleteFile(relativePath: string): Promise<void>;
+  /**
+   * 同工作区内复制文件（目标父目录不存在则创建）。
+   * SAF / 本地 FS 可走原生拷贝，避免经 JS 的整文件 base64。
+   */
+  copyFile(fromRelativePath: string, toRelativePath: string): Promise<void>;
+  /**
+   * 递归删除目录（含内容）。目录不存在视为成功。
+   * Mobile 沙箱应走原生一次 rmdir，避免逐文件 IPC。
+   */
+  removeDir(relativePath: string): Promise<void>;
   listFiles(
     relativeDir: string,
     options?: { recursive?: boolean },
@@ -130,6 +140,12 @@ export interface LocalVault {
     data: Uint8Array,
   ): Promise<LocalAssetIndexEntry>;
   softDelete(relativePath: string): Promise<void>;
+  /** 撤销软删除；原路径已有其他文件时拒绝覆盖 */
+  restoreFile?(
+    relativePath: string,
+    data: Uint8Array,
+    previous?: LocalAssetIndexEntry,
+  ): Promise<LocalAssetIndexEntry>;
   /** 从索引移除并删除磁盘文件（同步路径归并等内部用途） */
   removeEntry(relativePath: string): Promise<void>;
   /** 列出已登记的空文件夹（及有文件的祖先由 index 派生） */
@@ -206,6 +222,46 @@ export interface SyncStatusSummary {
   bindings: Record<string, SyncBindingStatus>;
 }
 
+/** 同步进度阶段（用户文案用协商/拉取/推送，不暴露实现词） */
+export type SyncProgressPhase = 'negotiate' | 'pull' | 'push';
+
+export interface SyncProgressEvent {
+  phase: SyncProgressPhase;
+  /** 正在处理的工作区相对路径或文件夹键 */
+  currentPath?: string;
+  completed: number;
+  total: number;
+}
+
+/** 预览清单中的用户可读动作 */
+export type SyncPendingAction = 'upload' | 'update' | 'delete' | 'metadata';
+
+export interface SyncPendingItem {
+  relativePath: string;
+  action: SyncPendingAction;
+  size?: number;
+  updatedAt?: string;
+}
+
+export interface SyncPreview {
+  direction: SyncDirection;
+  pendingPush: SyncPendingItem[];
+  /** 拉取侧预计涉及的脏文件夹（工作区相对路径；`""` 为根） */
+  dirtyFolders: string[];
+  pullFolderEstimate: number;
+  conflicts: number;
+  /** 无法协商远端树时为 true（将走全量拉取） */
+  legacyPull?: boolean;
+}
+
+export interface SyncPreviewOptions {
+  bindingId?: string;
+  direction?: SyncDirection;
+}
+
+/** pull：懒拉当前层（默认）或立即拉完全部脏夹 */
+export type SyncPullMode = 'lazy' | 'all-dirty';
+
 export interface SyncRunOptions {
   bindingId?: string;
   direction?: SyncDirection;
@@ -214,8 +270,15 @@ export interface SyncRunOptions {
   /**
    * pull 协商后立刻拉取的文件夹（工作区相对路径；`""` 为根层）。
    * 未传时默认拉根层；其余脏夹留给 syncFolder 懒加载。
+   * `pullMode: 'all-dirty'` 时忽略本字段。
    */
   pathPrefix?: string;
+  /**
+   * pull 范围：`lazy`（默认）只浅拉 pathPrefix；`all-dirty` 立即拉完全部脏夹。
+   */
+  pullMode?: SyncPullMode;
+  /** 同步过程进度回调（失败回调不影响同步） */
+  onProgress?: (event: SyncProgressEvent) => void;
 }
 
 export interface SyncRunResult {
@@ -233,11 +296,17 @@ export interface SyncRunResult {
    * 为 true 时不应推送，需先拉取。
    */
   remoteAhead?: boolean;
+  /** 分阶段耗时（ms），诊断用；不参与同步语义 */
+  timings?: Record<string, number>;
 }
 
 export interface SyncEngine {
   enqueuePush(op: SyncPushOperation): Promise<void>;
+  /** 撤销删除后取消该路径尚未同步的删除操作，并加入上传队列 */
+  enqueueRestore?(relativePath: string): Promise<void>;
   getStatus(bindingId?: string): Promise<SyncStatusSummary>;
+  /** 只读预览即将推/拉的路径清单（确认前展示） */
+  preview(options?: SyncPreviewOptions): Promise<SyncPreview>;
   run(options?: SyncRunOptions): Promise<SyncRunResult>;
   /** 拉取或推送单个文件夹（懒加载 / 局部同步） */
   syncFolder(

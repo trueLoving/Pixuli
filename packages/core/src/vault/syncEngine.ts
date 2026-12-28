@@ -28,14 +28,18 @@ import {
 } from './syncApply';
 import { readSyncIgnorePatterns } from './syncIgnore';
 import { isSyncExcludedPath, isUserSyncIgnored } from './syncPath';
+import { createSyncTimingLog } from './syncTiming';
 import {
   buildSyncTreeFromPaths,
+  collectAllowedFolderKeys,
   createEmptySyncTree,
   folderKeyAndAncestors,
   folderKeyFromFilePath,
   listDirtyFolderKeys,
+  listRemovedFolderKeys,
   normalizeFolderKey,
   parseSyncTree,
+  removeFoldersFromTree,
   touchFolderInTree,
   type SyncTreeFile,
 } from './syncTree';
@@ -43,12 +47,27 @@ import type {
   LocalAssetIndexEntry,
   LocalVault,
   SyncEngine,
+  SyncPendingItem,
+  SyncPreview,
+  SyncProgressEvent,
   SyncPushOperation,
   SyncRunOptions,
   SyncRunResult,
   SyncStatusSummary,
 } from './types';
 import { nowIso } from './utils';
+
+function reportProgress(
+  onProgress: SyncRunOptions['onProgress'] | undefined,
+  event: SyncProgressEvent,
+): void {
+  if (!onProgress) return;
+  try {
+    onProgress(event);
+  } catch {
+    // 进度回调失败不阻断同步
+  }
+}
 
 export interface SyncEngineBinding {
   bindingId: string;
@@ -102,6 +121,18 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     errors: [],
   });
 
+  /** 按远端建本地文件夹，但跳过用户已删、尚未推送的文件夹 */
+  async function ensureRemoteFoldersLocally(
+    bindingId: string,
+    folderKeys: string[],
+  ): Promise<void> {
+    const removed = new Set(await listRemovedLocalFolders(vault, bindingId));
+    await ensureLocalFolders(
+      vault,
+      folderKeys.filter(key => !removed.has(normalizeFolderKey(key))),
+    );
+  }
+
   async function pullFolderLayer(
     binding: SyncEngineBinding,
     provider: StorageProvider & StorageProviderSync,
@@ -120,7 +151,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     const discovered = [...(pullResult.folderKeys ?? []), folderKey].map(
       normalizeFolderKey,
     );
-    await ensureLocalFolders(vault, discovered);
+    await ensureRemoteFoldersLocally(binding.bindingId, discovered);
     const applied = await applySyncPull(
       vault,
       binding.bindingId,
@@ -160,10 +191,67 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     return { ...applied, remotePaths };
   }
 
+  async function pullAllDirtyFolders(params: {
+    binding: SyncEngineBinding;
+    provider: StorageProvider & StorageProviderSync;
+    remoteTree: NonNullable<Awaited<ReturnType<typeof fetchRemoteSyncTree>>>;
+    dirty: string[];
+    result: SyncRunResult;
+    ignorePatterns: string[];
+    onProgress?: SyncRunOptions['onProgress'];
+  }): Promise<void> {
+    const {
+      binding,
+      provider,
+      remoteTree,
+      dirty,
+      result,
+      ignorePatterns,
+      onProgress,
+    } = params;
+    const pending = new Set(dirty);
+    const pulledKeys = new Set<string>();
+    const totalHint = Math.max(dirty.length, 1);
+    while (pending.size > 0) {
+      const key = [...pending].sort()[0] ?? '';
+      pending.delete(key);
+      if (pulledKeys.has(key)) {
+        continue;
+      }
+      pulledKeys.add(key);
+      reportProgress(onProgress, {
+        phase: 'pull',
+        currentPath: key || '/',
+        completed: pulledKeys.size - 1,
+        total: Math.max(totalHint, pulledKeys.size + pending.size),
+      });
+      const folderRev = remoteTree.folders[key]?.revision ?? null;
+      const applied = await pullFolderLayer(binding, provider, key, folderRev, {
+        ignorePatterns,
+      });
+      result.pulled += applied.pulled;
+      result.conflicts.push(...applied.conflicts);
+      const still = await listDirtyFoldersRemaining(vault, binding.bindingId);
+      for (const next of still) {
+        if (!pulledKeys.has(next)) {
+          pending.add(next);
+        }
+      }
+      reportProgress(onProgress, {
+        phase: 'pull',
+        currentPath: key || '/',
+        completed: pulledKeys.size,
+        total: Math.max(totalHint, pulledKeys.size + pending.size),
+      });
+    }
+  }
+
   async function negotiatePull(
     binding: SyncEngineBinding,
     provider: StorageProvider & StorageProviderSync,
     pathPrefix?: string,
+    onProgress?: SyncRunOptions['onProgress'],
+    pullMode: SyncRunOptions['pullMode'] = 'lazy',
   ): Promise<SyncRunResult> {
     const result = emptyResult();
     const ignorePatterns = await readSyncIgnorePatterns(vault.adapter);
@@ -172,16 +260,36 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       binding.bindingId,
     );
     const immediateKey = normalizeFolderKey(pathPrefix ?? '');
+    const mode = pullMode ?? 'lazy';
+
+    reportProgress(onProgress, {
+      phase: 'negotiate',
+      completed: 0,
+      total: 0,
+    });
 
     const remoteTree = await fetchRemoteSyncTree(provider);
     if (!remoteTree) {
-      return legacyFullPull(
+      reportProgress(onProgress, {
+        phase: 'pull',
+        completed: 0,
+        total: 1,
+        currentPath: '',
+      });
+      const legacy = await legacyFullPull(
         binding,
         provider,
         bindingState,
         result,
         ignorePatterns,
       );
+      reportProgress(onProgress, {
+        phase: 'pull',
+        completed: 1,
+        total: 1,
+        currentPath: '',
+      });
+      return legacy;
     }
 
     const dirty = listDirtyFolderKeys(
@@ -190,7 +298,10 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       bindingState.treeRevision,
     );
 
-    await ensureLocalFolders(vault, Object.keys(remoteTree.folders));
+    await ensureRemoteFoldersLocally(
+      binding.bindingId,
+      Object.keys(remoteTree.folders),
+    );
 
     if (dirty.length === 0) {
       await updateBindingSyncState(vault.adapter, binding.bindingId, {
@@ -213,34 +324,24 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     );
 
     const localFiles = await vault.list();
-    if (localFiles.length === 0) {
-      const pending = new Set(dirty);
-      const pulledKeys = new Set<string>();
-      while (pending.size > 0) {
-        const key = [...pending].sort()[0] ?? '';
-        pending.delete(key);
-        if (pulledKeys.has(key)) {
-          continue;
-        }
-        pulledKeys.add(key);
-        const folderRev = remoteTree.folders[key]?.revision ?? null;
-        const applied = await pullFolderLayer(
-          binding,
-          provider,
-          key,
-          folderRev,
-          { ignorePatterns },
-        );
-        result.pulled += applied.pulled;
-        result.conflicts.push(...applied.conflicts);
-        const still = await listDirtyFoldersRemaining(vault, binding.bindingId);
-        for (const next of still) {
-          if (!pulledKeys.has(next)) {
-            pending.add(next);
-          }
-        }
-      }
+    const pullAllDirty = mode === 'all-dirty' || localFiles.length === 0;
+    if (pullAllDirty) {
+      await pullAllDirtyFolders({
+        binding,
+        provider,
+        remoteTree,
+        dirty,
+        result,
+        ignorePatterns,
+        onProgress,
+      });
     } else if (dirty.includes(immediateKey)) {
+      reportProgress(onProgress, {
+        phase: 'pull',
+        currentPath: immediateKey || '/',
+        completed: 0,
+        total: 1,
+      });
       const folderRev = remoteTree.folders[immediateKey]?.revision ?? null;
       const applied = await pullFolderLayer(
         binding,
@@ -251,6 +352,12 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       );
       result.pulled += applied.pulled;
       result.conflicts.push(...applied.conflicts);
+      reportProgress(onProgress, {
+        phase: 'pull',
+        currentPath: immediateKey || '/',
+        completed: 1,
+        total: 1,
+      });
     }
 
     await updateBindingSyncState(vault.adapter, binding.bindingId, {
@@ -316,6 +423,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     provider: StorageProvider & StorageProviderSync,
     overwriteRemote: boolean,
     ignorePatterns?: string[],
+    onProgress?: SyncRunOptions['onProgress'],
   ): Promise<number> {
     const patterns =
       ignorePatterns ?? (await readSyncIgnorePatterns(vault.adapter));
@@ -349,7 +457,16 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       }
     }
 
-    if (pendingFolders.size === 0 && !overwriteRemote) {
+    const removedFolders = await listRemovedLocalFolders(
+      vault,
+      binding.bindingId,
+    );
+
+    if (
+      pendingFolders.size === 0 &&
+      removedFolders.length === 0 &&
+      !overwriteRemote
+    ) {
       return 0;
     }
 
@@ -359,10 +476,10 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       provider,
       readFileBytes,
       memoryQueue,
-      { overwriteRemote, ignorePatterns: patterns },
+      { overwriteRemote, ignorePatterns: patterns, onProgress },
     );
 
-    if (pushed === 0 && !overwriteRemote) {
+    if (pushed === 0 && removedFolders.length === 0 && !overwriteRemote) {
       return 0;
     }
 
@@ -370,6 +487,12 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     let tree = (await fetchRemoteSyncTree(provider)) ?? createEmptySyncTree(at);
     const entries = await vault.list({ includeDeleted: true });
     const localFolders = await vault.listFolders();
+    let foldersRemoved = 0;
+    if (!overwriteRemote && tree.folders['']) {
+      const pruned = removeFoldersFromTree(tree, removedFolders, at);
+      tree = pruned.tree;
+      foldersRemoved = pruned.removed.length;
+    }
     if (overwriteRemote || !tree.folders['']) {
       tree = buildSyncTreeFromPaths(
         entries.filter(e => !e.deletedAt).map(e => e.relativePath),
@@ -398,8 +521,11 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     const folders: BindingSyncStateRecord['folders'] = {
       ...(await getBindingSyncState(vault.adapter, binding.bindingId)).folders,
     };
+    for (const key of removedFolders) {
+      delete folders[key];
+    }
     for (const [key, stamp] of Object.entries(tree.folders)) {
-      if (pendingFolders.has(key) || overwriteRemote) {
+      if (pendingFolders.has(key) || overwriteRemote || key === '') {
         folders[key] = { revision: stamp.revision, dirty: false };
       }
     }
@@ -410,7 +536,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       folders,
     });
 
-    return pushed;
+    return pushed + foldersRemoved;
   }
 
   return {
@@ -422,6 +548,33 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       ) {
         return;
       }
+      memoryQueue.push(op);
+      await appendPushQueue(vault.adapter, op);
+      await onEnqueue?.(op);
+    },
+
+    async enqueueRestore(relativePath: string) {
+      const patterns = await readSyncIgnorePatterns(vault.adapter);
+      const persisted = await readPushQueue(vault.adapter);
+      const remaining = persisted.filter(
+        op => !(op.type === 'delete' && op.relativePath === relativePath),
+      );
+      if (remaining.length !== persisted.length) {
+        await writePushQueue(vault.adapter, remaining);
+      }
+      for (let i = memoryQueue.length - 1; i >= 0; i -= 1) {
+        const op = memoryQueue[i];
+        if (op.type === 'delete' && op.relativePath === relativePath) {
+          memoryQueue.splice(i, 1);
+        }
+      }
+      if (
+        isSyncExcludedPath(relativePath) ||
+        isUserSyncIgnored(relativePath, patterns)
+      ) {
+        return;
+      }
+      const op: SyncPushOperation = { type: 'upload', relativePath };
       memoryQueue.push(op);
       await appendPushQueue(vault.adapter, op);
       await onEnqueue?.(op);
@@ -445,16 +598,21 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
           .filter(([, stamp]) => stamp.dirty)
           .map(([key]) => key)
           .sort();
+        const removedFolders = await listRemovedLocalFolders(
+          vault,
+          binding.bindingId,
+        );
         stateBindings[binding.bindingId] = {
           cursor: record.cursor,
           lastSyncAt: record.lastSyncAt,
-          pendingPush: pendingPathsForBinding(
-            entries,
-            queue,
-            binding.bindingId,
-            fallbackBindingId,
-            ignorePatterns,
-          ).size,
+          pendingPush:
+            pendingPathsForBinding(
+              entries,
+              queue,
+              binding.bindingId,
+              fallbackBindingId,
+              ignorePatterns,
+            ).size + removedFolders.length,
           treeRevision: record.treeRevision,
           dirtyFolders,
         };
@@ -581,20 +739,107 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       return result;
     },
 
+    async preview(previewOptions?: {
+      bindingId?: string;
+      direction?: SyncRunOptions['direction'];
+    }): Promise<SyncPreview> {
+      const direction = previewOptions?.direction ?? 'both';
+      const binding = resolveBinding(previewOptions?.bindingId);
+      const ignorePatterns = await readSyncIgnorePatterns(vault.adapter);
+      const conflicts = (await readConflicts(vault.adapter)).length;
+
+      let pendingPush: SyncPendingItem[] = [];
+      if (direction === 'push' || direction === 'both') {
+        pendingPush = await collectPushPendingItems(
+          vault,
+          binding,
+          memoryQueue,
+          { ignorePatterns },
+        );
+        for (const key of await listRemovedLocalFolders(
+          vault,
+          binding.bindingId,
+        )) {
+          pendingPush.push({ relativePath: `${key}/`, action: 'delete' });
+        }
+      }
+
+      let dirtyFolders: string[] = [];
+      let pullFolderEstimate = 0;
+      let legacyPull = false;
+      if (direction === 'pull' || direction === 'both') {
+        const provider = assertSyncProvider(binding.provider);
+        const bindingState = await getBindingSyncState(
+          vault.adapter,
+          binding.bindingId,
+        );
+        try {
+          const remoteTree = await fetchRemoteSyncTree(provider);
+          if (!remoteTree) {
+            legacyPull = true;
+            dirtyFolders = await listDirtyFoldersRemaining(
+              vault,
+              binding.bindingId,
+            );
+            pullFolderEstimate = dirtyFolders.length;
+          } else {
+            dirtyFolders = listDirtyFolderKeys(
+              remoteTree,
+              bindingState.folders,
+              bindingState.treeRevision,
+            ).sort();
+            pullFolderEstimate = dirtyFolders.length;
+          }
+        } catch {
+          legacyPull = true;
+          dirtyFolders = await listDirtyFoldersRemaining(
+            vault,
+            binding.bindingId,
+          );
+          pullFolderEstimate = dirtyFolders.length;
+        }
+      }
+
+      return {
+        direction,
+        pendingPush,
+        dirtyFolders,
+        pullFolderEstimate,
+        conflicts,
+        legacyPull: legacyPull || undefined,
+      };
+    },
+
     async run(runOptions?: SyncRunOptions): Promise<SyncRunResult> {
       const direction = runOptions?.direction ?? 'both';
       const binding = resolveBinding(runOptions?.bindingId);
       const provider = assertSyncProvider(binding.provider);
       const result = emptyResult();
+      const timing = createSyncTimingLog(`engine.run:${direction}`);
       const ignorePatterns = await readSyncIgnorePatterns(vault.adapter);
+      const onProgress = runOptions?.onProgress;
+      timing.mark('readIgnore', {
+        patterns: ignorePatterns.length,
+        adapterKind: vault.adapter.kind,
+      });
 
       if (direction === 'push' || direction === 'both') {
         try {
+          reportProgress(onProgress, {
+            phase: 'negotiate',
+            completed: 0,
+            total: 0,
+          });
           const remoteTree = await fetchRemoteSyncTree(provider);
           const localState = await getBindingSyncState(
             vault.adapter,
             binding.bindingId,
           );
+          timing.mark('pushNegotiate', {
+            hasRemoteTree: Boolean(remoteTree),
+            localRevision: localState.treeRevision,
+            remoteRevision: remoteTree?.revision ?? null,
+          });
           if (
             remoteTree &&
             localState.treeRevision &&
@@ -605,6 +850,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
               path: 'push',
               message: 'Remote has changed since last sync; pull first',
             });
+            result.timings = timing.done({ remoteAhead: true }).phases;
             return result;
           }
           result.pushed += await pushWithTree(
@@ -612,12 +858,15 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
             provider,
             runOptions?.overwriteRemote === true,
             ignorePatterns,
+            onProgress,
           );
+          timing.mark('push', { pushed: result.pushed });
         } catch (error) {
           result.errors.push({
             path: 'push',
             message: error instanceof Error ? error.message : 'Push failed',
           });
+          timing.mark('pushError');
         }
       }
 
@@ -626,18 +875,29 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
           const negotiated = await negotiatePull(
             binding,
             provider,
-            runOptions?.pathPrefix,
+            runOptions?.pullMode === 'all-dirty'
+              ? undefined
+              : runOptions?.pathPrefix,
+            onProgress,
+            runOptions?.pullMode,
           );
           result.pulled += negotiated.pulled;
           result.conflicts.push(...negotiated.conflicts);
           result.dirtyFolders = negotiated.dirtyFolders;
           result.skipped = negotiated.skipped;
           result.errors.push(...negotiated.errors);
+          timing.mark('pull', {
+            pulled: negotiated.pulled,
+            dirtyFolders: negotiated.dirtyFolders?.length ?? 0,
+            skipped: Boolean(negotiated.skipped),
+            conflicts: negotiated.conflicts.length,
+          });
         } catch (error) {
           result.errors.push({
             path: 'pull',
             message: error instanceof Error ? error.message : 'Pull failed',
           });
+          timing.mark('pullError');
         }
       }
 
@@ -645,8 +905,14 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
         await updateBindingSyncState(vault.adapter, binding.bindingId, {
           lastSyncAt: nowIso(),
         });
+        timing.mark('updateState');
       }
 
+      result.timings = timing.done({
+        pushed: result.pushed,
+        pulled: result.pulled,
+        errors: result.errors.length,
+      }).phases;
       return result;
     },
 
@@ -834,6 +1100,24 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
   };
 }
 
+/** 本机同步过、但已被删除的文件夹（需从远端树移除） */
+async function listRemovedLocalFolders(
+  vault: LocalVault,
+  bindingId: string,
+): Promise<string[]> {
+  const record = await getBindingSyncState(vault.adapter, bindingId);
+  const knownKeys = Object.keys(record.folders);
+  if (knownKeys.length <= 1) {
+    return [];
+  }
+  const entries = await vault.list({ includeDeleted: true });
+  const allowed = collectAllowedFolderKeys(
+    await vault.listFolders(),
+    entries.filter(entry => !entry.deletedAt).map(entry => entry.relativePath),
+  );
+  return listRemovedFolderKeys(knownKeys, allowed);
+}
+
 async function fetchRemoteSyncTree(
   provider: StorageProvider & StorageProviderSync,
 ): Promise<SyncTreeFile | null> {
@@ -879,16 +1163,148 @@ async function listDirtyFoldersRemaining(
     .sort();
 }
 
+async function collectPushPendingItems(
+  vault: LocalVault,
+  binding: SyncEngineBinding,
+  memoryQueue: SyncPushOperation[],
+  options?: { ignorePatterns?: string[]; overwriteRemote?: boolean },
+): Promise<SyncPendingItem[]> {
+  const ignorePatterns =
+    options?.ignorePatterns ?? (await readSyncIgnorePatterns(vault.adapter));
+  const overwriteRemote = options?.overwriteRemote === true;
+  const entries = await vault.list({ includeDeleted: true });
+  const persisted = await readPushQueue(vault.adapter);
+  const intents = new Map<string, SyncPushIntent>();
+  const pathChangeDeletes = new Map<
+    string,
+    { localRelativePath: string; remotePath: string }
+  >();
+
+  for (const entry of entries) {
+    const intent = intentFromEntry(entry, overwriteRemote, binding.bindingId, {
+      ignorePatterns,
+    });
+    if (intent) {
+      intents.set(
+        entry.relativePath,
+        mergePushIntent(intents.get(entry.relativePath), intent),
+      );
+    }
+    const oldRemote = entry.pendingRemoteDelete?.replace(/\\/g, '/');
+    if (
+      oldRemote &&
+      !isSyncExcludedPath(oldRemote) &&
+      !isUserSyncIgnored(oldRemote, ignorePatterns)
+    ) {
+      pathChangeDeletes.set(oldRemote, {
+        localRelativePath: entry.relativePath,
+        remotePath: oldRemote,
+      });
+    }
+  }
+
+  const queueOps: QueuedPushOperation[] = [
+    ...persisted,
+    ...memoryQueue.map(op => ({ ...op, enqueuedAt: nowIso() })),
+  ];
+  for (const op of queueOps) {
+    const entry = entries.find(item => item.relativePath === op.relativePath);
+    if (queuedBindingId(op, entry, binding.bindingId) !== binding.bindingId) {
+      continue;
+    }
+    if (op.type === 'delete' && !entry && (op.remotePath || op.relativePath)) {
+      const remote = (op.remotePath || op.relativePath).replace(/\\/g, '/');
+      if (
+        !isSyncExcludedPath(remote) &&
+        !isUserSyncIgnored(remote, ignorePatterns) &&
+        !pathChangeDeletes.has(remote)
+      ) {
+        const owner = entries.find(item => item.pendingRemoteDelete === remote);
+        pathChangeDeletes.set(remote, {
+          localRelativePath: owner?.relativePath ?? op.relativePath,
+          remotePath: remote,
+        });
+      }
+      continue;
+    }
+    if (
+      !entry ||
+      isSyncExcludedPath(entry.relativePath) ||
+      isUserSyncIgnored(entry.relativePath, ignorePatterns)
+    ) {
+      continue;
+    }
+    const queuedIntent: SyncPushIntent =
+      op.type === 'delete'
+        ? 'delete'
+        : op.type === 'metadata' && !overwriteRemote
+          ? 'metadata'
+          : 'upload';
+    intents.set(
+      entry.relativePath,
+      mergePushIntent(intents.get(entry.relativePath), queuedIntent),
+    );
+  }
+
+  const items: SyncPendingItem[] = [];
+  for (const del of pathChangeDeletes.values()) {
+    const entry = entries.find(
+      item => item.relativePath === del.localRelativePath,
+    );
+    items.push({
+      relativePath: del.remotePath,
+      action: 'delete',
+      size: entry?.size,
+      updatedAt: entry?.updatedAt,
+    });
+  }
+  for (const [relativePath, intent] of [...intents.entries()].sort((a, b) =>
+    a[0].localeCompare(b[0]),
+  )) {
+    const entry = entries.find(item => item.relativePath === relativePath);
+    if (
+      intent === 'delete' &&
+      entry?.remotePath &&
+      pathChangeDeletes.has(entry.remotePath.replace(/\\/g, '/'))
+    ) {
+      continue;
+    }
+    items.push({
+      relativePath,
+      action: pendingActionFromIntent(intent, entry),
+      size: entry?.size,
+      updatedAt: entry?.updatedAt,
+    });
+  }
+  return items;
+}
+
+function pendingActionFromIntent(
+  intent: SyncPushIntent,
+  entry: LocalAssetIndexEntry | undefined,
+): SyncPendingItem['action'] {
+  if (intent === 'delete') return 'delete';
+  if (intent === 'metadata') return 'metadata';
+  if (entry?.remotePath && entry.syncState === 'synced') return 'update';
+  if (entry?.remotePath && entry.bindingId) return 'update';
+  return 'upload';
+}
+
 async function flushPushQueue(
   vault: LocalVault,
   binding: SyncEngineBinding,
   provider: StorageProvider & StorageProviderSync,
   readFileBytes: (relativePath: string) => Promise<Uint8Array>,
   memoryQueue: SyncPushOperation[],
-  options?: { overwriteRemote?: boolean; ignorePatterns?: string[] },
+  options?: {
+    overwriteRemote?: boolean;
+    ignorePatterns?: string[];
+    onProgress?: SyncRunOptions['onProgress'];
+  },
 ): Promise<number> {
   const ignorePatterns =
     options?.ignorePatterns ?? (await readSyncIgnorePatterns(vault.adapter));
+  const onProgress = options?.onProgress;
   const persisted = await readPushQueue(vault.adapter);
   const entries = await vault.list({ includeDeleted: true });
   const activeQueue: QueuedPushOperation[] = [];
@@ -1046,10 +1462,25 @@ async function flushPushQueue(
     return 0;
   }
 
+  const pushTiming = createSyncTimingLog('flushPush');
+  reportProgress(onProgress, {
+    phase: 'push',
+    completed: 0,
+    total: items.length,
+    currentPath: items[0]?.localRelativePath,
+  });
+
   await provider.syncPush(items);
+  pushTiming.mark('remoteSyncPush', { items: items.length });
 
   let pushed = 0;
   for (const item of items) {
+    reportProgress(onProgress, {
+      phase: 'push',
+      completed: pushed,
+      total: items.length,
+      currentPath: item.localRelativePath,
+    });
     if (item.action === 'delete') {
       const entry = await vault.getByPath(item.localRelativePath);
       if (entry?.deletedAt) {
@@ -1060,6 +1491,12 @@ async function flushPushQueue(
         });
       }
       pushed += 1;
+      reportProgress(onProgress, {
+        phase: 'push',
+        completed: pushed,
+        total: items.length,
+        currentPath: item.localRelativePath,
+      });
       continue;
     }
 
@@ -1069,10 +1506,18 @@ async function flushPushQueue(
       bindingId: binding.bindingId,
     });
     pushed += 1;
+    reportProgress(onProgress, {
+      phase: 'push',
+      completed: pushed,
+      total: items.length,
+      currentPath: item.localRelativePath,
+    });
   }
 
+  pushTiming.mark('updateLocalMeta', { pushed });
   await writePushQueue(vault.adapter, keptQueue);
   memoryQueue.length = 0;
+  pushTiming.done({ items: items.length, pushed });
   return pushed;
 }
 

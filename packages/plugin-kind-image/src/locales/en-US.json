@@ -18,9 +18,9 @@
   "convertMaxEdgeNone": "No limit",
   "convertSave": "Convert and save",
   "convertSaving": "Converting…",
-  "convertSuccess": "Saved {count} files (this device only)",
-  "convertPartial": "Saved {saved}, {failed} failed",
-  "convertFailed": "Convert failed",
-  "actionConvert": "Process",
-  "actionConvertHint": "Send to process"
+  "processSuccess": "Saved {count} files (this device only)",
+  "processPartial": "Saved {saved}, {failed} failed",
+  "processFailed": "Process failed",
+  "actionProcess": "Process",
+  "actionProcessHint": "Crop or convert (this device only)"
 }

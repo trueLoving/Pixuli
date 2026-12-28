@@ -1,13 +1,12 @@
+import { patchSettingsFile } from '../settings';
 import type { WorkspaceAdapter } from './types';
-import { WORKSPACE_PATHS } from './paths';
-import { decodeJson, encodeJson } from './utils';
+import {
+  readWorkspaceSettings,
+  writeWorkspaceSettings,
+} from './workspaceSettings';
 
-export const SYNC_IGNORE_SCHEMA_VERSION = 1;
-
-export interface SyncIgnoreFile {
-  schemaVersion: number;
-  patterns: string[];
-}
+/** 工作区 settings.json 中的同步忽略键 */
+export const SYNC_IGNORE_PATTERNS_KEY = 'sync.ignorePatterns' as const;
 
 /** 规范化用户输入的忽略规则（去空、去重、统一斜杠） */
 export function normalizeSyncIgnorePatterns(patterns: string[]): string[] {
@@ -22,6 +21,14 @@ export function normalizeSyncIgnorePatterns(patterns: string[]): string[] {
     result.push(pattern);
   }
   return result;
+}
+
+/** 从设置值解析忽略规则；非数组当空 */
+export function parseSyncIgnorePatternsSetting(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return normalizeSyncIgnorePatterns(
+    raw.filter((item): item is string => typeof item === 'string'),
+  );
 }
 
 function escapeRegexLiteral(value: string): string {
@@ -102,20 +109,8 @@ export function countSyncIgnoreMatches(
 export async function readSyncIgnorePatterns(
   adapter: WorkspaceAdapter,
 ): Promise<string[]> {
-  try {
-    // 新工作区通常尚无此文件；先 exists，避免桌面端 IPC readFile ENOENT 刷控制台
-    if (!(await adapter.exists(WORKSPACE_PATHS.syncIgnore))) {
-      return [];
-    }
-    const raw = await adapter.readFile(WORKSPACE_PATHS.syncIgnore);
-    const parsed = decodeJson<SyncIgnoreFile>(raw);
-    if (!parsed || !Array.isArray(parsed.patterns)) {
-      return [];
-    }
-    return normalizeSyncIgnorePatterns(parsed.patterns);
-  } catch {
-    return [];
-  }
+  const file = await readWorkspaceSettings(adapter);
+  return parseSyncIgnorePatternsSetting(file[SYNC_IGNORE_PATTERNS_KEY]);
 }
 
 export async function writeSyncIgnorePatterns(
@@ -123,10 +118,12 @@ export async function writeSyncIgnorePatterns(
   patterns: string[],
 ): Promise<string[]> {
   const normalized = normalizeSyncIgnorePatterns(patterns);
-  const payload: SyncIgnoreFile = {
-    schemaVersion: SYNC_IGNORE_SCHEMA_VERSION,
-    patterns: normalized,
-  };
-  await adapter.writeFile(WORKSPACE_PATHS.syncIgnore, encodeJson(payload));
+  const file = await readWorkspaceSettings(adapter);
+  const next = patchSettingsFile(
+    file,
+    { [SYNC_IGNORE_PATTERNS_KEY]: normalized },
+    'workspace',
+  );
+  await writeWorkspaceSettings(adapter, next);
   return normalized;
 }

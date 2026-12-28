@@ -3,10 +3,6 @@
  * 管理全局 UI 状态，如模态框、侧边栏、全屏模式等
  */
 
-import { getRepoConfigFromSource } from '@pixuli/core/sources';
-import type { GitHubConfig } from '@pixuli/storage-github';
-import type { ConnectionPurpose } from '@/features/source-type/connectionPurpose';
-import type { SettingsSection } from '@/features/settings/settingsTypes';
 import {
   EXPLORER_WIDTH_DEFAULT,
   EXPLORER_WIDTH_MAX,
@@ -17,30 +13,92 @@ import {
   clampPanelWidth,
 } from '../constants/panelWidth';
 import { WIDE_BREAKPOINT_PX } from '@/hooks/useMobileViewport';
-import { isStoragePluginRegistered } from '../storage/registry';
-import { useAssetStore } from '@/features/library/assetStore';
-import { useSourceStore } from '@/features/settings/sourceStore';
-import { syncRepoConfigToAssetStore } from '@/features/settings/syncSourceRepoToAssetStore';
-import { OPERATION_LOG_SETTINGS_SECTION_ID } from '@pixuli/feature-operation-log';
-import { uiRegistry } from '@/plugins/uiRegistry';
 import { create } from 'zustand';
+import type {
+  ConnectionPurpose,
+  EditingSourceRepoConfig,
+  SettingsSection,
+} from './uiTypes';
 
-export type EditingSourceRepoConfig = Pick<
-  GitHubConfig,
-  'owner' | 'repo' | 'branch' | 'token' | 'path'
->;
+export type {
+  ConnectionPurpose,
+  EditingSourceRepoConfig,
+  SettingsSection,
+} from './uiTypes';
+
+const SETTINGS_VIEW_ID = 'settings';
+const SYNC_VIEW_ID = 'sync';
+const WORKSPACES_VIEW_ID = 'workspaces';
+const LIBRARY_VIEW_ID = 'library';
+
+function clearSettingsTransient() {
+  return {
+    settingsSyncAddOpen: false as const,
+    settingsSyncPrefillPluginId: null,
+    editingSourceId: null,
+    editingSourcePluginId: null,
+    editingSourceRepoConfig: null,
+  };
+}
+
+function openSettingsViewState(section: SettingsSection) {
+  return {
+    showSettingsModal: true,
+    showSyncDirectionModal: false,
+    showWorkspaceModal: false,
+    showKeyboardHelp: false,
+    settingsSection: section,
+    currentView: SETTINGS_VIEW_ID,
+    activeMenu: SETTINGS_VIEW_ID,
+  };
+}
+
+function openSyncViewState() {
+  return {
+    showSyncDirectionModal: true,
+    showSettingsModal: false,
+    showWorkspaceModal: false,
+    showKeyboardHelp: false,
+    currentView: SYNC_VIEW_ID,
+    activeMenu: SYNC_VIEW_ID,
+    ...clearSettingsTransient(),
+  };
+}
+
+function openWorkspacesViewState() {
+  return {
+    showWorkspaceModal: true,
+    showSettingsModal: false,
+    showSyncDirectionModal: false,
+    showKeyboardHelp: false,
+    currentView: WORKSPACES_VIEW_ID,
+    activeMenu: WORKSPACES_VIEW_ID,
+    ...clearSettingsTransient(),
+  };
+}
 
 interface UIState {
   // 模态框状态
+  /**
+   * 是否处于设置视图（与 currentView === 'settings' 同步；
+   * 历史 API 名保留，便于侧栏/快捷键判断）。
+   */
   showSettingsModal: boolean;
-  /** 同步方向：本地到远程 / 远程到本地 */
+  /**
+   * 是否处于同步 Activity（与 currentView === 'sync' 同步；
+   * 历史 API 名保留）。
+   */
   showSyncDirectionModal: boolean;
+  /**
+   * 是否处于工作区管理 Activity（与 currentView === 'workspaces' 同步；
+   * 历史 API 名保留，原为弹层）。
+   */
   showWorkspaceModal: boolean;
-  /** 键盘快捷键帮助浮层 */
+  /** 开库后壳层级快捷键帮助浮层（? / Shift+/） */
   showKeyboardHelp: boolean;
   /** 个人配置备份浮层 */
   showUserConfigBackup: boolean;
-  /** 设置弹窗左侧默认选中的分区 */
+  /** 设置视图左侧默认选中的分区 */
   settingsSection: SettingsSection;
   /** 打开设置弹窗后自动展开内联「添加远端」选择器 */
   settingsSyncAddOpen: boolean;
@@ -81,9 +139,6 @@ interface UIState {
   // Actions - 模态框
   setShowSettingsModal: (show: boolean) => void;
 
-  // Actions - 编辑
-  setEditingSourceId: (id: string | null) => void;
-
   // Actions - 侧边栏
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
@@ -112,14 +167,10 @@ interface UIState {
   // Actions - 模态框
   setShowWorkspaceModal: (show: boolean) => void;
 
-  // Helper actions
-  /** 编辑连接：打开设置 · 同步分区内的统一向导 */
-  openConfigModalForEdit: (sourceId: string) => boolean;
-  openConfigModal: () => void;
+  // Helper actions（壳层纯 UI；跨 feature 编排见 settingsConnectionActions）
   /** 结束同步向导编辑态（清除 editingSource*） */
   closeConfigModal: () => void;
   openVersionInfo: () => void;
-  openOperationLog: () => void;
   openSettingsModal: (section?: SettingsSection) => void;
   closeSettingsModal: () => void;
   openSyncDirectionModal: () => void;
@@ -133,9 +184,6 @@ interface UIState {
   closeUserConfigBackup: () => void;
   openSettingsModalForAddSource: (pluginId?: string) => void;
   clearSettingsSyncAddOpen: () => void;
-  beginNewSource: (pluginId: string, purpose?: ConnectionPurpose) => void;
-  /** 向导保存前写入 plugin 与用途，不打开分云大表单 */
-  prepareNewSource: (pluginId: string, purpose?: ConnectionPurpose) => void;
 }
 
 export const useUIStore = create<UIState>(set => ({
@@ -163,10 +211,20 @@ export const useUIStore = create<UIState>(set => ({
   showKeyboardHelp: false,
   showUserConfigBackup: false,
 
-  setShowSettingsModal: (show: boolean) => set({ showSettingsModal: show }),
-  setShowWorkspaceModal: (show: boolean) => set({ showWorkspaceModal: show }),
-
-  setEditingSourceId: (id: string | null) => set({ editingSourceId: id }),
+  setShowSettingsModal: (show: boolean) => {
+    if (show) {
+      useUIStore.getState().openSettingsModal();
+      return;
+    }
+    useUIStore.getState().closeSettingsModal();
+  },
+  setShowWorkspaceModal: (show: boolean) => {
+    if (show) {
+      useUIStore.getState().openWorkspaceModal();
+      return;
+    }
+    useUIStore.getState().closeWorkspaceModal();
+  },
 
   setSidebarCollapsed: (collapsed: boolean) =>
     set({ sidebarCollapsed: collapsed }),
@@ -181,7 +239,18 @@ export const useUIStore = create<UIState>(set => ({
   setIsFullscreenMode: (isFullscreen: boolean) =>
     set({ isFullscreenMode: isFullscreen }),
 
-  setCurrentView: (view: string) => set({ currentView: view }),
+  setCurrentView: (view: string) =>
+    set(state => {
+      const leavingSettings =
+        state.currentView === SETTINGS_VIEW_ID && view !== SETTINGS_VIEW_ID;
+      return {
+        currentView: view,
+        showSettingsModal: view === SETTINGS_VIEW_ID,
+        showSyncDirectionModal: view === SYNC_VIEW_ID,
+        showWorkspaceModal: view === WORKSPACES_VIEW_ID,
+        ...(leavingSettings ? clearSettingsTransient() : {}),
+      };
+    }),
   setSelectedFolderPath: (path: string) => set({ selectedFolderPath: path }),
   setWorkspaceExplorerOpen: (open: boolean) =>
     set({ workspaceExplorerOpen: open }),
@@ -224,30 +293,6 @@ export const useUIStore = create<UIState>(set => ({
   toggleInspectorCollapsed: () =>
     set(state => ({ inspectorCollapsed: !state.inspectorCollapsed })),
 
-  openConfigModalForEdit: (sourceId: string) => {
-    const source = useSourceStore.getState().getSourceById(sourceId);
-    if (!source || !isStoragePluginRegistered(source.pluginId)) {
-      return false;
-    }
-    const repoConfig = getRepoConfigFromSource(source);
-    if (repoConfig) {
-      syncRepoConfigToAssetStore(source.pluginId, repoConfig);
-    }
-    set({
-      editingSourceId: sourceId,
-      editingSourcePluginId: source.pluginId,
-      editingSourceRepoConfig: repoConfig,
-      showSettingsModal: true,
-      settingsSection: 'sync',
-      settingsSyncAddOpen: false,
-      settingsSyncPrefillPluginId: null,
-    });
-    return true;
-  },
-
-  openConfigModal: () => {
-    useUIStore.getState().openSettingsModalForAddSource();
-  },
   closeConfigModal: () =>
     set({
       editingSourceId: null,
@@ -256,44 +301,49 @@ export const useUIStore = create<UIState>(set => ({
     }),
   openVersionInfo: () =>
     set({
-      showSettingsModal: true,
-      settingsSection: 'version',
+      ...openSettingsViewState('version'),
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     }),
-  openOperationLog: () => {
-    const sectionAvailable = uiRegistry
-      .listSettingsSections()
-      .some(section => section.id === OPERATION_LOG_SETTINGS_SECTION_ID);
-    set({
-      showSettingsModal: true,
-      settingsSection: sectionAvailable
-        ? OPERATION_LOG_SETTINGS_SECTION_ID
-        : 'plugins',
-      settingsSyncAddOpen: false,
-      settingsSyncPrefillPluginId: null,
-    });
-  },
   openSettingsModal: (section = 'language') =>
     set({
-      showSettingsModal: true,
-      settingsSection: section,
+      ...openSettingsViewState(section),
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     }),
   closeSettingsModal: () =>
     set({
       showSettingsModal: false,
-      settingsSyncAddOpen: false,
-      settingsSyncPrefillPluginId: null,
-      editingSourceId: null,
-      editingSourcePluginId: null,
-      editingSourceRepoConfig: null,
+      showSyncDirectionModal: false,
+      showWorkspaceModal: false,
+      currentView: LIBRARY_VIEW_ID,
+      activeMenu: LIBRARY_VIEW_ID,
+      ...clearSettingsTransient(),
     }),
-  openSyncDirectionModal: () => set({ showSyncDirectionModal: true }),
-  closeSyncDirectionModal: () => set({ showSyncDirectionModal: false }),
-  openWorkspaceModal: () => set({ showWorkspaceModal: true }),
-  closeWorkspaceModal: () => set({ showWorkspaceModal: false }),
+  openSyncDirectionModal: () => set(openSyncViewState()),
+  closeSyncDirectionModal: () =>
+    set(state => {
+      if (state.currentView !== SYNC_VIEW_ID) {
+        return { showSyncDirectionModal: false };
+      }
+      return {
+        showSyncDirectionModal: false,
+        currentView: LIBRARY_VIEW_ID,
+        activeMenu: LIBRARY_VIEW_ID,
+      };
+    }),
+  openWorkspaceModal: () => set(openWorkspacesViewState()),
+  closeWorkspaceModal: () =>
+    set(state => {
+      if (state.currentView !== WORKSPACES_VIEW_ID) {
+        return { showWorkspaceModal: false };
+      }
+      return {
+        showWorkspaceModal: false,
+        currentView: LIBRARY_VIEW_ID,
+        activeMenu: LIBRARY_VIEW_ID,
+      };
+    }),
   openKeyboardHelp: () => set({ showKeyboardHelp: true }),
   closeKeyboardHelp: () => set({ showKeyboardHelp: false }),
   toggleKeyboardHelp: () =>
@@ -302,8 +352,7 @@ export const useUIStore = create<UIState>(set => ({
   closeUserConfigBackup: () => set({ showUserConfigBackup: false }),
   openSettingsModalForAddSource: (pluginId?: string) =>
     set({
-      showSettingsModal: true,
-      settingsSection: 'sync',
+      ...openSettingsViewState('sync'),
       settingsSyncAddOpen: true,
       settingsSyncPrefillPluginId: pluginId ?? null,
       editingSourceId: null,
@@ -315,21 +364,4 @@ export const useUIStore = create<UIState>(set => ({
       settingsSyncAddOpen: false,
       settingsSyncPrefillPluginId: null,
     }),
-  prepareNewSource: (pluginId: string, purpose?: ConnectionPurpose) => {
-    useAssetStore.setState({
-      storageType: pluginId,
-    });
-    set({
-      editingSourceId: null,
-      editingSourcePluginId: null,
-      editingSourceRepoConfig: null,
-      pendingConnectionPurpose: purpose ?? 'defaultSync',
-    });
-  },
-  beginNewSource: (pluginId: string, purpose?: ConnectionPurpose) => {
-    useUIStore.getState().openSettingsModalForAddSource(pluginId);
-    if (purpose) {
-      set({ pendingConnectionPurpose: purpose });
-    }
-  },
 }));

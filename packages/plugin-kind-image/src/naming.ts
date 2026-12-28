@@ -1,3 +1,7 @@
+import { sanitizeWorkspaceFileName } from '@pixuli/core/utils';
+
+export { sanitizeWorkspaceFileName } from '@pixuli/core/utils';
+
 export type OutputMimeType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 export type ImageConvertPresetId = 'webp-80' | 'long-1600' | 'png-original';
@@ -31,10 +35,6 @@ const EXTENSION_BY_FORMAT: Record<OutputMimeType, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
 };
-
-export function sanitizeWorkspaceFileName(name: string): string {
-  return name.replace(/[/\\?%*:|"<>]/g, '_');
-}
 
 export function convertedFileName(
   sourceName: string,
@@ -75,30 +75,7 @@ export function cropOutputMime(name: string, type?: string): OutputMimeType {
   return 'image/png';
 }
 
-export function parentDirOfRelativePath(path: string): string {
-  const normalized = path.replace(/\\/g, '/').replace(/\/+$/, '');
-  const slash = normalized.lastIndexOf('/');
-  return slash === -1 ? '' : normalized.slice(0, slash);
-}
-
-export function uniqueRelativePath(
-  dir: string,
-  fileName: string,
-  taken: Set<string>,
-): string {
-  const safe = sanitizeWorkspaceFileName(fileName);
-  const join = (name: string) => (dir ? `${dir}/${name}` : name);
-  const first = join(safe);
-  if (!taken.has(first)) return first;
-
-  const dot = safe.lastIndexOf('.');
-  const stem = dot > 0 ? safe.slice(0, dot) : safe;
-  const ext = dot > 0 ? safe.slice(dot) : '';
-  let index = 2;
-  let candidate = join(`${stem}-${index}${ext}`);
-  while (taken.has(candidate)) {
-    index += 1;
-    candidate = join(`${stem}-${index}${ext}`);
-  }
-  return candidate;
-}
+export {
+  parentDirOfRelativePath,
+  uniqueRelativePath,
+} from '@pixuli/core/utils';

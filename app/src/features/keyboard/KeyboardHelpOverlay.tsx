@@ -29,6 +29,7 @@ const CATEGORY_ORDER = [
 
 const SCROLL_STEP_PX = 56;
 
+/** 开库后壳层级快捷键帮助浮层（?）；不限 library Activity */
 export const KeyboardHelpOverlay: React.FC = () => {
   const { t } = useI18n();
   const isOpen = useUIStore(state => state.showKeyboardHelp);
@@ -39,7 +40,6 @@ export const KeyboardHelpOverlay: React.FC = () => {
     if (isOpen) close();
   }, isOpen);
 
-  /** 打开后焦点落到可滚动正文，便于 ↑↓ 滚动 */
   useEffect(() => {
     if (!isOpen) return;
     const frame = window.requestAnimationFrame(() => {
@@ -48,7 +48,6 @@ export const KeyboardHelpOverlay: React.FC = () => {
     return () => window.cancelAnimationFrame(frame);
   }, [isOpen]);
 
-  /** 场景内：↑↓ / PageUp·Down / Home·End 滚动列表；Esc 由 useEscapeKey 回库 */
   useEffect(() => {
     if (!isOpen) return;
 
@@ -88,18 +87,6 @@ export const KeyboardHelpOverlay: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [isOpen]);
 
-  useEffect(() => {
-    const ipc = window.ipcRenderer;
-    if (!ipc?.on) return;
-    const handler = () => {
-      useUIStore.getState().openKeyboardHelp();
-    };
-    ipc.on('open-keyboard-help', handler);
-    return () => {
-      ipc.off('open-keyboard-help', handler);
-    };
-  }, []);
-
   const sections = useMemo(() => {
     if (!isOpen) return [];
     const rows = buildShortcutHelpRows(
@@ -111,7 +98,7 @@ export const KeyboardHelpOverlay: React.FC = () => {
       list.push(row);
       byCategory.set(row.category, list);
     }
-    const ordered = CATEGORY_ORDER.filter(id => byCategory.has(id));
+    const ordered: string[] = CATEGORY_ORDER.filter(id => byCategory.has(id));
     for (const id of byCategory.keys()) {
       if (!ordered.includes(id)) ordered.push(id);
     }
@@ -172,6 +159,14 @@ export const KeyboardHelpOverlay: React.FC = () => {
             <section key={section.id} className="keyboard-help-section">
               <h3 className="keyboard-help-section-title">{section.title}</h3>
               <ul className="keyboard-help-list">
+                {section.id === SHORTCUT_CATEGORIES.NAVIGATION ? (
+                  <li className="keyboard-help-row">
+                    <span className="keyboard-help-desc">
+                      {t('keyboard.shortcuts.switchActivityByIndex')}
+                    </span>
+                    <kbd className="keyboard-help-chord">F1–F12</kbd>
+                  </li>
+                ) : null}
                 {section.rows.map(row => (
                   <li
                     key={`${row.category}-${row.description}-${row.chord}`}
@@ -186,6 +181,21 @@ export const KeyboardHelpOverlay: React.FC = () => {
               </ul>
             </section>
           ))}
+          {!sections.some(s => s.id === SHORTCUT_CATEGORIES.NAVIGATION) ? (
+            <section className="keyboard-help-section">
+              <h3 className="keyboard-help-section-title">
+                {t('keyboard.categories.navigation')}
+              </h3>
+              <ul className="keyboard-help-list">
+                <li className="keyboard-help-row">
+                  <span className="keyboard-help-desc">
+                    {t('keyboard.shortcuts.switchActivityByIndex')}
+                  </span>
+                  <kbd className="keyboard-help-chord">F1–F12</kbd>
+                </li>
+              </ul>
+            </section>
+          ) : null}
 
           <section className="keyboard-help-tips">
             <h3 className="keyboard-help-section-title">
@@ -199,6 +209,7 @@ export const KeyboardHelpOverlay: React.FC = () => {
               <li>{t('keyboard.usageTips.tip5')}</li>
               <li>{t('keyboard.usageTips.tip6')}</li>
               <li>{t('keyboard.usageTips.tip7')}</li>
+              <li>{t('keyboard.usageTips.tip8')}</li>
             </ul>
           </section>
         </div>

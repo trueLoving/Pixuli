@@ -43,7 +43,7 @@ const giteeSource = {
   updatedAt: 2,
 };
 
-describe('useSourceManagement (REF-310 / 编辑逻辑已迁至 uiStore.openConfigModalForEdit)', () => {
+describe('useSourceManagement (REF-310 / 编辑编排见 settingsConnectionActions)', () => {
   beforeEach(() => {
     useSourceStore.setState({
       sources: [githubSource, giteeSource],

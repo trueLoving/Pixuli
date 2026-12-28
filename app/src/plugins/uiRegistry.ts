@@ -59,7 +59,7 @@ export type KindThumbnailContribution = {
 };
 
 /**
- * 内容编辑（如 Markdown / txt）：改原文件内容本身。
+ * 内容编辑面板 props（`registerKindAction` + `panel: 'editor'`）。
  * 保存用 workspace.writeFile 写回原路径，不产生新文件。
  */
 export type KindEditorProps = {
@@ -72,22 +72,21 @@ export type KindEditorProps = {
   onSaved?: (result: { path: string }) => void;
 };
 
+/** 由 `registerKindAction({ panel: 'editor' })` 派生，供 resolveEditor */
 export type KindEditorContribution = {
   id: string;
   match: (input: KindUiMatchInput) => boolean;
   component: ComponentType<KindEditorProps>;
   placement?: KindUiPlacement;
   priority?: number;
-  /** 入口按钮 i18n key */
   labelKey?: string;
-  /** 入口按钮 title / hint i18n key */
   titleKey?: string;
-  /** 保存成功 toast i18n key */
+  icon?: ComponentType<{ size?: number; className?: string }>;
   savedMessageKey?: string;
 };
 
 /**
- * 文件变换（如图片裁剪/压缩/转换）：针对文件本体，产物为新文件。
+ * 文件变换面板 props（`registerKindAction` + `panel: 'process'`）。
  * 经 workspace.saveProcessedAsset 旁路写回；可单选或多选。
  */
 export type KindProcessProps = {
@@ -98,6 +97,7 @@ export type KindProcessProps = {
   onApplied?: (result: { paths: string[]; failed?: string[] }) => void;
 };
 
+/** 由 `registerKindAction({ panel: 'process' })` 派生，供 resolveProcess */
 export type KindProcessContribution = {
   id: string;
   match: (input: KindUiMatchInput) => boolean;
@@ -106,12 +106,32 @@ export type KindProcessContribution = {
   priority?: number;
   labelKey?: string;
   titleKey?: string;
+  icon?: ComponentType<{ size?: number; className?: string }>;
   resultKeys?: {
     success: string;
     partial: string;
     failed: string;
     emptyFailed?: string;
   };
+};
+
+/** 壳层类型操作入口：数量 / 文案 / 图标由插件决定 */
+export type KindActionSelection = 'single' | 'multiple' | 'both';
+export type KindActionPanel = 'editor' | 'process';
+
+export type KindActionContribution = {
+  id: string;
+  match: (input: KindUiMatchInput) => boolean;
+  labelKey: string;
+  titleKey?: string;
+  icon?: ComponentType<{ size?: number; className?: string }>;
+  order?: number;
+  selection?: KindActionSelection;
+  panel: KindActionPanel;
+  component: ComponentType<KindEditorProps> | ComponentType<KindProcessProps>;
+  placement?: KindUiPlacement;
+  savedMessageKey?: string;
+  resultKeys?: KindProcessContribution['resultKeys'];
 };
 
 export type StorageConnectionFieldsProps = {
@@ -189,8 +209,7 @@ export type FeatureOverlayContribution = {
 export interface UiContributionRegistry {
   registerPreview(contribution: KindPreviewContribution): void;
   registerThumbnail(contribution: KindThumbnailContribution): void;
-  registerEditor(contribution: KindEditorContribution): void;
-  registerProcess(contribution: KindProcessContribution): void;
+  registerKindAction(contribution: KindActionContribution): void;
   registerConnectionFields(
     contribution: StorageConnectionFieldsContribution,
   ): void;
@@ -203,8 +222,7 @@ export interface UiContributionRegistry {
   registerActivityView(contribution: ActivityViewContribution): void;
   unregisterPreview(id: string): boolean;
   unregisterThumbnail(id: string): boolean;
-  unregisterEditor(id: string): boolean;
-  unregisterProcess(id: string): boolean;
+  unregisterKindAction(id: string): boolean;
   unregisterConnectionFields(pluginId: string): boolean;
   unregisterSourceIcon(pluginId: string): boolean;
   unregisterSettingsSection(id: string): boolean;
@@ -215,6 +233,11 @@ export interface UiContributionRegistry {
   resolveThumbnail(
     input: KindUiMatchInput,
   ): KindThumbnailContribution | undefined;
+  getKindAction(id: string): KindActionContribution | undefined;
+  listKindActions(
+    input: KindUiMatchInput,
+    selection: 'single' | 'multiple',
+  ): KindActionContribution[];
   resolveEditor(input: KindUiMatchInput): KindEditorContribution | undefined;
   resolveProcess(input: KindUiMatchInput): KindProcessContribution | undefined;
   resolveConnectionFields(
@@ -264,6 +287,7 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
   private readonly thumbnails: KindThumbnailContribution[] = [];
   private readonly editors: KindEditorContribution[] = [];
   private readonly processes: KindProcessContribution[] = [];
+  private readonly kindActions: KindActionContribution[] = [];
   private readonly connectionFields = new Map<
     string,
     StorageConnectionFieldsContribution
@@ -287,12 +311,52 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
     upsertById(this.thumbnails, contribution);
   }
 
-  registerEditor(contribution: KindEditorContribution): void {
-    upsertById(this.editors, contribution);
-  }
+  /**
+   * 类型操作真源：壳层入口 + panel 接线。
+   * 同步写入 editors/processes，供 resolveEditor / resolveProcess。
+   */
+  registerKindAction(contribution: KindActionContribution): void {
+    const id = contribution.id.trim();
+    if (!id || !contribution.labelKey.trim() || !contribution.component) {
+      return;
+    }
+    const normalized: KindActionContribution = {
+      ...contribution,
+      id,
+      selection:
+        contribution.selection ??
+        (contribution.panel === 'process' ? 'both' : 'single'),
+    };
+    upsertById(this.kindActions, normalized);
 
-  registerProcess(contribution: KindProcessContribution): void {
-    upsertById(this.processes, contribution);
+    if (normalized.panel === 'editor') {
+      upsertById(this.editors, {
+        id: normalized.id,
+        match: normalized.match,
+        component: normalized.component as ComponentType<KindEditorProps>,
+        placement: normalized.placement,
+        priority: normalized.order,
+        labelKey: normalized.labelKey,
+        titleKey: normalized.titleKey,
+        icon: normalized.icon,
+        savedMessageKey: normalized.savedMessageKey,
+      });
+      removeById(this.processes, normalized.id);
+      return;
+    }
+
+    upsertById(this.processes, {
+      id: normalized.id,
+      match: normalized.match,
+      component: normalized.component as ComponentType<KindProcessProps>,
+      placement: normalized.placement,
+      priority: normalized.order,
+      labelKey: normalized.labelKey,
+      titleKey: normalized.titleKey,
+      icon: normalized.icon,
+      resultKeys: normalized.resultKeys,
+    });
+    removeById(this.editors, normalized.id);
   }
 
   registerConnectionFields(
@@ -342,12 +406,11 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
     return removeById(this.thumbnails, id);
   }
 
-  unregisterEditor(id: string): boolean {
-    return removeById(this.editors, id);
-  }
-
-  unregisterProcess(id: string): boolean {
-    return removeById(this.processes, id);
+  unregisterKindAction(id: string): boolean {
+    const removed = removeById(this.kindActions, id);
+    removeById(this.editors, id);
+    removeById(this.processes, id);
+    return removed;
   }
 
   unregisterConnectionFields(pluginId: string): boolean {
@@ -392,6 +455,26 @@ export class DefaultUiContributionRegistry implements UiContributionRegistry {
 
   resolveProcess(input: KindUiMatchInput): KindProcessContribution | undefined {
     return pickBest(this.processes, c => c.match(input));
+  }
+
+  getKindAction(id: string): KindActionContribution | undefined {
+    return this.kindActions.find(action => action.id === id);
+  }
+
+  listKindActions(
+    input: KindUiMatchInput,
+    selection: 'single' | 'multiple',
+  ): KindActionContribution[] {
+    return this.kindActions
+      .filter(action => {
+        if (!action.match(input)) return false;
+        const mode = action.selection ?? 'single';
+        if (mode === 'both') return true;
+        return mode === selection;
+      })
+      .sort(
+        (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id),
+      );
   }
 
   resolveConnectionFields(

@@ -193,7 +193,7 @@ export function renderLanShareBrowserPage(): string {
       const el = document.getElementById('nextStep');
       el.classList.add('show');
       el.innerHTML = '已准备转移包。若本机已安装 Pixuli，可 <a id="nextDeepLink" href="' +
-        escapeHtml(deepLink) + '">打开 App 导入</a>；也可在 App 工具栏或设置 · 局域网共享里选择刚下载的 zip。';
+        escapeHtml(deepLink) + '">打开 App 导入</a>；也可在 App 活动栏「局域网共享」里选择刚下载的 zip。';
     }
 
     function buildDeepLink(ticketId, options) {

@@ -7,10 +7,29 @@ import {
   workspaceSessionToLegacyPersist,
   type WorkspaceSessionsState,
 } from '@pixuli/core/workspace-session';
+import {
+  getCachedWorkspaceSessions,
+  isWorkspaceSessionsFileLoaded,
+  persistWorkspaceSessionsFile,
+  readWorkspaceSessionsFile,
+  shouldWriteLegacyWorkspaceSessions,
+  setCachedWorkspaceSessions,
+  writeMigratedWorkspaceSessionsFile,
+} from '@/features/workspace/workspaceSessionsPersistence';
+import type { PersistedWorkspaceMode } from '@/features/workspace/workspaceModeFile';
+import {
+  getCachedWorkspaceMode,
+  isWorkspaceModeFileLoaded,
+  persistWorkspaceModeFile,
+  readWorkspaceModeFile,
+  setCachedWorkspaceMode,
+  shouldWriteLegacyWorkspaceMode,
+  writeMigratedWorkspaceModeFile,
+} from '@/features/workspace/workspaceModePersistence';
 
 const WORKSPACE_STORAGE_KEY = 'pixuli.workspace.v1';
 const WORKSPACE_MODE_KEY = 'pixuli.workspaceMode.v1';
-/** 多工作区会话表（页签数据模型）；与 v1 双写 */
+/** 旧的多工作区会话表；仅在新文件不存在时作为迁移来源 */
 const WORKSPACE_SESSIONS_KEY = 'pixuli.workspace-sessions.v1';
 
 export type WorkspacePersist = {
@@ -21,13 +40,64 @@ export type WorkspacePersist = {
   absolutePath?: string;
 };
 
+function readLegacyWorkspaceMode(): PersistedWorkspaceMode | null {
+  try {
+    return localStorage.getItem(WORKSPACE_MODE_KEY) === 'local'
+      ? 'local'
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 加载工作区模式：文件载入后以内存为准；否则读旧 localStorage */
+export function loadWorkspaceModePref(): PersistedWorkspaceMode | null {
+  if (isWorkspaceModeFileLoaded()) {
+    return getCachedWorkspaceMode();
+  }
+  return readLegacyWorkspaceMode();
+}
+
+/**
+ * 启动时载入 workspace-mode.json。
+ * 文件不存在时，从 pixuli.workspaceMode.v1 迁入。
+ */
+export async function hydrateWorkspaceMode(): Promise<void> {
+  const result = await readWorkspaceModeFile();
+  if (!result.missing && result.mode !== undefined) {
+    setCachedWorkspaceMode(result.mode);
+    return;
+  }
+  const migrated = readLegacyWorkspaceMode();
+  setCachedWorkspaceMode(migrated);
+  if (result.missing) {
+    await writeMigratedWorkspaceModeFile(migrated);
+  }
+}
+
 export function saveWorkspaceModePref(
   mode: Exclude<import('@pixuli/core/vault').WorkspaceMode, 'unset'>,
 ): void {
-  try {
-    localStorage.setItem(WORKSPACE_MODE_KEY, mode);
-  } catch {
-    // ignore
+  setCachedWorkspaceMode(mode);
+  persistWorkspaceModeFile(mode);
+  if (shouldWriteLegacyWorkspaceMode()) {
+    try {
+      localStorage.setItem(WORKSPACE_MODE_KEY, mode);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function clearWorkspaceModePref(): void {
+  setCachedWorkspaceMode(null);
+  persistWorkspaceModeFile(null);
+  if (shouldWriteLegacyWorkspaceMode()) {
+    try {
+      localStorage.removeItem(WORKSPACE_MODE_KEY);
+    } catch {
+      // ignore
+    }
   }
 }
 
@@ -54,7 +124,7 @@ function readLegacyRaw(): unknown {
 type SessionsListener = () => void;
 const sessionsListeners = new Set<SessionsListener>();
 
-/** UI / store 订阅会话表变更（双写落盘后通知） */
+/** UI / store 订阅会话表变更 */
 export function subscribeWorkspaceSessions(
   listener: SessionsListener,
 ): () => void {
@@ -75,15 +145,21 @@ function emitSessionsChanged(): void {
 }
 
 function writeSessionsState(state: WorkspaceSessionsState): void {
-  try {
-    localStorage.setItem(WORKSPACE_SESSIONS_KEY, JSON.stringify(state));
-    emitSessionsChanged();
-  } catch {
-    // ignore
+  setCachedWorkspaceSessions(state);
+  // 权威数据写入 workspace-sessions.json
+  persistWorkspaceSessionsFile(state);
+  if (shouldWriteLegacyWorkspaceSessions()) {
+    try {
+      localStorage.setItem(WORKSPACE_SESSIONS_KEY, JSON.stringify(state));
+    } catch {
+      // ignore
+    }
   }
+  emitSessionsChanged();
 }
 
 function writeLegacyPersist(persist: WorkspacePersist): void {
+  if (!shouldWriteLegacyWorkspaceSessions()) return;
   try {
     localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(persist));
   } catch {
@@ -91,9 +167,35 @@ function writeLegacyPersist(persist: WorkspacePersist): void {
   }
 }
 
-/** 加载会话表：优先已有 sessions；否则从 v1 单根迁移 */
-export function loadWorkspaceSessionsState(): WorkspaceSessionsState {
+function loadLegacyWorkspaceSessionsState(): WorkspaceSessionsState {
   return migrateLegacyWorkspaceToSessions(readSessionsRaw(), readLegacyRaw());
+}
+
+/** 加载会话表：文件载入后以内存中的会话表为准；否则读旧 localStorage */
+export function loadWorkspaceSessionsState(): WorkspaceSessionsState {
+  if (isWorkspaceSessionsFileLoaded()) {
+    const cached = getCachedWorkspaceSessions();
+    if (cached) return cached;
+  }
+  return loadLegacyWorkspaceSessionsState();
+}
+
+/**
+ * 启动时载入 workspace-sessions.json。
+ * 文件不存在时，从 pixuli.workspace-sessions.v1 和旧的 pixuli.workspace.v1 迁入。
+ */
+export async function hydrateWorkspaceSessions(): Promise<void> {
+  const result = await readWorkspaceSessionsFile();
+  if (result.state) {
+    setCachedWorkspaceSessions(result.state);
+  } else {
+    const migrated = loadLegacyWorkspaceSessionsState();
+    setCachedWorkspaceSessions(migrated);
+    if (result.missing) {
+      await writeMigratedWorkspaceSessionsFile(migrated);
+    }
+  }
+  emitSessionsChanged();
 }
 
 export function saveWorkspaceSessionsState(
@@ -103,7 +205,7 @@ export function saveWorkspaceSessionsState(
   const legacy = workspaceSessionToLegacyPersist(state);
   if (legacy) {
     writeLegacyPersist(legacy);
-  } else {
+  } else if (shouldWriteLegacyWorkspaceSessions()) {
     try {
       localStorage.removeItem(WORKSPACE_STORAGE_KEY);
     } catch {
@@ -117,11 +219,17 @@ export function loadPersistedWorkspace(): WorkspacePersist | null {
   const fromSessions = workspaceSessionToLegacyPersist(state);
   if (fromSessions) {
     // 确保迁移结果落盘，避免下次再迁
-    if (!parseWorkspaceSessionsState(readSessionsRaw())) {
+    if (
+      !isWorkspaceSessionsFileLoaded() &&
+      !parseWorkspaceSessionsState(readSessionsRaw())
+    ) {
       writeSessionsState(state);
     }
     return fromSessions;
   }
+
+  // 会话文件已载入且为空时，以文件为准，不再从旧的单工作区记录恢复
+  if (!shouldWriteLegacyWorkspaceSessions()) return null;
 
   try {
     const raw = localStorage.getItem(WORKSPACE_STORAGE_KEY);
@@ -151,8 +259,6 @@ export function savePersistedWorkspace(
       folderLabel,
       absolutePath: nextAbsolute,
     };
-    writeLegacyPersist(persist);
-
     const sessions = activateWorkspaceSessionForRoot(
       loadWorkspaceSessionsState(),
       {
@@ -163,6 +269,7 @@ export function savePersistedWorkspace(
       },
     );
     writeSessionsState(sessions);
+    writeLegacyPersist(persist);
   } catch {
     // ignore
   }
@@ -177,13 +284,17 @@ export function clearPersistedWorkspace(): void {
         ? removeWorkspaceSession(state, activeId)
         : createEmptyWorkspaceSessionsState();
     if (next.sessions.length === 0) {
-      localStorage.removeItem(WORKSPACE_SESSIONS_KEY);
-      localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+      setCachedWorkspaceSessions(next);
+      persistWorkspaceSessionsFile(next);
+      if (shouldWriteLegacyWorkspaceSessions()) {
+        localStorage.removeItem(WORKSPACE_SESSIONS_KEY);
+        localStorage.removeItem(WORKSPACE_STORAGE_KEY);
+      }
       emitSessionsChanged();
     } else {
       saveWorkspaceSessionsState(next);
     }
-    localStorage.removeItem(WORKSPACE_MODE_KEY);
+    clearWorkspaceModePref();
   } catch {
     // ignore
   }

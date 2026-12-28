@@ -1,15 +1,15 @@
-export const ACTIVITY_BAR_STORAGE_KEY = 'pixuli.activity-bar.v1';
-
 /** 底栏一排放得下的图标数；超出后末位改为「更多」。 */
 export const MOBILE_ACTIVITY_BAR_MAX = 4;
 
 export const ACTIVITY_BAR_CATALOG = [
   { id: 'library', kind: 'view' as const },
-  { id: 'sync', kind: 'action' as const },
-  { id: 'keyboard', kind: 'utility' as const },
-  { id: 'workspaces', kind: 'utility' as const },
-  { id: 'settings', kind: 'utility' as const },
+  { id: 'sync', kind: 'view' as const },
+  { id: 'workspaces', kind: 'view' as const },
+  { id: 'settings', kind: 'view' as const },
 ];
+
+/** 已从活动栏迁走的内置项，读存储时丢弃以免残留。 */
+const REMOVED_ACTIVITY_BAR_IDS = new Set(['keyboard']);
 
 export type ActivityBarItemId = (typeof ACTIVITY_BAR_CATALOG)[number]['id'];
 export type ActivityBarItemKind = (typeof ACTIVITY_BAR_CATALOG)[number]['kind'];
@@ -69,7 +69,7 @@ export function normalizeActivityBarEntries(raw: unknown): ActivityBarEntry[] {
   if (Array.isArray(raw)) {
     for (const item of raw) {
       const id = entryId(item);
-      if (!id || seen.has(id)) continue;
+      if (!id || seen.has(id) || REMOVED_ACTIVITY_BAR_IDS.has(id)) continue;
       seen.add(id);
       entries.push({
         id,
@@ -197,33 +197,8 @@ export function moveActivityBarEntry(
   return next;
 }
 
-export function readActivityBarEntries(
-  storage: Pick<Storage, 'getItem'> | null = safeStorage(),
-): ActivityBarEntry[] {
-  if (!storage) return defaultActivityBarEntries();
-  try {
-    const raw = storage.getItem(ACTIVITY_BAR_STORAGE_KEY);
-    if (!raw) return defaultActivityBarEntries();
-    return normalizeActivityBarEntries(JSON.parse(raw));
-  } catch {
-    return defaultActivityBarEntries();
-  }
-}
-
-export function writeActivityBarEntries(
-  entries: ActivityBarEntry[],
-  storage: Pick<Storage, 'setItem'> | null = safeStorage(),
-) {
-  if (!storage) return;
-  try {
-    storage.setItem(ACTIVITY_BAR_STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    /* private mode or blocked storage */
-  }
-}
-
 export function firstVisibleActivityView(
-  entries: ActivityBarEntry[],
+  entries: readonly ActivityBarEntry[],
   pluginViewIds: readonly string[] = [],
 ): string | null {
   const match = entries.find(
@@ -233,10 +208,66 @@ export function firstVisibleActivityView(
   return match?.id ?? null;
 }
 
-function safeStorage(): Storage | null {
-  try {
-    return globalThis.localStorage ?? null;
-  } catch {
+/**
+ * 启动落点：按**已保存顺序**找第一个可见 view。
+ * - 内置 view / 已注册插件 view → `{ kind: 'view', id }`
+ * - 保存了插件位但尚未注册 → `{ kind: 'pending', id }`（应继续等待加载）
+ * - 没有可选 view → `null`
+ */
+export function resolveStartupActivityTarget(
+  storedEntries: readonly ActivityBarEntry[],
+  pluginViewIds: readonly string[] = [],
+): { kind: 'view'; id: string } | { kind: 'pending'; id: string } | null {
+  const live = collectPluginViewIds(pluginViewIds);
+  for (const entry of storedEntries) {
+    if (!entry.visible) continue;
+    if (isBuiltinActivityBarId(entry.id)) {
+      if (activityBarItemKind(entry.id, pluginViewIds) === 'view') {
+        return { kind: 'view', id: entry.id };
+      }
+      continue;
+    }
+    if (live.has(entry.id)) {
+      return { kind: 'view', id: entry.id };
+    }
+    return { kind: 'pending', id: entry.id };
+  }
+  return null;
+}
+
+/**
+ * 当前 view 是否仍可作为活动栏主界面：
+ * 必须是已知 view，且在活动栏配置里可见。
+ */
+export function isActiveActivityViewAllowed(
+  currentView: string,
+  entries: readonly ActivityBarEntry[],
+  pluginViewIds: readonly string[] = [],
+): boolean {
+  if (activityBarItemKind(currentView, pluginViewIds) !== 'view') {
+    return false;
+  }
+  return entries.some(entry => entry.id === currentView && entry.visible);
+}
+
+/**
+ * 需要切换主界面时返回目标 id；当前已合法则返回 null。
+ * 启动落点 / 隐藏当前项 / 插件卸载后的兜底都走这里。
+ */
+export function resolveActiveActivityView(options: {
+  currentView: string;
+  entries: readonly ActivityBarEntry[];
+  pluginViewIds?: readonly string[];
+}): string | null {
+  const pluginViewIds = options.pluginViewIds ?? [];
+  if (
+    isActiveActivityViewAllowed(
+      options.currentView,
+      options.entries,
+      pluginViewIds,
+    )
+  ) {
     return null;
   }
+  return firstVisibleActivityView(options.entries, pluginViewIds);
 }

@@ -9,23 +9,8 @@
     "groupAccess": "访问",
     "groupExtensions": "扩展",
     "menuSync": "远端与同步",
-    "menuCheckpoint": "同步检查点",
     "menuAccess": "外链与访问",
     "syncOnClickHint": "点击「同步」时：尚未配置远端则打开本页添加仓库；已配置则选择同步方向。",
-    "checkpoint": {
-      "title": "同步检查点",
-      "hint": "每次同步成功后，本机只保留最近一次检查点（不同步到远端）。可在此恢复到该时间点。",
-      "needsLocal": "请先打开本地工作区后再管理检查点。",
-      "loading": "正在读取检查点…",
-      "empty": "还没有检查点。完成一次同步后会自动生成。",
-      "latestLabel": "最近一次同步",
-      "latestMeta": "{{time}} · {{files}} 个文件 · {{folders}} 个文件夹",
-      "restore": "恢复到此检查点",
-      "restoreConfirm": "确定将工作区恢复到最近一次同步检查点？之后的仅本地新增会被删除，已修改文件会回到检查点内容。",
-      "clear": "删除检查点",
-      "clearConfirm": "确定删除本机同步检查点？此操作不可恢复。",
-      "clearDone": "已删除同步检查点"
-    },
     "syncIgnore": {
       "title": "同步忽略规则",
       "hint": "匹配的工作区文件仍可在库内浏览与编辑，但不会参与推送或拉取。规则仅保存在本机 .pixuli。",
@@ -42,6 +27,13 @@
       "excludeDone": "已排除同步",
       "excludeFailed": "排除同步失败",
       "badge": "不同步"
+    },
+    "syncPullMode": {
+      "title": "默认同步更新范围",
+      "hint": "打开同步预览时使用此默认值；当次预览里仍可改。仅保存在本工作区。",
+      "needWorkspace": "请先打开本机工作区后再配置默认更新范围。",
+      "saved": "已保存默认更新范围",
+      "saveFailed": "保存默认更新范围失败"
     },
     "sourcesTitle": "远端仓库",
     "singleSyncHint": "同时仅可对一个仓库执行同步；在表格中指定当前同步目标。",
@@ -116,7 +108,7 @@
     "openWorkspaceSettings": "打开工作区设置",
     "menuPreferences": "界面",
     "activityBarTitle": "活动栏",
-    "activityBarHint": "用上下按钮调整顺序。设置始终显示，其余图标可以隐藏。桌面端与移动端共用这份列表；放不下的图标进入「更多」。打开应用时进入排在最前且仍显示的视图。",
+    "activityBarHint": "用上下按钮调整顺序。设置始终显示，其余图标可以隐藏。桌面端与移动端共用这份列表；放不下的图标进入「更多」。打开应用时进入排在最前且仍显示的视图（含设置）。",
     "activityBarShow": "显示{name}",
     "activityBarMoveUp": "上移{name}",
     "activityBarMoveDown": "下移{name}",
@@ -131,8 +123,10 @@
     "menuPlugins": "插件",
     "plugins": {
       "title": "插件管理",
-      "hintWeb": "Web 端仅可启用或关闭内置插件；不支持安装第三方插件。",
-      "hintDesktopMobile": "可启用或关闭内置与已安装插件；支持导入插件包或从文件夹离线安装与卸载。",
+      "hintWeb": "核心插件始终启用；官方可选插件可自行启用或关闭。Web 端不支持安装第三方插件。",
+      "hintDesktopMobile": "核心插件始终启用；官方可选与已安装插件可自行启用或关闭，第三方插件的启用仅对当前工作区生效。支持导入插件包或从文件夹离线安装与卸载，新装插件默认关闭。",
+      "noWorkspaceHint": "未打开工作区，第三方插件暂不可启用。",
+      "missingInWorkspace": "当前工作区启用了未安装的插件：{ids}。安装后自动启用。",
       "tabs": {
         "all": "全部",
         "enabled": "启动",
@@ -158,8 +152,11 @@
       "toggleLabel": "启用 {name}",
       "empty": "暂无插件",
       "count": "共 {{total}} 个 · 启动 {{enabled}} · 禁用 {{disabled}}",
-      "originBuiltin": "内置",
-      "originExternal": "已安装"
+      "tierCore": "核心",
+      "tierOptional": "官方可选",
+      "tierThirdParty": "第三方",
+      "alwaysOn": "始终启用",
+      "enableAfterInstallConfirm": "插件 {id} 已安装，当前未启用。是否在当前工作区启用？"
     }
   }
 }

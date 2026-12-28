@@ -1,14 +1,15 @@
 {
-  "menuLabel": "Operation log",
   "title": "Operation log",
-  "hint": "Logs are downloaded as files for you to open locally — they are not listed in Settings. Export JSON or CSV to your device.",
+  "hint": "Export logs as files and open them on your device. JSON or CSV.",
   "count": "{{count}} entries",
-  "exportJSON": "Download JSON",
-  "exportCSV": "Download CSV",
+  "exportJSON": "Export JSON",
+  "exportCSV": "Export CSV",
   "clear": "Clear log",
   "confirmClear": "Clear all operation logs? This cannot be undone.",
-  "exportSuccess": "Log downloaded",
-  "exportFailed": "Download failed",
+  "exportSuccess": "Log exported",
+  "exportSuccessDownloads": "Log saved to system Downloads",
+  "exportSuccessDocuments": "Log saved to Documents",
+  "exportFailed": "Export failed",
   "clearSuccess": "Log cleared",
   "clearFailed": "Clear failed"
 }

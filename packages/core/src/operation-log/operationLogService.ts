@@ -24,6 +24,7 @@ export interface OperationLogServiceOptions {
 export class OperationLogService {
   private logs: OperationLog[] = [];
   private loaded = false;
+  private loading: Promise<void> | null = null;
   private saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -47,8 +48,16 @@ export class OperationLogService {
   /** 确保已从存储加载，query 前需调用（Web 可忽略，Mobile 必须） */
   async ensureLoaded(): Promise<void> {
     if (this.loaded) return;
-    await this.loadFromStorage();
-    this.loaded = true;
+    this.loading ??= (async () => {
+      // 加载完成前 log() 写入的条目（同一数组引用）合并在前，不被存量覆盖
+      const unsaved = this.logs;
+      await this.loadFromStorage();
+      if (unsaved.length > 0) {
+        this.logs = [...unsaved, ...this.logs].slice(0, this.maxLogs);
+      }
+      this.loaded = true;
+    })();
+    await this.loading;
   }
 
   private async loadFromStorage(): Promise<void> {
@@ -77,8 +86,10 @@ export class OperationLogService {
     if (this.saveTimeout) clearTimeout(this.saveTimeout);
     this.saveTimeout = setTimeout(() => {
       this.saveTimeout = null;
-      this.storage
-        .setItem(this.storageKey, JSON.stringify(this.logs))
+      this.ensureLoaded()
+        .then(() =>
+          this.storage.setItem(this.storageKey, JSON.stringify(this.logs)),
+        )
         .catch(err => console.error('Failed to save operation logs:', err));
     }, 500);
   }

@@ -1,12 +1,12 @@
 import { create } from 'zustand';
+import { setAppActivityBar } from '@/features/settings/userShellSettings';
 import {
+  defaultActivityBarEntries,
   moveActivityBarEntry,
   normalizeActivityBarEntries,
   placeActivityBarEntry,
-  readActivityBarEntries,
   reconcileActivityBarEntries,
   reorderActivityBarEntry,
-  writeActivityBarEntries,
   type ActivityBarEntry,
 } from './activityBarPrefs';
 
@@ -20,6 +20,8 @@ interface ActivityBarState {
   reorder: (id: string, beforeId: string) => void;
   place: (id: string, index: number) => void;
   setVisible: (id: string, visible: boolean) => void;
+  /** 启动 hydrate：只改内存，不再次写盘 */
+  hydrateEntries: (entries: unknown) => void;
 }
 
 function sameIds(left: readonly string[], right: readonly string[]): boolean {
@@ -44,7 +46,7 @@ function sameEntries(
 }
 
 export const useActivityBarStore = create<ActivityBarState>((set, get) => {
-  const commit = (entries: unknown) => {
+  const commit = (entries: unknown, persist: boolean) => {
     const known = get().pluginViewIds;
     const next = reconcileActivityBarEntries(
       normalizeActivityBarEntries(entries),
@@ -52,14 +54,17 @@ export const useActivityBarStore = create<ActivityBarState>((set, get) => {
       known,
     );
     if (sameEntries(get().entries, next)) return;
-    writeActivityBarEntries(next);
+    if (persist) {
+      setAppActivityBar(next);
+    }
     set({ entries: next });
   };
 
   return {
-    entries: readActivityBarEntries(),
+    entries: defaultActivityBarEntries(),
     pluginViewIds: [],
-    setEntries: entries => commit(entries),
+    setEntries: entries => commit(entries, true),
+    hydrateEntries: entries => commit(entries, false),
     retainPluginViews: ids => {
       const pluginViewIds = [
         ...new Set(ids.map(id => id.trim()).filter(Boolean)),
@@ -76,25 +81,26 @@ export const useActivityBarStore = create<ActivityBarState>((set, get) => {
       ) {
         return;
       }
-      writeActivityBarEntries(next);
+      setAppActivityBar(next);
       set({ pluginViewIds, entries: next });
     },
     move: (id, direction) => {
-      commit(moveActivityBarEntry(get().entries, id, direction));
+      commit(moveActivityBarEntry(get().entries, id, direction), true);
     },
     reorder: (id, beforeId) => {
-      commit(reorderActivityBarEntry(get().entries, id, beforeId));
+      commit(reorderActivityBarEntry(get().entries, id, beforeId), true);
     },
     place: (id, index) => {
       const next = placeActivityBarEntry(get().entries, id, index);
       if (next === get().entries) return;
-      commit(next);
+      commit(next, true);
     },
     setVisible: (id, visible) => {
       commit(
         get().entries.map(entry =>
           entry.id === id ? { ...entry, visible } : entry,
         ),
+        true,
       );
     },
   };

@@ -1,4 +1,4 @@
-/** 纯逻辑入口（可供 Electron main 打包；勿从此导出 React / runtime） */
+/** 纯逻辑入口（勿从此导出 React / runtime） */
 export { lanShareManifest } from './manifest';
 export {
   LAN_SHARE_DEFAULT_PORT,
@@ -27,7 +27,6 @@ export {
 } from './transferPackage';
 export { buildImportTransferDeepLink } from './importDeepLink';
 export type {
-  LanShareAPI,
   LanShareStatus,
   LanShareStartResult,
   LanShareLibrarySyncResult,

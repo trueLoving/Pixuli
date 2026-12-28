@@ -125,21 +125,18 @@ export class KeyboardShortcutManager {
       )
         return;
 
-      // 模态打开时不劫持按键（保留 Esc 关闭、F5 切换帮助）
-      if (
-        this.hasBlockingModal() &&
-        event.key !== 'Escape' &&
-        event.key !== 'F5'
-      ) {
+      // 模态打开时不劫持按键（保留 Esc 关闭、? 切换帮助）
+      if (this.hasBlockingModal() && !isAllowedDuringModal(event)) {
         return;
       }
 
+      const parts = normalizeShortcutEvent(event);
       const key = this.generateKey({
-        key: event.key,
-        ctrlKey: event.ctrlKey,
-        altKey: event.altKey,
-        shiftKey: event.shiftKey,
-        metaKey: event.metaKey,
+        key: parts.key,
+        ctrlKey: parts.ctrlKey,
+        altKey: parts.altKey,
+        shiftKey: parts.shiftKey,
+        metaKey: parts.metaKey,
         description: '',
         action: () => {},
         category: '',
@@ -193,6 +190,52 @@ export class KeyboardShortcutManager {
     this.shortcuts.clear();
     this.categories.clear();
   }
+}
+
+type ShortcutEventParts = Pick<
+  KeyboardEvent,
+  'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'
+> &
+  Partial<Pick<KeyboardEvent, 'code'>>;
+
+/** 是否为帮助快捷键：Shift+/（code=Slash）或 key=? */
+export function isKeyboardHelpChord(event: ShortcutEventParts): boolean {
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  if (event.code === 'Slash' && event.shiftKey) return true;
+  if (event.key === '?') return true;
+  if (event.key === '/' && event.shiftKey) return true;
+  return false;
+}
+
+/** Shift+/ 在多数布局上报为「?」；统一成帮助键查找用的 parts */
+export function normalizeShortcutEvent(event: ShortcutEventParts): {
+  key: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  metaKey: boolean;
+} {
+  if (isKeyboardHelpChord(event)) {
+    return {
+      key: '?',
+      ctrlKey: false,
+      altKey: false,
+      shiftKey: false,
+      metaKey: false,
+    };
+  }
+  return {
+    key: event.key,
+    ctrlKey: event.ctrlKey,
+    altKey: event.altKey,
+    shiftKey: event.shiftKey,
+    metaKey: event.metaKey,
+  };
+}
+
+function isAllowedDuringModal(event: KeyboardEvent): boolean {
+  if (event.key === 'Escape') return true;
+  return isKeyboardHelpChord(event);
 }
 
 // 全局快捷键管理器实例

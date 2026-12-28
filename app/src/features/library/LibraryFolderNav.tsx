@@ -4,8 +4,12 @@ import {
 } from '@/features/workspace/FolderNameDialog';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useUIStore } from '@/stores/uiStore';
-import { ChevronLeft, CornerLeftUp, Folder } from 'lucide-react';
+import { ChevronLeft, CornerLeftUp, Folder, Loader2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  isFolderPendingUpdate,
+  normalizeFolderSyncKey,
+} from '@/features/workspace/folderSyncUi';
 import {
   isLibraryGoUpPath,
   libraryBreadcrumbSegments,
@@ -40,9 +44,14 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
   highlightedPath,
 }) => {
   const indexPaths = useWorkspaceStore(state => state.indexPaths);
+  const dirtyFolders = useWorkspaceStore(state => state.dirtyFolders);
+  const folderPull = useWorkspaceStore(state => state.folderPull);
   const createLocalFolder = useWorkspaceStore(state => state.createLocalFolder);
   const renameLocalFolder = useWorkspaceStore(state => state.renameLocalFolder);
   const deleteLocalFolder = useWorkspaceStore(state => state.deleteLocalFolder);
+  const currentPulling =
+    folderPull?.status === 'pulling' &&
+    folderPull.folderKey === normalizeFolderSyncKey(currentPath);
   const setSelectedFolderPath = useUIStore(
     state => state.setSelectedFolderPath,
   );
@@ -199,6 +208,13 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
               onClick={() => setPathOpen(true)}
             >
               {current?.name}
+              {currentPulling ? (
+                <Loader2
+                  size={14}
+                  className="library-crumb-pulling animate-spin"
+                  aria-hidden
+                />
+              ) : null}
             </button>
           </>
         ) : (
@@ -223,6 +239,13 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
                   }}
                 >
                   {segment.name}
+                  {isCurrent && currentPulling ? (
+                    <Loader2
+                      size={14}
+                      className="library-crumb-pulling animate-spin"
+                      aria-hidden
+                    />
+                  ) : null}
                 </button>
               </React.Fragment>
             );
@@ -240,6 +263,8 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
               folder.path,
               currentPath,
             );
+            const pendingUpdate =
+              !isGoUp && isFolderPendingUpdate(dirtyFolders, openPath);
             return (
               <button
                 key={folder.path}
@@ -247,7 +272,11 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
                 data-folder-path={folder.path}
                 className={`library-folder-row${isGoUp ? ' library-folder-row--up' : ''}${highlightedPath === folder.path ? ' library-folder-row--active' : ''}`}
                 aria-label={
-                  isGoUp ? t('image.library.backToParent') : undefined
+                  isGoUp
+                    ? t('image.library.backToParent')
+                    : pendingUpdate
+                      ? `${folder.name} · ${t('workspace.folderPendingUpdate')}`
+                      : undefined
                 }
                 onClick={() => {
                   if (longPressFiredRef.current) {
@@ -307,6 +336,11 @@ export const LibraryFolderNav: React.FC<LibraryFolderNavProps> = ({
                 <span className="library-folder-row-name">
                   {isGoUp ? t('image.library.backToParent') : folder.name}
                 </span>
+                {pendingUpdate ? (
+                  <span className="library-folder-pending">
+                    {t('workspace.folderPendingUpdate')}
+                  </span>
+                ) : null}
               </button>
             );
           })}

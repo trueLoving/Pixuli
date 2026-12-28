@@ -8,7 +8,9 @@
   "extraResources": [],
   "extraFiles": [],
   "files": ["dist/**/*", "dist-electron/**/*"],
+  "icon": "public/icon.png",
   "mac": {
+    "icon": "public/icon.png",
     "category": "public.app-category.graphics-design",
     "artifactName": "${productName}_${version}_${arch}.${ext}",
     "hardenedRuntime": false,
@@ -19,6 +21,7 @@
     }
   },
   "win": {
+    "icon": "public/icon.png",
     "target": [
       {
         "target": "nsis",
@@ -37,6 +40,7 @@
     "shortcutName": "Pixuli"
   },
   "linux": {
+    "icon": "public/icon.png",
     "target": [
       {
         "target": "AppImage",

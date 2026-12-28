@@ -3,9 +3,20 @@ import type { StoragePluginRegistry } from '../plugins/types';
 import type { PluginAppApi, PluginPlatform } from './app';
 import type { PluginEventBus } from './events';
 import type { PluginHostApi } from './host';
+import type {
+  PluginContributes,
+  PluginSettingsApi,
+  PluginSettingsHost,
+} from './settings';
 import type { PluginUiHost } from './uiHost';
 
 export type PluginOrigin = 'builtin' | 'external';
+
+/**
+ * 插件层级（D2.14）：core 随包不可关；optional 随包可启停；
+ * third-party = 用户安装（origin external），由 Runtime 推导。
+ */
+export type PluginTier = 'core' | 'optional' | 'third-party';
 
 /** storage / kind 已有；feature = 设置区、命令、host 服务等增强面 */
 export type PluginCapabilityKind = 'storage' | 'kind' | 'feature';
@@ -18,8 +29,13 @@ export interface RuntimePluginManifest {
   origin: PluginOrigin;
   capabilities: PluginCapabilityKind[];
   /**
+   * 随包插件的层级；缺省 core。external 一律视为 third-party，忽略此字段。
+   */
+  tier?: Exclude<PluginTier, 'third-party'>;
+  /**
    * 首次写入状态仓时的默认启用态；缺省 true。
    * 已有持久化记录时不覆盖（见 PluginStateStore）。
+   * core 恒启用；third-party 安装后恒默认关闭。
    */
   defaultEnabled?: boolean;
   /**
@@ -28,6 +44,8 @@ export interface RuntimePluginManifest {
    */
   platforms?: PluginPlatform[];
   minAppVersion?: string;
+  /** 声明式贡献（如设置项 schema）；Runtime 在 load / unload 时登记与撤销 */
+  contributes?: PluginContributes;
 }
 
 /** 宿主注入的窄 API */
@@ -41,6 +59,11 @@ export interface PluginApi {
   host: PluginHostApi;
   /** App 壳能力（toast / 工作区 / 平台）；由 App 注入 */
   app: PluginAppApi;
+  /**
+   * 插件设置读写（manifest `contributes.settings` 声明的键）。
+   * 经 Runtime 传给插件时已限定在该插件命名空间内。
+   */
+  settings: PluginSettingsApi;
 }
 
 /**
@@ -53,6 +76,8 @@ export type PluginApiInput = {
   events?: PluginEventBus;
   host?: PluginHostApi;
   app?: PluginAppApi;
+  /** 缺省为内存实现（不落盘） */
+  settings?: PluginSettingsHost;
   /** 当前宿主平台；缺省取 app.getPlatform()，再缺省不按平台过滤 */
   platform?: PluginPlatform;
 };
@@ -115,4 +140,24 @@ export interface PluginRuntime {
   listStates(): PluginStateRecord[];
   getLoadedIds(): string[];
   getManifest(id: string): RuntimePluginManifest | undefined;
+}
+
+export function resolvePluginTier(
+  manifest: Pick<RuntimePluginManifest, 'origin' | 'tier'>,
+): PluginTier {
+  if (manifest.origin === 'external') return 'third-party';
+  return manifest.tier ?? 'core';
+}
+
+/**
+ * 启停是否落各库 `.pixuli/plugins.json`（进程内按活动库 load/unload）：
+ * - 第三方：一律是
+ * - 官方可选（Feature 如 LAN、Storage 如 Gitee）：是
+ * - core：否
+ */
+export function isWorkspaceScopedPlugin(
+  manifest: Pick<RuntimePluginManifest, 'origin' | 'tier'>,
+): boolean {
+  const tier = resolvePluginTier(manifest);
+  return tier === 'third-party' || tier === 'optional';
 }

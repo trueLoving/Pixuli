@@ -1,6 +1,7 @@
 # Pixuli 架构说明
 
-> 技术总览。产品规则见 [product.md](./product.md)；工程脚本见
+> 技术总览。产品规则见 [product.md](./product.md)；配置分层见
+> [configuration.md](./configuration.md)；工程脚本见
 > [app/README.md](../app/README.md)。
 
 ---
@@ -56,15 +57,17 @@ UI 分层：L1 `features/`+`stores/` · L2 薄 `src/ui` · L3
    push；不锁库。推送前若远端 sync-tree
    revision 相对本地已前进，则拒绝推送并要求先拉取。
 4. **本地检查点**：同步成功后写入
-   `.pixuli/checkpoints/latest`（永不同步，只留最近一次）；设置中可恢复整库到该时间点。
+   `.pixuli/checkpoints/latest`（永不同步，只留最近一次）；同步台（Activity）可恢复整库到该时间点。
 5. **外链**：已同步资源用 `publicUrl` / `buildPublicUrl`；与同步分离。
 
 Token 与连接配置仅存客户端。
 
 **个人配置文件**（`pixuli-user-config`，`@pixuli/core/user-config`）：同一信封、
 `blocks` 分块（现为 `preferences` /
-`sources`）。导入按块覆盖、未知块跳过。设置 ·「个人配置备份」为整包入口（可选勾选远端）；设置 · 同步只读写
-`sources` 块。旧 `pixuli-settings` / 单插件 JSON 仍可导入。
+`sources`）。导入按块覆盖、未知块跳过。设置 · 同步只读写 `sources`
+块；整包「个人配置备份」入口暂藏（等 D2.15）。旧 `pixuli-settings`
+/ 单插件 JSON 仍可导入。完整分层与键位见
+[configuration.md](./configuration.md)。
 
 ---
 
@@ -97,19 +100,27 @@ Token 与连接配置仅存客户端。
 ## 5. 本地工作区与同步（摘要）
 
 - **工作区会话**：`@pixuli/core/workspace-session` + App
-  `workspaceSessionStore`；持久化
-  `pixuli.workspace-sessions.v1`（与 v1 单根双写）。**新建 / 打开 / 切换工作区**经「管理工作区」弹窗。每会话独立
-  `rootPath` / `boundSourceIds`；语言·主题等壳层偏好全局共享。
-- **同库多视图页签**：`workspaceViewStore`（`pixuli.workspace-views.v1`，按
-  `workspaceId` 分桶）+
-  `WorkspaceSessionTabBar`（Desk/宽屏）。页签只切换浏览路径，不换库。运行时仍单Vault。**SceneProfile 过滤尚未接线**。
+  `workspaceSessionStore`；持久化 `workspace-sessions.json`（Web 为同构的
+  `pixuli.workspace-sessions.file.v1`）。旧键 `pixuli.workspace-sessions.v1` 与
+  `pixuli.workspace.v1`
+  仅在新文件不存在时作为迁移来源。**新建 / 打开 / 切换工作区**经 Activity
+  Bar「管理工作区」视图。每会话独立 `rootPath` /
+  `boundSourceIds`；语言·主题等壳层偏好全局共享。
+- **同库多视图页签**：`workspaceViewStore`；持久化
+  `workspace-views.json`（Web 为同构的 `pixuli.workspace-views.file.v1`），按
+  `workspaceId` 分桶。旧键 `pixuli.workspace-views.v1`
+  仅在新文件不存在时作为迁移来源。工作区模式另存 `workspace-mode.json`（Web 为
+  `pixuli.workspace-mode.file.v1`）；旧键 `pixuli.workspaceMode.v1`
+  同样只作迁移来源。
+  `WorkspaceSessionTabBar`（Desk/宽屏）只切换浏览路径，不换库。运行时仍单Vault。**SceneProfile 过滤尚未接线**。
 - 远端配置 `path` =
   **configRoot**；工作区相对路径与远端（相对 configRoot）**1:1**。
 - `.pixuli/` **永不同步**；各目录 `.metadata/manifest.json`
   描述本层文件并参与同步。
-- 用户同步忽略：`.pixuli/sync-ignore.json`（本机）；匹配路径不参与 push/pull，库内仍可见（D5）。
+- 用户同步忽略：工作区 `.pixuli/settings.json` 的
+  `sync.ignorePatterns`（本机）；匹配路径不参与 push/pull，库内仍可见（D5）。
 - UI：含根「/」在内，选中目录只看本层文件 + 子文件夹入口；进子夹再看里面（可懒拉取脏层）。整库摊平仅用于「在全部中搜索」。
-- 设置 ·「同步检查点」可恢复到最近一次同步成功时的本机快照。
+- 同步台 ·「同步检查点」可恢复到最近一次同步成功时的本机快照。
 - 无历史路径迁移负担（产品路径已按现行模型）。
 
 ---
@@ -125,18 +136,20 @@ Token 与连接配置仅存客户端。
 
 ## 7. 图片处理
 
-- 入口：库内 `kind.process`（`@pixuli/kind-image` → `KindProcessHost`）。
+- 入口：库内 `kind.action`（`@pixuli/kind-image` → `kind.image.process` →
+  `KindActionHost`，`panel: process`）。
 - 实现：Canvas（包内 `compressImage` / `imageProcessor` /
   `processEngine`）；产物经 `saveProcessedAsset`
   旁路写回 Vault（仅本机，不入同步队列，不覆盖原件）。
-- **上传流不做处理**：选文件 → 确认 → 直接入库；裁剪/压缩等走 process。
+- **上传流不做处理**：选文件 → 确认 → 直接入库；裁剪/压缩等走 process 面板。
 - 位图处理类型与 Canvas 工具均在 `@pixuli/kind-image`；core **不含**
   Kind 处理逻辑。
 - Kind `manifest.ingest` 声明 upload accept；App 按已注册 Kind 与平台能力取交。
 - core 资产中立面：`StorageProvider.listAssets/uploadAsset/...`、共享
   `utils/mime`（MIME / 默认同步扩展名）、`AssetCaptureMetadata`（sidecar）、
   `PlatformAdapter.getImageDimensions`（栅格宽高探测，失败为 0×0）。
-- 对比 `kind.editor`：编辑是原地改内容（如 Markdown），不产新文件。
+- 对比 `panel: editor`：编辑是原地改内容（如
+  `kind.markdown.edit`），不产新文件。
 
 ---
 
@@ -145,14 +158,16 @@ Token 与连接配置仅存客户端。
 - 包：`@pixuli/feature-lan-share`（`feature.lan-share`；`platforms: ['desktop','mobile']`）
 - 逻辑 / UI / 浏览器页在包内；经 `PluginApi.app` 使用通用壳能力（无 App 侧 LAN
   bridge）
-- Main：`electron/main/services/lanShareService.ts` 薄 IPC + Node `http`（绑定
-  `0.0.0.0`），复用包内 helpers / Vault 视图 / `renderLanShareBrowserPage`
-- 导出：`POST /api/export`、`POST /api/export/library` → zip + ticket；IPC
-  `lanShare:prepareLibrarySync` 生成 `pixuli://…&s=replace&sync=1` 深链
-- 导入：包内 `importTransferPackage` + overlay
-  `TransferImportHost`（工具栏 command / 设置 / 深链 / 拖放）
-- Preload：`lanShareAPI`、`pixuliDeepLink`；设置分区 / toolbar command /
-  overlay 由插件贡献，App 只按 registry 挂载
+- 服务：包内 `lanShareServer.ts` 处理路由、令牌、Vault 读取、访客页与转移包
+- 宿主：经 `api.host.capabilities.lanServer` 启动监听；Desktop 由
+  `electron/main/services/lanServerService.ts`
+  提供通用 HTTP 监听与请求转发，不含 LAN 业务；Mobile 暂不提供该能力，共享功能降级，导入转移包仍可用
+- 导出：`POST /api/export`、`POST /api/export/library` → zip + ticket；插件生成
+  `pixuli://…&s=replace&sync=1` 整库同步深链
+- 导入：包内 `importTransferPackage` + overlay `TransferImportHost`（Activity
+  / 深链 / 拖放）
+- Preload：通用 `pixuliHostAPI.lanServer`、`pixuliDeepLink`；Activity 视图 /
+  commandPalette command / overlay / 设置分区由插件贡献，App 只按 registry 挂载
 - 安全：口令；拒绝 `..`；不暴露 `.pixuli` / `.git` / `.metadata`
   目录浏览；票据 TTL
 - 退出应用或插件 `onunload` 时停止服务
@@ -164,7 +179,31 @@ Token 与连接配置仅存客户端。
 - 包：`@pixuli/feature-operation-log`（`feature.operation-log`；全平台；默认开）
 - 契约仍在 `@pixuli/core/operation-log`；UI / store / localStorage 适配在插件包
 - App 库突变经 `PLUGIN_EVENT.operationLogAdd` emit；插件关闭则无订阅、不记录
-- 设置分区经 `registerSettingsSection`；版本页不再嵌日志区块
+- Activity 视图经 `registerActivityView`（无设置分区）；导出经
+  `PluginApi.app.downloadTextFile`（Android「下载」/ iOS「文稿」/
+  Web·Desktop 浏览器下载）
+- 版本页不再嵌日志区块
+
+---
+
+## 7.3 阅读（外部插件）
+
+- 包：`@pixuli/ext-reader`（`ext.reader`；仅 Desktop /
+  Mobile；第三方，安装后默认关）
+- 活动栏「阅读」列出当前工作区 PDF；阅读器、目录、全文搜索、书签与进度在包内
+- PDF 解析自维护 `pdfjs-dist`，不依赖
+  `@pixuli/kind-pdf`；库内预览仍由核心文件插件负责
+- 进度 / 书签按工作区写入 `.pixuli/plugins/ext.reader/data.json`（永不同步）
+- 原文件只读；添加文档仍走资源库
+
+---
+
+## 7.4 图谱（外部插件）
+
+- 包：`@pixuli/ext-graph`（`ext.graph`；仅 Desktop /
+  Mobile；第三方，安装后默认关）
+- 活动栏「图谱」由宿主挂载；节点格式、节点数据与关系展示在包内
+- 第一版试验节点：Word / Phrase / Sentence
 
 ---
 

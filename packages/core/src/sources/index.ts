@@ -12,6 +12,15 @@ export {
   type LegacyStorageType,
 } from './normalize';
 export {
+  SOURCES_FILE_KIND,
+  SOURCES_FILE_SCHEMA_VERSION,
+  buildSourcesFile,
+  emptySourcesFile,
+  parseSourcesFileText,
+  stringifySourcesFile,
+  type SourcesFile,
+} from './sourcesFile';
+export {
   buildPluginConfigExport,
   parsePluginConfigImport,
   PLUGIN_CONFIG_EXPORT_VERSION,

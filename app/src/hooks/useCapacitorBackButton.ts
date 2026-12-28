@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { parentLibraryFolderPath } from '@/features/library/libraryNavigation';
+import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useWorkspaceSwitcherStore } from '@/features/workspace/workspaceSwitcherStore';
 import { useUIStore } from '../stores/uiStore';
 import { isNativeMobile } from '@/platforms/platform';
@@ -60,8 +61,8 @@ export function useCapacitorBackButton(): void {
           ui.closeUserConfigBackup();
           return;
         }
-        if (ui.showSyncDirectionModal) {
-          ui.closeSyncDirectionModal();
+        if (ui.showSyncDirectionModal || ui.currentView === 'sync') {
+          useWorkspaceStore.getState().handleSyncViewBack();
           return;
         }
         if (ui.showSettingsModal) {

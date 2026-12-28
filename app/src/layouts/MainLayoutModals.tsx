@@ -1,6 +1,6 @@
-import type { VersionInfo } from '@/features/settings/version-info';
 import React, { Suspense, lazy } from 'react';
 import { FullScreenLoading, Toaster } from '@/ui';
+import { KeyboardHelpOverlay } from '@/features/keyboard/KeyboardHelpOverlay';
 import { useSuspendLibraryShortcuts } from '@/features/library/useSuspendLibraryShortcuts';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useWorkspaceSwitcherStore } from '@/features/workspace/workspaceSwitcherStore';
@@ -8,31 +8,17 @@ import { useI18n } from '@/i18n/useI18n';
 import { useUIStore } from '@/stores/uiStore';
 import { WebBrowserChrome } from '@/platforms';
 
-const SettingsModal = lazy(() =>
-  import('@/features/settings/SettingsModal').then(m => ({
-    default: m.SettingsModal,
+const KeyboardHelpIpcBridge = lazy(() =>
+  import('@/features/keyboard/KeyboardHelpIpcBridge').then(m => ({
+    default: m.KeyboardHelpIpcBridge,
   })),
 );
-const WorkspaceModal = lazy(() =>
-  import('@/features/workspace/WorkspaceModal').then(m => ({
-    default: m.WorkspaceModal,
-  })),
-);
-const SyncDirectionModal = lazy(() =>
-  import('@/features/workspace/SyncDirectionModal').then(m => ({
-    default: m.SyncDirectionModal,
-  })),
-);
-const KeyboardHelpOverlay = lazy(() =>
-  import('@/features/keyboard/KeyboardHelpOverlay').then(m => ({
-    default: m.KeyboardHelpOverlay,
-  })),
-);
-const UserConfigBackupOverlay = lazy(() =>
-  import('@/features/settings/UserConfigBackupOverlay').then(m => ({
-    default: m.UserConfigBackupOverlay,
-  })),
-);
+/** D2.15 前隐藏个人配置备份浮层；需要恢复时取消注释并挂载 */
+// const UserConfigBackupOverlay = lazy(() =>
+//   import('@/features/settings/UserConfigBackupOverlay').then(m => ({
+//     default: m.UserConfigBackupOverlay,
+//   })),
+// );
 const WorkspaceSwitcherOverlay = lazy(() =>
   import('@/features/workspace/WorkspaceSwitcherOverlay').then(m => ({
     default: m.WorkspaceSwitcherOverlay,
@@ -41,14 +27,12 @@ const WorkspaceSwitcherOverlay = lazy(() =>
 
 interface MainLayoutModalsProps {
   showGlobalLoading: boolean;
-  versionInfo: VersionInfo;
 }
 
 const ModalFallback = () => null;
 
 export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
   showGlobalLoading,
-  versionInfo,
 }) => {
   const { t } = useI18n();
 
@@ -57,45 +41,27 @@ export const MainLayoutModals: React.FC<MainLayoutModalsProps> = ({
     showWorkspaceModal,
     showSyncDirectionModal,
     showKeyboardHelp,
-    showUserConfigBackup,
-    closeSettingsModal,
-    closeWorkspaceModal,
   } = useUIStore();
-  // 欢迎页选夹时强制不渲染设置/工作区弹窗，避免系统对话框背后残留
+  // 欢迎页选夹时强制不把设置/工作区当「占用主界面」以外的遮罩处理
   const suppressOverlays = useWorkspaceStore(
     state => state.loading && state.mode === 'unset',
   );
   const showWorkspaceSwitcher = useWorkspaceSwitcherStore(state => state.open);
   const settingsOpen = showSettingsModal && !suppressOverlays;
-  const workspaceOpen = showWorkspaceModal && !suppressOverlays;
+  const workspacesOpen = showWorkspaceModal && !suppressOverlays;
   useSuspendLibraryShortcuts(
     settingsOpen ||
-      workspaceOpen ||
+      workspacesOpen ||
       showSyncDirectionModal ||
       showKeyboardHelp ||
-      showUserConfigBackup ||
       showWorkspaceSwitcher,
   );
 
   return (
     <>
+      <KeyboardHelpOverlay />
       <Suspense fallback={<ModalFallback />}>
-        <SettingsModal
-          isOpen={settingsOpen}
-          onClose={closeSettingsModal}
-          t={t}
-          versionInfo={versionInfo}
-        />
-
-        <WorkspaceModal
-          isOpen={workspaceOpen}
-          onClose={closeWorkspaceModal}
-          t={t}
-        />
-
-        <SyncDirectionModal />
-        <KeyboardHelpOverlay />
-        <UserConfigBackupOverlay />
+        <KeyboardHelpIpcBridge />
         <WorkspaceSwitcherOverlay />
       </Suspense>
 

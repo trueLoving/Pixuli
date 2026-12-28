@@ -2,4 +2,4 @@ export {
   contributeOperationLogUi,
   unregisterOperationLogUi,
 } from './contribute';
-export { SettingsOperationLogPanel } from './SettingsOperationLogPanel';
+export { OperationLogActivityView } from './OperationLogActivityView';

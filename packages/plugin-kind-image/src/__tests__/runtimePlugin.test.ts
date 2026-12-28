@@ -16,9 +16,9 @@ describe('createImageRuntimePlugin', () => {
     const ui = createEmptyPluginUiHost();
     const registerPreview = vi.spyOn(ui, 'registerPreview');
     const registerThumbnail = vi.spyOn(ui, 'registerThumbnail');
-    const registerProcess = vi.spyOn(ui, 'registerProcess');
+    const registerKindAction = vi.spyOn(ui, 'registerKindAction');
     const unregisterPreview = vi.spyOn(ui, 'unregisterPreview');
-    const unregisterProcess = vi.spyOn(ui, 'unregisterProcess');
+    const unregisterKindAction = vi.spyOn(ui, 'unregisterKindAction');
     const plugin = createImageRuntimePlugin();
 
     await plugin.onload({
@@ -31,11 +31,16 @@ describe('createImageRuntimePlugin', () => {
     expect(kinds.getManifest(imageKindManifest.id)?.id).toBe('kind.image');
     expect(registerPreview).toHaveBeenCalled();
     expect(registerThumbnail).toHaveBeenCalled();
-    expect(registerProcess).toHaveBeenCalled();
+    expect(registerKindAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'kind.image.process',
+        panel: 'process',
+      }),
+    );
 
     await plugin.onunload?.();
     expect(kinds.getManifest(imageKindManifest.id)).toBeUndefined();
     expect(unregisterPreview).toHaveBeenCalledWith('kind.image');
-    expect(unregisterProcess).toHaveBeenCalledWith('kind.image');
+    expect(unregisterKindAction).toHaveBeenCalledWith('kind.image.process');
   });
 });

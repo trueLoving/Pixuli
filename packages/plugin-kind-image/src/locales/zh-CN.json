@@ -18,9 +18,9 @@
   "convertMaxEdgeNone": "不限制",
   "convertSave": "转换并保存",
   "convertSaving": "正在转换…",
-  "convertSuccess": "已保存 {count} 个文件（仅本机）",
-  "convertPartial": "已保存 {saved} 个，{failed} 个失败",
-  "convertFailed": "转换失败",
-  "actionConvert": "处理",
-  "actionConvertHint": "送入处理"
+  "processSuccess": "已保存 {count} 个文件（仅本机）",
+  "processPartial": "已保存 {saved} 个，{failed} 个失败",
+  "processFailed": "处理失败",
+  "actionProcess": "处理",
+  "actionProcessHint": "裁剪或转换（仅本机）"
 }

@@ -3,6 +3,7 @@ import { getAssetKind } from '@/features/library/utils/assetKind';
 import { startPluginRuntime } from './runtime';
 import {
   uiRegistry,
+  type KindActionContribution,
   type KindEditorContribution,
   type KindProcessContribution,
   type KindUiMatchInput,
@@ -42,4 +43,46 @@ export function hasKindProcess(
   asset: Pick<AssetItem, 'name' | 'type'>,
 ): boolean {
   return Boolean(resolveKindProcess(asset));
+}
+
+export function getKindAction(id: string): KindActionContribution | undefined {
+  startPluginRuntime();
+  return uiRegistry.getKindAction(id);
+}
+
+/** 单选：插件贡献的全部类型操作（数量由插件决定） */
+export function listKindActionsForAsset(
+  asset: Pick<AssetItem, 'name' | 'type'>,
+): KindActionContribution[] {
+  startPluginRuntime();
+  return uiRegistry.listKindActions(matchInput(asset), 'single');
+}
+
+/**
+ * 多选：合并各资源上 selection 含 multiple/both 的动作；
+ * 同一 action id 只出现一次。
+ */
+export function listKindActionsForAssets(
+  assets: readonly Pick<AssetItem, 'name' | 'type'>[],
+): KindActionContribution[] {
+  startPluginRuntime();
+  const byId = new Map<string, KindActionContribution>();
+  for (const asset of assets) {
+    for (const action of uiRegistry.listKindActions(
+      matchInput(asset),
+      'multiple',
+    )) {
+      if (!byId.has(action.id)) byId.set(action.id, action);
+    }
+  }
+  return [...byId.values()].sort(
+    (a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id),
+  );
+}
+
+export function assetsMatchingKindAction(
+  assets: readonly AssetItem[],
+  action: KindActionContribution,
+): AssetItem[] {
+  return assets.filter(asset => action.match(matchInput(asset)));
 }

@@ -30,6 +30,47 @@ describe('pluginManagement', () => {
     expect(rows.every(row => row.origin === 'builtin')).toBe(true);
   });
 
+  it('orders plugins as core, official optional, then third-party', async () => {
+    const { sortManagedPluginsByTier, listManagedPluginsForPlatform } =
+      await import('../pluginManagement');
+    const row = (
+      id: string,
+      tier: 'core' | 'optional' | 'third-party',
+    ): import('../pluginManagement').ManagedPluginRow =>
+      ({
+        id,
+        tier,
+      }) as import('../pluginManagement').ManagedPluginRow;
+
+    expect(
+      sortManagedPluginsByTier([
+        row('ext.notes', 'third-party'),
+        row('gitee', 'optional'),
+        row('core.files', 'core'),
+        row('feature.lan-share', 'optional'),
+        row('github', 'core'),
+      ]).map(item => item.id),
+    ).toEqual([
+      'core.files',
+      'github',
+      'gitee',
+      'feature.lan-share',
+      'ext.notes',
+    ]);
+
+    const rows = listManagedPluginsForPlatform();
+    const tiers = rows.map(item => item.tier);
+    expect(tiers).toEqual(
+      [...tiers].sort((left, right) => {
+        const order = { core: 0, optional: 1, 'third-party': 2 };
+        return order[left] - order[right];
+      }),
+    );
+    expect(tiers.indexOf('optional')).toBeGreaterThan(
+      tiers.lastIndexOf('core'),
+    );
+  });
+
   it('allows offline install on native mobile', async () => {
     isNativeMobile.mockReturnValue(true);
     const { canInstallOfflinePlugins, canUninstallOfflinePlugins } =

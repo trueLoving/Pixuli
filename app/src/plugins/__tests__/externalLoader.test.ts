@@ -60,6 +60,9 @@ describe('externalLoader', () => {
     );
 
     expect(results).toEqual([{ id: 'ext.example-kind', ok: true }]);
+    // D2.14：新装第三方默认关闭
+    expect(runtime.getLoadedIds()).not.toContain('ext.example-kind');
+    await runtime.setEnabled('ext.example-kind', true);
     expect(runtime.getLoadedIds()).toContain('ext.example-kind');
     expect(
       runtime.listStates().find(s => s.id === 'ext.example-kind')?.origin,

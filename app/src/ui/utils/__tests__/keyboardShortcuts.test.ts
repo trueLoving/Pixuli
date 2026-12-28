@@ -4,6 +4,8 @@ import {
   keyboardManager,
   COMMON_SHORTCUTS,
   SHORTCUT_CATEGORIES,
+  isKeyboardHelpChord,
+  normalizeShortcutEvent,
 } from '../keyboardShortcuts';
 
 describe('KeyboardShortcutManager', () => {
@@ -134,8 +136,33 @@ describe('KeyboardShortcutManager', () => {
     });
   });
 
+  describe('isKeyboardHelpChord / normalizeShortcutEvent', () => {
+    it('recognizes Shift+/ via code=Slash', () => {
+      expect(
+        isKeyboardHelpChord({
+          key: '/',
+          code: 'Slash',
+          shiftKey: true,
+          ctrlKey: false,
+          altKey: false,
+          metaKey: false,
+        }),
+      ).toBe(true);
+      expect(
+        normalizeShortcutEvent({
+          key: '/',
+          code: 'Slash',
+          shiftKey: true,
+          ctrlKey: false,
+          altKey: false,
+          metaKey: false,
+        }).key,
+      ).toBe('?');
+    });
+  });
+
   describe('modal blocking', () => {
-    it('有 aria-modal dialog 时不触发非 Esc/F5 快捷键', () => {
+    it('有 aria-modal dialog 时不触发非 Esc/? 快捷键', () => {
       const dialog = document.createElement('div');
       dialog.setAttribute('role', 'dialog');
       dialog.setAttribute('aria-modal', 'true');
@@ -177,6 +204,34 @@ describe('KeyboardShortcutManager', () => {
 
       const event = new KeyboardEvent('keydown', {
         key: 'Escape',
+        bubbles: true,
+      });
+      Object.defineProperty(event, 'target', {
+        value: document.body,
+        writable: false,
+      });
+      document.dispatchEvent(event);
+
+      expect(mockHandler).toHaveBeenCalled();
+      dialog.remove();
+    });
+
+    it('有 aria-modal dialog 时仍允许 ? 切换帮助', () => {
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      document.body.appendChild(dialog);
+
+      manager.register({
+        key: '?',
+        description: '帮助',
+        action: mockHandler,
+        category: 'test',
+      });
+
+      const event = new KeyboardEvent('keydown', {
+        key: '?',
+        shiftKey: true,
         bubbles: true,
       });
       Object.defineProperty(event, 'target', {

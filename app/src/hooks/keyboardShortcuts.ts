@@ -19,24 +19,11 @@ export const createKeyboardShortcuts = (t: (key: string) => string) => [
     category: SHORTCUT_CATEGORIES.GENERAL,
   },
   {
-    key: COMMON_SHORTCUTS.F5,
+    // 实际由 useKeyboardHelpHotkeys 捕获；此处供帮助列表
+    key: '?',
     description: t('keyboard.shortcuts.showHelp'),
     action: () => useUIStore.getState().toggleKeyboardHelp(),
     category: SHORTCUT_CATEGORIES.HELP,
-  },
-  {
-    key: COMMON_SHORTCUTS.SLASH,
-    ctrlKey: true,
-    description: t('keyboard.shortcuts.openConfig'),
-    action: () => useUIStore.getState().openSettingsModal(),
-    category: SHORTCUT_CATEGORIES.GENERAL,
-  },
-  {
-    key: COMMON_SHORTCUTS.SLASH,
-    metaKey: true,
-    description: t('keyboard.shortcuts.openConfig'),
-    action: () => useUIStore.getState().openSettingsModal(),
-    category: SHORTCUT_CATEGORIES.GENERAL,
   },
   // 面板：Ctrl/Cmd+B 文件夹大纲，Ctrl/Cmd+I Inspector
   {
@@ -102,18 +89,7 @@ export const createKeyboardShortcuts = (t: (key: string) => string) => [
   // 工作区切换器（实际由 useWorkspaceSwitcherHotkeys 捕获，此处供帮助列表）
   {
     key: COMMON_SHORTCUTS.W,
-    metaKey: true,
-    altKey: true,
-    description: t('keyboard.shortcuts.switchWorkspace'),
-    action: () => {
-      useWorkspaceSwitcherStore.getState().openSwitcher();
-    },
-    category: SHORTCUT_CATEGORIES.NAVIGATION,
-  },
-  {
-    key: COMMON_SHORTCUTS.W,
-    ctrlKey: true,
-    altKey: true,
+    shiftKey: true,
     description: t('keyboard.shortcuts.switchWorkspace'),
     action: () => {
       useWorkspaceSwitcherStore.getState().openSwitcher();

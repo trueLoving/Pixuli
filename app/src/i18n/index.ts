@@ -1,6 +1,6 @@
 import i18n from 'i18next';
-import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
+import { detectNavigatorLocale } from './brandCopy';
 import { enUS, zhCN } from './locales';
 
 const resources = {
@@ -12,22 +12,15 @@ const resources = {
   },
 };
 
-i18n
-  .use(LanguageDetector)
-  .use(initReactI18next)
-  .init({
-    resources,
-    fallbackLng: 'zh-CN',
-    debug: false,
-
-    interpolation: {
-      escapeValue: false, // React already does escaping
-    },
-
-    detection: {
-      order: ['localStorage', 'navigator', 'htmlTag'],
-      caches: ['localStorage'],
-    },
-  });
+/** 初始用 navigator；用户层 settings hydrate 后再 changeLanguage（不写 i18nextLng） */
+i18n.use(initReactI18next).init({
+  resources,
+  lng: detectNavigatorLocale(),
+  fallbackLng: 'zh-CN',
+  debug: false,
+  interpolation: {
+    escapeValue: false,
+  },
+});
 
 export default i18n;

@@ -45,14 +45,14 @@ export function notifySyncOutcome(
   updateLoadingToSuccess(id, message);
 }
 
-/** 打开同步方向。仓库用设置里的当前目标；没有远端时去添加。 */
+/** 打开同步面板。仓库用设置里的当前目标；没有远端时去添加。 */
 export function requestWorkspaceSync(): void {
   const { sources } = useSourceStore.getState();
   if (sources.length === 0) {
     useUIStore.getState().openSettingsModalForAddSource();
     return;
   }
-  useUIStore.getState().openSyncDirectionModal();
+  useWorkspaceStore.getState().openSyncPanel();
 }
 
 export async function runSyncWithFeedback(
@@ -67,6 +67,7 @@ export async function runSyncWithFeedback(
 
   try {
     const outcome = await useWorkspaceStore.getState().runSync(direction);
+    // 面板结果态已展示明细；toast 仅作轻量确认
     notifySyncOutcome(toastId, outcome, t);
     return outcome;
   } catch (error) {

@@ -27,6 +27,12 @@ export {
   parseWorkspaceSessionsState,
 } from './parse';
 export {
+  buildWorkspaceSessionsFile,
+  parseWorkspaceSessionsFileText,
+  stringifyWorkspaceSessionsFile,
+  type WorkspaceSessionsFile,
+} from './file';
+export {
   migrateLegacyWorkspaceToSessions,
   workspaceSessionToLegacyPersist,
 } from './migrate';

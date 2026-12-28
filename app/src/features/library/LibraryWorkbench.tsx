@@ -1,5 +1,4 @@
 import type { BatchMetadataPatch } from '@/features/library/assetMutationService';
-import { EmptyState } from '@/features/library/empty-state';
 import type { LibrarySearchConfig } from '@/features/library/librarySearchTypes';
 import type {
   AssetEditData,
@@ -23,13 +22,11 @@ import { copyAssetPublicLinks } from '@/features/library/copyAssetLink';
 import { requestWorkspaceSync } from '@/features/workspace/syncFeedback';
 import { buildBatchSelectionActions } from '@/features/library/selectionActions';
 import { shouldResetOnFolderChange } from '@/features/library/utils/folderScopeReset';
-import { KindEditorHost } from '@/features/inspector/KindEditorHost';
-import { KindProcessHost } from '@/features/inspector/KindProcessHost';
+import { resolveAssetErrorMessage } from '@/features/library/utils/resolveAssetErrorMessage';
+import { KindActionHost } from '@/features/inspector/KindActionHost';
 import {
-  hasKindEditor,
-  hasKindProcess,
-  resolveKindEditor,
-  resolveKindProcess,
+  assetsMatchingKindAction,
+  getKindAction,
 } from '@/plugins/kindActionResolve';
 import {
   showError,
@@ -48,8 +45,7 @@ import {
 } from '@/features/library/useNativeAssetActions';
 import { useAssetStore } from '@/features/library/assetStore';
 import { registerWorkspaceSessionSwitchListener } from '@/features/library/workspaceAssetBridge';
-import { uiRegistry } from '@/plugins/uiRegistry';
-import { listStoragePluginManifests } from '@/storage/registry';
+import { LibraryNoConfigState } from './LibraryNoConfigState';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useSourceStore } from '@/features/settings/sourceStore';
@@ -74,20 +70,6 @@ export interface LibraryWorkbenchProps {
   ) => Promise<{ updated: number; failed: number }>;
   t: (key: string, options?: Record<string, unknown>) => string;
   search?: LibrarySearchConfig;
-}
-
-function resolveAssetErrorMessage(
-  error: string,
-  t: (key: string, options?: Record<string, unknown>) => string,
-): string {
-  if (error.includes('|')) {
-    const [key, provider] = error.split('|');
-    return t(key, { provider });
-  }
-  if (error.startsWith('errors.')) {
-    return t(error);
-  }
-  return error;
 }
 
 export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
@@ -157,10 +139,10 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     id: string;
     nonce: number;
   } | null>(null);
-  const [convertTargets, setConvertTargets] = useState<AssetItem[] | null>(
-    null,
-  );
-  const [editorTarget, setEditorTarget] = useState<AssetItem | null>(null);
+  const [kindActionSession, setKindActionSession] = useState<{
+    actionId: string;
+    assets: AssetItem[];
+  } | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const selectedAssets = useMemo(
@@ -198,13 +180,14 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
   }, [editRequest, selectedIds]);
 
   useEffect(() => {
-    if (
-      editorTarget &&
-      (selectedIds.length !== 1 || selectedIds[0] !== editorTarget.id)
-    ) {
-      setEditorTarget(null);
+    if (!kindActionSession) return;
+    const action = getKindAction(kindActionSession.actionId);
+    if (!action || action.panel !== 'editor') return;
+    const targetId = kindActionSession.assets[0]?.id;
+    if (selectedIds.length !== 1 || !targetId || selectedIds[0] !== targetId) {
+      setKindActionSession(null);
     }
-  }, [editorTarget, selectedIds]);
+  }, [kindActionSession, selectedIds]);
   const showDockedInspector =
     !isMobile && !inspectorCollapsed && (isWide || hasSelection);
   const showSheetInspector =
@@ -292,8 +275,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     setMultiSelectMode(false);
     setPreviewRequest(null);
     setEditRequest(null);
-    setEditorTarget(null);
-    setConvertTargets(null);
+    setKindActionSession(null);
     setBatchEditOpen(false);
     setBatchMoveOpen(false);
     setMoveOverride(null);
@@ -429,38 +411,43 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     [handleClearSelection, loadAssets, moveOverride, selectedAssets, t],
   );
 
-  const handleSendConvert = useCallback(() => {
-    if (!localActive) return;
-    const assets = selectedAssets.filter(item => hasKindProcess(item));
-    if (assets.length === 0) return;
-    setConvertTargets(assets);
-  }, [localActive, selectedAssets]);
-
-  const handleEditContent = useCallback(() => {
-    if (!localActive || !selectedAsset || !hasKindEditor(selectedAsset)) return;
-    setEditorTarget(selectedAsset);
-  }, [localActive, selectedAsset]);
+  const handleKindAction = useCallback(
+    (actionId: string) => {
+      if (!localActive) return;
+      const action = getKindAction(actionId);
+      if (!action) return;
+      const pool =
+        action.panel === 'editor'
+          ? selectedAsset
+            ? [selectedAsset]
+            : []
+          : selectedAssets;
+      const matched = assetsMatchingKindAction(pool, action);
+      if (matched.length === 0) return;
+      setKindActionSession({ actionId, assets: matched });
+    },
+    [localActive, selectedAsset, selectedAssets],
+  );
 
   const handleEditorSaved = useCallback(
     async (_result: { path: string }) => {
       await loadAssets();
       const messageKey =
-        (editorTarget
-          ? resolveKindEditor(editorTarget)?.savedMessageKey
+        (kindActionSession
+          ? getKindAction(kindActionSession.actionId)?.savedMessageKey
           : null) ?? 'common.save';
       showSuccess(t(messageKey));
     },
-    [editorTarget, loadAssets, t],
+    [kindActionSession, loadAssets, t],
   );
 
   const handleProcessApplied = useCallback(
     async (result: { paths: string[]; failed?: string[] }) => {
       await loadAssets();
       const failed = result.failed ?? [];
-      const process = convertTargets?.[0]
-        ? resolveKindProcess(convertTargets[0])
+      const keys = kindActionSession
+        ? getKindAction(kindActionSession.actionId)?.resultKeys
         : undefined;
-      const keys = process?.resultKeys;
       if (result.paths.length === 0) {
         showError(
           t(
@@ -486,7 +473,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
         ),
       );
     },
-    [convertTargets, loadAssets, t],
+    [kindActionSession, loadAssets, t],
   );
 
   const notifyCopyLinkResult = useCallback(
@@ -570,20 +557,18 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
             selectedAssets.length > 0
               ? () => void handleCopyLinks()
               : undefined,
-          onSendConvert: () => {
-            handleSendConvert();
-          },
+          onKindAction: handleKindAction,
           onBatchDelete: () => {
             void handleBatchDelete();
           },
         },
-        { hasRemoteConnection, convertInLibrary: localActive },
+        { hasRemoteConnection, kindActionInLibrary: localActive },
       ),
     [
       handleBatchDelete,
       handleBatchDownload,
+      handleKindAction,
       handleCopyLinks,
-      handleSendConvert,
       hasRemoteConnection,
       localActive,
       requestSync,
@@ -623,21 +608,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
   }, [handleClearSelection]);
 
   if (!hasConfig) {
-    return (
-      <div className="w-full px-4 sm:px-6 lg:px-8 py-4">
-        <EmptyState
-          providers={listStoragePluginManifests()
-            .filter(m => uiRegistry.resolveConnectionFields(m.id))
-            .map(m => ({
-              pluginId: m.id,
-              name: m.name,
-              onAdd: () =>
-                useUIStore.getState().openSettingsModalForAddSource(m.id),
-            }))}
-          t={t}
-        />
-      </div>
-    );
+    return <LibraryNoConfigState t={t} />;
   }
 
   const inspector = (
@@ -657,10 +628,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       onCopyUrl={onCopyUrl}
       onShareAsset={onShareAsset}
       onSync={() => requestSync()}
-      onSendConvert={() => {
-        handleSendConvert();
-      }}
-      onEditContent={handleEditContent}
+      onKindAction={handleKindAction}
       onBatchEdit={
         selectedAssets.length > 0 ? () => setBatchEditOpen(true) : undefined
       }
@@ -681,8 +649,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       onPreviewRequestClear={() => setPreviewRequest(null)}
       openEditRequest={editRequest}
       onEditRequestClear={() => setEditRequest(null)}
-      convertInLibrary={localActive}
-      editContentInLibrary={localActive}
+      kindActionInLibrary={localActive}
     />
   );
 
@@ -723,14 +690,10 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
             handleSelectedIdsChange([asset.id], [asset]);
             setPreviewRequest({ id: asset.id, nonce: Date.now() });
           }}
-          onEditFile={
-            onUpdateAsset
-              ? asset => {
-                  handleSelectedIdsChange([asset.id], [asset]);
-                  setEditRequest({ id: asset.id, nonce: Date.now() });
-                }
-              : undefined
-          }
+          onEditFile={asset => {
+            handleSelectedIdsChange([asset.id], [asset]);
+            setEditRequest({ id: asset.id, nonce: Date.now() });
+          }}
           onShareFile={asset => {
             handleSelectedIdsChange([asset.id], [asset]);
             void handleCopyLinkForAsset(asset);
@@ -764,23 +727,17 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
         }}
         onSubmit={handleBatchMoveSubmit}
       />
-      <KindProcessHost
-        assets={convertTargets ?? []}
-        open={convertTargets !== null}
+      <KindActionHost
+        actionId={kindActionSession?.actionId ?? null}
+        assets={kindActionSession?.assets ?? []}
+        open={kindActionSession !== null}
         t={t}
-        onClose={() => setConvertTargets(null)}
-        onApplied={result => {
-          void handleProcessApplied(result);
-        }}
-      />
-      <KindEditorHost
-        asset={editorTarget}
-        src={editorTarget?.url || null}
-        open={editorTarget !== null}
-        t={t}
-        onClose={() => setEditorTarget(null)}
+        onClose={() => setKindActionSession(null)}
         onSaved={result => {
           void handleEditorSaved(result);
+        }}
+        onApplied={result => {
+          void handleProcessApplied(result);
         }}
       />
     </div>

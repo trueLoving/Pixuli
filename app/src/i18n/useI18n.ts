@@ -1,6 +1,10 @@
 import { updateAllToasts } from '@/ui/feedback/toast';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  resolveLanguageOrDefault,
+  setAppLanguage,
+} from '@/features/settings/userShellSettings';
 
 export const useI18n = () => {
   const { t, i18n } = useTranslation();
@@ -19,7 +23,9 @@ export const useI18n = () => {
   }, [i18n, t]);
 
   const changeLanguage = (lng: string) => {
-    i18n.changeLanguage(lng);
+    const language = resolveLanguageOrDefault(lng);
+    setAppLanguage(language);
+    void i18n.changeLanguage(language);
   };
 
   const getCurrentLanguage = () => {

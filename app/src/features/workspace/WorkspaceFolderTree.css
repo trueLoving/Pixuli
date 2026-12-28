@@ -253,6 +253,19 @@
   color: var(--pix-fg-faint);
 }
 
+.workspace-tree-pending {
+  flex-shrink: 0;
+  margin-right: 0.25rem;
+  padding: 0.0625rem 0.3rem;
+  border-radius: 0.25rem;
+  background: var(--pix-violet-soft);
+  color: var(--pix-violet-deep);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
 @media (max-width: 1023px) {
   .workspace-explorer--overlay {
     position: fixed;

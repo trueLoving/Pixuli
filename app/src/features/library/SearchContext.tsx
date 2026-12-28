@@ -50,14 +50,6 @@ interface SearchContextValue {
 
 const SearchContext = createContext<SearchContextValue | undefined>(undefined);
 
-export const useSearchContext = () => {
-  const context = useContext(SearchContext);
-  if (!context) {
-    throw new Error('useSearchContext must be used within SearchProvider');
-  }
-  return context;
-};
-
 export const useSearchContextSafe = () => {
   return useContext(SearchContext);
 };

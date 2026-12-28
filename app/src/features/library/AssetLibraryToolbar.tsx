@@ -26,7 +26,7 @@ export interface AssetLibraryToolbarProps {
   uploadButtonRef: RefObject<UploadButtonHandle | null>;
   multiSelectMode?: boolean;
   onToggleSelectMode?: () => void;
-  /** Feature 插件 toolbar command（如转移包导入） */
+  /** 任意插件注册的 toolbar command；无则不渲染按钮 */
   onImportTransfer?: () => void;
   importTransferLabelKey?: string;
 }
@@ -48,7 +48,7 @@ export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
   multiSelectMode = false,
   onToggleSelectMode,
   onImportTransfer,
-  importTransferLabelKey = 'plugin.feature.lan-share.importTitle',
+  importTransferLabelKey,
 }) => {
   const activeQuery = search?.searchQuery?.trim() ?? '';
   const searchActive = activeQuery.length > 0;
@@ -122,7 +122,7 @@ export const AssetLibraryToolbar: React.FC<AssetLibraryToolbarProps> = ({
           </button>
         ) : null}
 
-        {onImportTransfer ? (
+        {onImportTransfer && importTransferLabelKey ? (
           <button
             type="button"
             className="asset-library-icon-btn"

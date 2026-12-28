@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CapabilityChips } from '@/features/source-type/CapabilityChips';
 import type { StorageProviderConfig } from '@pixuli/core/plugins';
 import { ConnectionWizard } from '@/features/settings/connection-wizard/ConnectionWizard';
+import { openConfigModalForEdit } from '@/features/settings/settingsConnectionActions';
 import { useSourceManagement } from '@/features/settings/useSourceManagement';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { StorageSourceIcon } from '@/plugins/storageUi';
@@ -14,6 +15,7 @@ import {
   importSettingsConfigText,
 } from '@/features/settings/userConfigTransfer';
 import { SettingsSyncIgnoreSection } from '@/features/settings/SettingsSyncIgnoreSection';
+import { SettingsSyncPullModeSection } from '@/features/settings/SettingsSyncPullModeSection';
 import { showError, showSuccess } from '@/ui/feedback/toast';
 
 interface SettingsSyncPanelProps {
@@ -28,9 +30,6 @@ export const SettingsSyncPanel: React.FC<SettingsSyncPanelProps> = ({ t }) => {
   );
   const clearSettingsSyncAddOpen = useUIStore(
     state => state.clearSettingsSyncAddOpen,
-  );
-  const openConfigModalForEdit = useUIStore(
-    state => state.openConfigModalForEdit,
   );
   const closeConfigModal = useUIStore(state => state.closeConfigModal);
   const editingSourceId = useUIStore(state => state.editingSourceId);
@@ -150,6 +149,7 @@ export const SettingsSyncPanel: React.FC<SettingsSyncPanelProps> = ({ t }) => {
   return (
     <div className="space-y-8">
       <SettingsSyncIgnoreSection t={t} />
+      <SettingsSyncPullModeSection t={t} />
       <section>
         <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start md:justify-between">
           <div>
@@ -227,7 +227,7 @@ export const SettingsSyncPanel: React.FC<SettingsSyncPanelProps> = ({ t }) => {
           </p>
         ) : sidebarSources.length > 0 ? (
           <div className="mt-4 grid gap-3 sm:grid-cols-1">
-            {sidebarSources.map((source: SidebarSource) => {
+            {sidebarSources.map(source => {
               const unavailable = source.available === false;
               const isEditingThis = Boolean(
                 isEditing && editingSourceId === source.id,

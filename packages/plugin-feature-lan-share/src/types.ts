@@ -23,14 +23,6 @@ export interface LanShareLibrarySyncResult {
   deepLinks?: string[];
 }
 
-export interface LanShareAPI {
-  getStatus: () => Promise<LanShareStatus>;
-  start: (preferredPort?: number) => Promise<LanShareStartResult>;
-  stop: () => Promise<{ ok: boolean; status: LanShareStatus }>;
-  rotateToken: () => Promise<{ ok: boolean; status: LanShareStatus }>;
-  prepareLibrarySync: () => Promise<LanShareLibrarySyncResult>;
-}
-
 interface PixuliDeepLinkAPI {
   onOpen: (handler: (url: string) => void) => () => void;
   getPending: () => Promise<string | null>;
@@ -38,7 +30,6 @@ interface PixuliDeepLinkAPI {
 
 declare global {
   interface Window {
-    lanShareAPI?: LanShareAPI;
     pixuliDeepLink?: PixuliDeepLinkAPI;
   }
 }

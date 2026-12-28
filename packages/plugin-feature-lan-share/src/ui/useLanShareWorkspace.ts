@@ -6,6 +6,7 @@ const EMPTY_SNAPSHOT: PluginWorkspaceSnapshot = {
   localFolders: [],
   selectedFolderPath: null,
   workspaceLocalActive: false,
+  workspaceRootPath: null,
 };
 
 function subscribe(listener: () => void): () => void {

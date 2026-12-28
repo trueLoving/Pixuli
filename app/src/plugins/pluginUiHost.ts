@@ -1,4 +1,7 @@
-import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
+import type {
+  PluginKindCapabilities,
+  PluginUiHost,
+} from '@pixuli/core/plugin-runtime';
 import {
   createKindUiHostCapabilities,
   type KindUiHostCapabilities,
@@ -13,9 +16,8 @@ import {
   type FeatureCommandContribution,
   type FeatureOverlayContribution,
   type FeatureSettingsSectionContribution,
-  type KindEditorContribution,
+  type KindActionContribution,
   type KindPreviewContribution,
-  type KindProcessContribution,
   type KindThumbnailContribution,
   type StorageConnectionFieldsContribution,
   type StorageSourceIconContribution,
@@ -32,11 +34,8 @@ export function createAppPluginUiHost(
     registerThumbnail(contribution) {
       uiRegistry.registerThumbnail(contribution as KindThumbnailContribution);
     },
-    registerEditor(contribution) {
-      uiRegistry.registerEditor(contribution as KindEditorContribution);
-    },
-    registerProcess(contribution) {
-      uiRegistry.registerProcess(contribution as KindProcessContribution);
+    registerKindAction(contribution) {
+      uiRegistry.registerKindAction(contribution as KindActionContribution);
     },
     registerConnectionFields(contribution) {
       uiRegistry.registerConnectionFields(
@@ -71,11 +70,8 @@ export function createAppPluginUiHost(
     unregisterThumbnail(id) {
       return uiRegistry.unregisterThumbnail(id);
     },
-    unregisterEditor(id) {
-      return uiRegistry.unregisterEditor(id);
-    },
-    unregisterProcess(id) {
-      return uiRegistry.unregisterProcess(id);
+    unregisterKindAction(id) {
+      return uiRegistry.unregisterKindAction(id);
     },
     unregisterConnectionFields(pluginId) {
       return uiRegistry.unregisterConnectionFields(pluginId);
@@ -99,7 +95,8 @@ export function createAppPluginUiHost(
       return unregisterPluginLocales(pluginId);
     },
     getKindCapabilities() {
-      return getCaps();
+      // 契约侧 asset 为 AssetItem 子集；插件传入的仍是宿主资源
+      return getCaps() as unknown as PluginKindCapabilities;
     },
   };
 }

@@ -1,6 +1,5 @@
 import {
   FolderCog,
-  Keyboard,
   LayoutGrid,
   MoreHorizontal,
   Puzzle,
@@ -20,18 +19,38 @@ import { requestWorkspaceSync } from '@/features/workspace/syncFeedback';
 import { formatSyncTargetLabel } from '@/features/workspace/syncTargetLabel';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { useMobileViewport } from '@/hooks/useMobileViewport';
-import { getMenuKeyByPath } from '@/router/config';
 import { ROUTES } from '@/router/routes';
 import { useActivityViews } from '@/plugins/useActivityViews';
+import { externalPluginsRegistered } from '@/plugins/runtime';
+import {
+  subscribeWorkspacePlugins,
+  whenWorkspacePluginsIdle,
+} from '@/plugins/workspacePlugins';
+import { hasOpenModalDialog } from '@/features/library/libraryShortcutGate';
 import { useUIStore } from '@/stores/uiStore';
+import { useActivityBarStore } from './activityBarStore';
 import { useResolvedActivityBar } from './useResolvedActivityBar';
 import {
   firstVisibleActivityView,
   isBuiltinActivityBarId,
   MOBILE_ACTIVITY_BAR_MAX,
+  resolveActiveActivityView,
+  resolveStartupActivityTarget,
   type ActivityBarItemId,
 } from './activityBarPrefs';
+import {
+  activityViewIndexFromFunctionKey,
+  pickActivityItemAtIndex,
+} from './activityBarHotkeys';
 import './ActivityBar.css';
+
+function isEditableHotkeyTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (!target.isConnected) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return target.isContentEditable;
+}
 
 interface ActivityBarProps {
   t: (key: string, options?: Record<string, unknown>) => string;
@@ -41,7 +60,6 @@ type ActivityIcon =
   | typeof LayoutGrid
   | typeof RefreshCw
   | typeof Settings
-  | typeof Keyboard
   | typeof FolderCog
   | typeof MoreHorizontal;
 
@@ -63,12 +81,16 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   const setActiveMenu = useUIStore(state => state.setActiveMenu);
   const setCurrentView = useUIStore(state => state.setCurrentView);
   const currentView = useUIStore(state => state.currentView);
-  const openSettingsModal = useUIStore(state => state.openSettingsModal);
-  const openKeyboardHelp = useUIStore(state => state.openKeyboardHelp);
-  const openWorkspaceModal = useUIStore(state => state.openWorkspaceModal);
   const { entries, pluginViewIds } = useResolvedActivityBar();
+  const storedEntries = useActivityBarStore(state => state.entries);
   const activityViews = useActivityViews();
+  /** 已按「第一个可见 view」完成过启动落点；无可见 view 时保持 false 以等待插件注册 */
   const bootedRef = useRef(false);
+  /**
+   * 第三方插件按工作区加载完成后，再允许跳过「仍未出现」的保存插件位，
+   * 避免启动瞬间把 notes 等尚未 onload 的首位误激活成第二项。
+   */
+  const [pluginViewsReady, setPluginViewsReady] = useState(false);
   const sources = useSourceStore(state => state.sources);
   const selectedSourceId = useSourceStore(state => state.selectedSourceId);
   const pushing = useWorkspaceStore(state => state.pushing);
@@ -132,18 +154,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
           setMoreOpen(false);
           requestWorkspaceSync();
         },
-        kind: 'action',
-      },
-      keyboard: {
-        id: 'keyboard',
-        label: t('sidebar.keyboardShortcuts'),
-        title: `${t('sidebar.keyboardShortcuts')} (F5)`,
-        icon: Keyboard,
-        onClick: () => {
-          setMoreOpen(false);
-          openKeyboardHelp();
-        },
-        kind: 'utility',
+        kind: 'view',
       },
       workspaces: {
         id: 'workspaces',
@@ -151,9 +162,10 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
         icon: FolderCog,
         onClick: () => {
           setMoreOpen(false);
-          openWorkspaceModal();
+          setActiveMenu('workspaces');
+          setCurrentView('workspaces');
         },
-        kind: 'utility',
+        kind: 'view',
       },
       settings: {
         id: 'settings',
@@ -161,20 +173,14 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
         icon: Settings,
         onClick: () => {
           setMoreOpen(false);
-          openSettingsModal();
+          setActiveMenu('settings');
+          setCurrentView('settings');
         },
-        kind: 'utility',
+        kind: 'view',
       },
     };
     return items;
-  }, [
-    navigateToLibrary,
-    openKeyboardHelp,
-    openSettingsModal,
-    openWorkspaceModal,
-    syncLabel,
-    t,
-  ]);
+  }, [navigateToLibrary, setActiveMenu, setCurrentView, syncLabel, t]);
 
   const visibleItems = useMemo(() => {
     const viewsById = new Map(activityViews.map(view => [view.id, view]));
@@ -204,39 +210,102 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
   }, [isMobile, visibleItems.length]);
 
   useEffect(() => {
-    if (
-      currentView !== 'library' &&
-      !activityViews.some(view => view.id === currentView)
-    ) {
-      setActiveMenu('library');
-      setCurrentView('library');
-    }
-  }, [activityViews, currentView, setActiveMenu, setCurrentView]);
+    let cancelled = false;
+    const markReady = async () => {
+      await externalPluginsRegistered;
+      await whenWorkspacePluginsIdle();
+      // reconcile 里 onload 已注册 UI，再等两帧让 useSyncExternalStore / retain 刷完
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => resolve());
+        });
+      });
+      if (!cancelled) setPluginViewsReady(true);
+    };
+    setPluginViewsReady(false);
+    void markReady();
+    const unsub = subscribeWorkspacePlugins(() => {
+      setPluginViewsReady(false);
+      void markReady();
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, []);
 
   useEffect(() => {
-    if (bootedRef.current) return;
-    bootedRef.current = true;
-    const firstViewId = firstVisibleActivityView(entries, pluginViewIds);
-    if (firstViewId && firstViewId !== 'library') {
-      setActiveMenu(firstViewId);
-      setCurrentView(firstViewId);
+    const activateView = (id: string) => {
+      setActiveMenu(id);
+      setCurrentView(id);
+      if (id === 'library') {
+        navigate(ROUTES.LIBRARY);
+      }
+    };
+
+    if (!bootedRef.current) {
+      const preferred = resolveStartupActivityTarget(
+        storedEntries,
+        pluginViewIds,
+      );
+      if (preferred?.kind === 'pending') {
+        // 首位是尚未加载的插件视图：等加载；就绪后仍没有则回退到当前可见项
+        if (!pluginViewsReady) return;
+      } else if (preferred?.kind === 'view') {
+        bootedRef.current = true;
+        activateView(preferred.id);
+        return;
+      }
+
+      const firstViewId = firstVisibleActivityView(entries, pluginViewIds);
+      // 藏掉资源库且插件尚未挂上时，先等可见 view 出现
+      if (!firstViewId) {
+        if (!pluginViewsReady) return;
+        return;
+      }
+      bootedRef.current = true;
+      activateView(firstViewId);
       return;
     }
-    if (firstViewId !== 'library') return;
-    const current = getMenuKeyByPath(window.location.pathname);
-    if (current === 'library') {
-      setActiveMenu('library');
-      setCurrentView('library');
-      return;
+
+    const nextViewId = resolveActiveActivityView({
+      currentView,
+      entries,
+      pluginViewIds,
+    });
+    if (nextViewId && nextViewId !== currentView) {
+      activateView(nextViewId);
     }
-    if (!current) navigateToLibrary();
   }, [
+    currentView,
     entries,
-    navigateToLibrary,
+    navigate,
     pluginViewIds,
+    pluginViewsReady,
     setActiveMenu,
     setCurrentView,
+    storedEntries,
   ]);
+
+  /** F1–F12：按可见活动栏顺序激活对应项（不含「更多」） */
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (isEditableHotkeyTarget(event.target)) return;
+      const ui = useUIStore.getState();
+      if (ui.showKeyboardHelp || hasOpenModalDialog()) return;
+      const index = activityViewIndexFromFunctionKey(event.key);
+      if (index === null) return;
+      const item = pickActivityItemAtIndex(visibleItems, index);
+      if (!item) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMoreOpen(false);
+      item.onClick();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visibleItems]);
 
   const renderBarItem = (item: ActivityItem, opts?: { expanded?: boolean }) => {
     const Icon = item.icon;
@@ -245,10 +314,7 @@ export const ActivityBar: React.FC<ActivityBarProps> = ({ t }) => {
     const isActive =
       item.kind === 'view'
         ? currentView === item.id
-        : !isSettings &&
-          !isMore &&
-          item.id !== 'sync' &&
-          activeMenu === item.id;
+        : !isMore && activeMenu === item.id;
     const isBusy = item.id === 'sync' && syncBusy;
     const showMoreBadge = isMore && !moreOpen && (syncBusy || pendingPush > 0);
     const caption = item.title ?? item.label;

@@ -28,6 +28,7 @@ import type {
   WorkspaceStoreGet,
   WorkspaceStoreSet,
 } from '@/features/workspace/workspaceStoreTypes';
+import { pauseWorkspacePlugins } from '@/plugins/workspacePlugins';
 import { useUIStore } from '@/stores/uiStore';
 
 function persistActiveBrowseMemory(): void {
@@ -49,6 +50,8 @@ async function applySessionToRuntime(
   get: WorkspaceStoreGet,
   set: WorkspaceStoreSet,
 ): Promise<void> {
+  // 先卸第三方并钉松 adapter，再换 vault，保证各库 plugins.json 互不串写
+  await pauseWorkspacePlugins();
   resetWorkspaceRuntime();
   const vault = await openVaultWithRoot(session.rootPath);
   const config = vault.getConfig();
@@ -79,6 +82,10 @@ async function applySessionToRuntime(
     reconnect: null,
     syncMessage: null,
     syncOutcome: null,
+    syncProgress: null,
+    syncPanel: null,
+    dirtyFolders: [],
+    folderPull: null,
   });
   const restoredSourceId =
     session.selectedSourceId &&
@@ -174,6 +181,7 @@ export async function closeWorkspaceSession(
     return;
   }
 
+  await pauseWorkspacePlugins();
   resetWorkspaceRuntime();
   set({
     mode: 'unset',
@@ -188,6 +196,10 @@ export async function closeWorkspaceSession(
     pushing: false,
     syncing: false,
     syncStatus: null,
+    dirtyFolders: [],
+    folderPull: null,
+    syncProgress: null,
+    syncPanel: null,
     error: null,
     syncMessage: null,
     syncOutcome: null,

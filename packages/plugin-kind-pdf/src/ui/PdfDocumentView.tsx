@@ -31,7 +31,8 @@ function PdfPageCanvas({
     const canvas = canvasRef.current;
     if (!canvas || maxWidth <= 0) return;
 
-    let renderTask: { cancel: () => void } | null = null;
+    let renderTask: { cancel: () => void; promise: Promise<unknown> } | null =
+      null;
 
     const base = page.getViewport({ scale: 1 });
     const scale = Math.min(maxWidth / base.width, 2.5);

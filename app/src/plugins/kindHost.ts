@@ -2,7 +2,7 @@ import type { AssetItem } from '@pixuli/core/types';
 import {
   parentDirOfRelativePath,
   uniqueRelativePath,
-} from '@pixuli/kind-image';
+} from '@pixuli/core/utils';
 import { readAssetBytes } from '@/features/library/assetDownloadService';
 import { resolveImportTargetDir } from '@/features/workspace/workspaceLocalFs';
 import {

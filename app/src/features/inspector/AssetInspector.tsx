@@ -59,8 +59,7 @@ interface AssetInspectorProps {
   onCopyUrl?: (url: string, type: 'url' | 'githubUrl') => Promise<void>;
   onShareAsset?: (asset: AssetItem) => Promise<void>;
   onSync?: () => void;
-  onSendConvert?: () => void;
-  onEditContent?: () => void;
+  onKindAction?: (actionId: string) => void;
   onBatchEdit?: () => void;
   onBatchDownload?: () => void;
   onCopyLinks?: () => void;
@@ -82,10 +81,8 @@ interface AssetInspectorProps {
   /** 快捷键 E 打开编辑 */
   openEditRequest?: { id: string; nonce: number } | null;
   onEditRequestClear?: () => void;
-  /** 本地工作区里按文件类型打开处理弹窗 */
-  convertInLibrary?: boolean;
-  /** 本地工作区里打开 kind.editor（如 Markdown） */
-  editContentInLibrary?: boolean;
+  /** 本地工作区：类型主操作一格（处理 / 编辑正文二选一） */
+  kindActionInLibrary?: boolean;
 }
 
 export const AssetInspector: React.FC<AssetInspectorProps> = ({
@@ -99,8 +96,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
   onCopyUrl,
   onShareAsset,
   onSync,
-  onSendConvert,
-  onEditContent,
+  onKindAction,
   onBatchEdit,
   onBatchDownload,
   onCopyLinks,
@@ -116,8 +112,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
   onPreviewRequestClear,
   openEditRequest = null,
   onEditRequestClear,
-  convertInLibrary = false,
-  editContentInLibrary = false,
+  kindActionInLibrary = false,
 }) => {
   const [showEdit, setShowEdit] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -408,8 +403,7 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
                 void handleShare();
               }
             : undefined,
-          onSendConvert,
-          onEditContent,
+          onKindAction,
           onDelete: () => {
             void handleDelete();
           },
@@ -423,22 +417,19 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
             hasRemoteConnection === false
               ? t('image.copyLink.needConnection')
               : t('image.copyLink.needSync'),
-          convertInLibrary,
-          editContentInLibrary,
+          kindActionInLibrary,
         },
       ),
     [
       activeAsset,
       closePreview,
-      convertInLibrary,
-      editContentInLibrary,
+      kindActionInLibrary,
       handleCopy,
       handleDelete,
       handleShare,
       hasRemoteConnection,
       onDeleteAsset,
-      onEditContent,
-      onSendConvert,
+      onKindAction,
       onShareAsset,
       onUpdateAsset,
       openPreview,
@@ -456,21 +447,21 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
           onBatchDownload,
           onSync,
           onCopyLinks,
-          onSendConvert,
+          onKindAction,
           onBatchDelete: () => {
             void handleBatchDelete();
           },
         },
-        { hasRemoteConnection, convertInLibrary },
+        { hasRemoteConnection, kindActionInLibrary },
       ),
     [
-      convertInLibrary,
+      kindActionInLibrary,
       handleBatchDelete,
       hasRemoteConnection,
       onBatchDownload,
       onBatchEdit,
       onCopyLinks,
-      onSendConvert,
+      onKindAction,
       onSync,
       selectedAssets,
       t,

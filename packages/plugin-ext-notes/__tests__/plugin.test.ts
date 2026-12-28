@@ -13,12 +13,27 @@ import { createStoragePluginRegistry } from '@pixuli/core/plugins';
 import {
   assetDisplayName,
   buildFileTree,
+  copyNotePath,
+  defaultCreateFolder,
   fileDisplayName,
+  foldersUnderNotesRoot,
   isNotePath,
   noteFileNameFromTitle,
   noteFilePath,
   normalizeRoot,
+  parentDirOfPath,
+  clampSidebarWidth,
+  readStoredSidebarOpen,
+  readStoredSidebarWidth,
+  resolveCreateFolder,
   sanitizeNoteTitle,
+  SIDEBAR_STORAGE_KEY,
+  SIDEBAR_WIDTH_DEFAULT,
+  SIDEBAR_WIDTH_STORAGE_KEY,
+  UI_PREFS_MAX_WORKSPACES,
+  UI_PREFS_STORAGE_KEY,
+  writeStoredSidebarOpen,
+  writeStoredSidebarWidth,
 } from '../src/helpers';
 import { renderMermaidPreview } from '../src/mermaidPreview';
 
@@ -29,6 +44,7 @@ const pluginDir = path.resolve(
 
 function runtimeFor(platform: 'web' | 'desktop' | 'mobile') {
   const views: { id: string; labelKey: string }[] = [];
+  const settings: { id: string; labelKey: string }[] = [];
   const ui = createEmptyPluginUiHost();
   ui.registerActivityView = contribution => {
     views.push({
@@ -42,13 +58,25 @@ function runtimeFor(platform: 'web' | 'desktop' | 'mobile') {
     views.splice(0, views.length, ...next);
     return next.length !== before;
   };
+  ui.registerSettingsSection = contribution => {
+    settings.push({
+      id: String(contribution.id),
+      labelKey: String(contribution.labelKey),
+    });
+  };
+  ui.unregisterSettingsSection = id => {
+    const before = settings.length;
+    const next = settings.filter(section => section.id !== id);
+    settings.splice(0, settings.length, ...next);
+    return next.length !== before;
+  };
   const runtime = createPluginRuntime({
     storage: createStoragePluginRegistry(),
     kinds: createKindPluginRegistry(),
     ui,
     platform,
   });
-  return { runtime, views };
+  return { runtime, views, settings };
 }
 
 describe('@pixuli/ext-notes', () => {
@@ -65,6 +93,66 @@ describe('@pixuli/ext-notes', () => {
     });
   });
 
+  it('remembers whether the file explorer is open per workspace (default open)', () => {
+    localStorage.clear();
+    expect(readStoredSidebarOpen('/a')).toBe(true);
+    writeStoredSidebarOpen('/a', false);
+    expect(readStoredSidebarOpen('/a')).toBe(false);
+    expect(readStoredSidebarOpen('/b')).toBe(true);
+    writeStoredSidebarOpen('/a', true);
+    expect(readStoredSidebarOpen('/a')).toBe(true);
+  });
+
+  it('remembers file explorer width within bounds per workspace', () => {
+    localStorage.clear();
+    expect(readStoredSidebarWidth('/a')).toBe(SIDEBAR_WIDTH_DEFAULT);
+    expect(clampSidebarWidth(100)).toBe(240);
+    expect(clampSidebarWidth(9999)).toBe(520);
+    writeStoredSidebarWidth('/a', 360);
+    writeStoredSidebarWidth('/b', 9999);
+    expect(readStoredSidebarWidth('/a')).toBe(360);
+    expect(readStoredSidebarWidth('/b')).toBe(520);
+    expect(readStoredSidebarWidth('/c')).toBe(SIDEBAR_WIDTH_DEFAULT);
+  });
+
+  it('stores sidebar prefs under plugin-prefixed keys, keeping both fields', () => {
+    localStorage.clear();
+    writeStoredSidebarOpen('/a', false);
+    writeStoredSidebarWidth('/a', 300);
+    expect(
+      JSON.parse(localStorage.getItem(UI_PREFS_STORAGE_KEY) ?? '{}'),
+    ).toEqual({
+      '/a': { 'ext.notes.sidebar.open': false, 'ext.notes.sidebar.width': 300 },
+    });
+  });
+
+  it('falls back to legacy global sidebar values and ignores writes without a workspace', () => {
+    localStorage.clear();
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, 'hidden');
+    localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, '400');
+    expect(readStoredSidebarOpen('/a')).toBe(false);
+    expect(readStoredSidebarWidth('/a')).toBe(400);
+    expect(readStoredSidebarOpen(null)).toBe(false);
+    writeStoredSidebarOpen(null, true);
+    writeStoredSidebarWidth(null, 300);
+    expect(localStorage.getItem(UI_PREFS_STORAGE_KEY)).toBeNull();
+    // 该工作区一旦有自己的记录就不再受旧值影响
+    writeStoredSidebarOpen('/a', true);
+    expect(readStoredSidebarOpen('/a')).toBe(true);
+    expect(readStoredSidebarWidth('/a')).toBe(400);
+  });
+
+  it('keeps only the most recent workspaces', () => {
+    localStorage.clear();
+    for (let i = 0; i < UI_PREFS_MAX_WORKSPACES + 5; i += 1) {
+      writeStoredSidebarOpen(`/w${i}`, false);
+    }
+    const file = JSON.parse(localStorage.getItem(UI_PREFS_STORAGE_KEY) ?? '{}');
+    expect(Object.keys(file)).toHaveLength(UI_PREFS_MAX_WORKSPACES);
+    expect(file['/w0']).toBeUndefined();
+    expect(file[`/w${UI_PREFS_MAX_WORKSPACES + 4}`]).toBeDefined();
+  });
+
   it('builds note paths under a chosen root folder', () => {
     expect(normalizeRoot('../x')).toBe('');
     expect(normalizeRoot('/')).toBe('');
@@ -79,6 +167,46 @@ describe('@pixuli/ext-notes', () => {
     expect(isNotePath('note', 'readme.md')).toBe(false);
     expect(isNotePath('', 'readme.md')).toBe(true);
     expect(isNotePath('', 'note/日记.md')).toBe(true);
+  });
+
+  it('resolves create-target folders under the notes root', () => {
+    expect(parentDirOfPath('notes/a.md')).toBe('notes');
+    expect(parentDirOfPath('a.md')).toBe('');
+    expect(
+      foldersUnderNotesRoot('notes', ['notes', 'notes/diary', 'images']),
+    ).toEqual(['notes', 'notes/diary']);
+    expect(
+      defaultCreateFolder({
+        notesRoot: 'notes',
+        preferredFolder: 'notes/diary',
+        selectedPath: 'notes/other.md',
+        folderPaths: ['notes', 'notes/diary'],
+      }),
+    ).toBe('notes/diary');
+    expect(
+      defaultCreateFolder({
+        notesRoot: '',
+        preferredFolder: null,
+        selectedPath: 'diary/a.md',
+        folderPaths: ['', 'diary', 'images'],
+      }),
+    ).toBe('diary');
+    expect(resolveCreateFolder('notes', '  trip ')).toBe('notes/trip');
+    expect(resolveCreateFolder('', 'inbox')).toBe('inbox');
+    expect(copyNotePath('notes/日记.md', [], { copySuffix: '副本' })).toBe(
+      'notes/日记-副本.md',
+    );
+    expect(
+      copyNotePath('notes/日记.md', ['notes/日记-副本.md'], {
+        copySuffix: '副本',
+      }),
+    ).toBe('notes/日记-副本-2.md');
+    expect(
+      copyNotePath('notes/a.md', [], {
+        targetDir: 'inbox',
+        copySuffix: 'copy',
+      }),
+    ).toBe('inbox/a-copy.md');
   });
 
   it('only previews mermaid fenced code blocks', () => {
@@ -133,6 +261,7 @@ describe('@pixuli/ext-notes', () => {
       ok: false,
     });
     expect(web.views).toEqual([]);
+    expect(web.settings).toEqual([]);
 
     const desk = runtimeFor('desktop');
     desk.runtime.registerExternal(mod.createRuntimePlugin);
@@ -143,9 +272,26 @@ describe('@pixuli/ext-notes', () => {
     expect(desk.views).toEqual([
       { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
     ]);
-    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.3.8');
+    expect(desk.settings).toEqual([
+      { id: 'ext.notes', labelKey: 'plugin.ext.notes.title' },
+    ]);
+    expect(desk.runtime.getManifest('ext.notes')?.version).toBe('0.7.0');
 
     await desk.runtime.unload('ext.notes');
     expect(desk.views).toEqual([]);
+    expect(desk.settings).toEqual([]);
+
+    // unload 会摘掉 style；再次 load 必须补回，否则工作区切换后布局错位
+    expect(document.querySelectorAll('style[data-ext-notes-css]').length).toBe(
+      0,
+    );
+    await expect(desk.runtime.load('ext.notes')).resolves.toEqual({
+      id: 'ext.notes',
+      ok: true,
+    });
+    expect(
+      document.querySelectorAll('style[data-ext-notes-css]').length,
+    ).toBeGreaterThan(0);
+    await desk.runtime.unload('ext.notes');
   }, 60_000);
 });

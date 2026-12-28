@@ -24,6 +24,7 @@ import {
   folderNodeLabel,
   type WorkspaceFolderNode,
 } from './folderTree';
+import { isFolderPendingUpdate } from './folderSyncUi';
 import './WorkspaceFolderTree.css';
 
 /** 新建子文件夹的父路径：根（`/`）→ 工作区顶层；否则用当前选中目录 */
@@ -40,6 +41,8 @@ interface TreeRowProps {
   depth: number;
   selectedPath: string;
   expandedPaths: Set<string>;
+  dirtyFolders: readonly string[];
+  pendingLabel: string;
   onToggle: (path: string) => void;
   onSelect: (path: string) => void;
   onContextMenu: (path: string, event: React.MouseEvent) => void;
@@ -51,6 +54,8 @@ const TreeRow: React.FC<TreeRowProps> = ({
   depth,
   selectedPath,
   expandedPaths,
+  dirtyFolders,
+  pendingLabel,
   onToggle,
   onSelect,
   onContextMenu,
@@ -61,6 +66,7 @@ const TreeRow: React.FC<TreeRowProps> = ({
   const isExpanded = expandedPaths.has(expandKey);
   const isSelected = selectedPath === node.path;
   const label = folderNodeLabel(node, allLabel);
+  const pendingUpdate = isFolderPendingUpdate(dirtyFolders, node.path);
 
   return (
     <>
@@ -103,6 +109,11 @@ const TreeRow: React.FC<TreeRowProps> = ({
           <span className="workspace-tree-label" title={label}>
             {label}
           </span>
+          {pendingUpdate ? (
+            <span className="workspace-tree-pending" title={pendingLabel}>
+              {pendingLabel}
+            </span>
+          ) : null}
           <span className="workspace-tree-count">
             {node.processableAssetCount}
           </span>
@@ -116,6 +127,8 @@ const TreeRow: React.FC<TreeRowProps> = ({
               depth={depth + 1}
               selectedPath={selectedPath}
               expandedPaths={expandedPaths}
+              dirtyFolders={dirtyFolders}
+              pendingLabel={pendingLabel}
               onToggle={onToggle}
               onSelect={onSelect}
               onContextMenu={onContextMenu}
@@ -139,6 +152,7 @@ export const WorkspaceFolderTree: React.FC<{ overlay?: boolean }> = ({
   );
   const indexPaths = useWorkspaceStore(state => state.indexPaths);
   const localFolders = useWorkspaceStore(state => state.localFolders);
+  const dirtyFolders = useWorkspaceStore(state => state.dirtyFolders);
   const createLocalFolder = useWorkspaceStore(state => state.createLocalFolder);
   const renameLocalFolder = useWorkspaceStore(state => state.renameLocalFolder);
   const deleteLocalFolder = useWorkspaceStore(state => state.deleteLocalFolder);
@@ -338,6 +352,8 @@ export const WorkspaceFolderTree: React.FC<{ overlay?: boolean }> = ({
           depth={0}
           selectedPath={selectedFolderPath}
           expandedPaths={expandedPaths}
+          dirtyFolders={dirtyFolders}
+          pendingLabel={t('workspace.folderPendingUpdate')}
           onToggle={toggleExpanded}
           onSelect={handleSelect}
           onContextMenu={handleFolderContextMenu}

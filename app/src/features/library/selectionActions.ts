@@ -2,12 +2,11 @@ import type { CompactAction } from '@/features/inspector/inspectorTypes';
 import { getCopyablePublicUrl } from '@/features/library/copyLink';
 import { getAssetKind } from '@/features/library/utils/assetKind';
 import {
-  hasKindEditor,
-  hasKindProcess,
-  resolveKindEditor,
-  resolveKindProcess,
+  listKindActionsForAsset,
+  listKindActionsForAssets,
 } from '@/plugins/kindActionResolve';
 import type { AssetItem } from '@pixuli/core/types';
+import type { LucideIcon } from 'lucide-react';
 import {
   Download,
   Edit,
@@ -31,22 +30,23 @@ export interface BatchSelectionActionHandlers {
   onBatchDownload?: () => void;
   onSync?: () => void;
   onCopyLinks?: () => void;
-  onSendConvert?: () => void;
+  /** 打开插件贡献的类型操作（action id） */
+  onKindAction?: (actionId: string) => void;
   onBatchDelete: () => void;
 }
 
 export interface SingleSelectionActionHandlers {
   onPreview?: () => void;
   onEdit?: () => void;
-  onEditContent?: () => void;
   onCopy: () => void;
   onShare?: () => void;
-  onSendConvert?: () => void;
+  /** 打开插件贡献的类型操作（action id） */
+  onKindAction?: (actionId: string) => void;
   onDelete: () => void;
 }
 
-function processableCount(selectedAssets: AssetItem[]): number {
-  return selectedAssets.filter(item => hasKindProcess(item)).length;
+function defaultKindActionIcon(panel: 'editor' | 'process'): LucideIcon {
+  return panel === 'editor' ? FilePenLine : Wand2;
 }
 
 export function buildBatchSelectionActions(
@@ -55,15 +55,14 @@ export function buildBatchSelectionActions(
   handlers: BatchSelectionActionHandlers,
   options?: {
     hasRemoteConnection?: boolean;
-    convertInLibrary?: boolean;
+    kindActionInLibrary?: boolean;
   },
 ): { grid: CompactAction[]; danger: CompactAction | null } {
   if (selectedAssets.length === 0) {
     return { grid: [], danger: null };
   }
 
-  const convertInLibrary = options?.convertInLibrary === true;
-  const processableAssetCount = processableCount(selectedAssets);
+  const kindActionInLibrary = options?.kindActionInLibrary === true;
 
   const grid: CompactAction[] = [];
 
@@ -118,29 +117,24 @@ export function buildBatchSelectionActions(
     grid.push({
       id: 'copy-links',
       label: t('image.inspector.actionCopy'),
-      // 无公网链时仍可点：由 copyAssetLink 弹出「去连接 / 去同步」
       title: copyTitle,
       icon: Share2,
       onClick: handlers.onCopyLinks,
     });
   }
 
-  if (convertInLibrary && processableAssetCount > 0) {
-    const processAsset = selectedAssets.find(item => hasKindProcess(item));
-    const process = processAsset ? resolveKindProcess(processAsset) : undefined;
-    grid.push({
-      id: 'convert',
-      label: t(process?.labelKey ?? 'image.inspector.actionConvert'),
-      title: t(
-        process?.titleKey ?? process?.labelKey ?? 'image.inspector.sendConvert',
-      ),
-      icon: Wand2,
-      disabled: processableAssetCount === 0 || !handlers.onSendConvert,
-      onClick: () => {
-        if (processableAssetCount === 0) return;
-        handlers.onSendConvert?.();
-      },
-    });
+  if (kindActionInLibrary && handlers.onKindAction) {
+    for (const action of listKindActionsForAssets(selectedAssets)) {
+      grid.push({
+        id: `kind-action:${action.id}`,
+        label: t(action.labelKey),
+        title: t(action.titleKey ?? action.labelKey),
+        icon:
+          (action.icon as LucideIcon | undefined) ??
+          defaultKindActionIcon(action.panel),
+        onClick: () => handlers.onKindAction?.(action.id),
+      });
+    }
   }
 
   return {
@@ -166,18 +160,13 @@ export function buildSingleSelectionActions(
     canCopy?: boolean;
     /** 复制禁用时的原因文案（title） */
     copyDisabledTitle?: string;
-    /** 本地工作区里按文件类型打开处理弹窗 */
-    convertInLibrary?: boolean;
-    /** 本地工作区里打开 kind.editor（如 Markdown 内容） */
-    editContentInLibrary?: boolean;
+    /** 本地工作区：渲染插件贡献的类型操作（数量 / 文案 / 图标由插件决定） */
+    kindActionInLibrary?: boolean;
   },
 ): { grid: CompactAction[]; danger: CompactAction | null } {
   const grid: CompactAction[] = [];
   const kind = getAssetKind(asset);
-  const convertInLibrary = options.convertInLibrary === true;
-  const editContentInLibrary = options.editContentInLibrary === true;
-  const canProcess = hasKindProcess(asset);
-  const canEditContent = hasKindEditor(asset);
+  const kindActionInLibrary = options.kindActionInLibrary === true;
 
   if (handlers.onPreview) {
     grid.push({
@@ -199,22 +188,24 @@ export function buildSingleSelectionActions(
     });
   }
 
-  if (editContentInLibrary && canEditContent && handlers.onEditContent) {
-    const editor = resolveKindEditor(asset);
-    grid.push({
-      id: 'edit-content',
-      label: t(editor?.labelKey ?? 'common.edit'),
-      title: t(editor?.titleKey ?? editor?.labelKey ?? 'common.edit'),
-      icon: FilePenLine,
-      onClick: handlers.onEditContent,
-    });
+  if (kindActionInLibrary && handlers.onKindAction) {
+    for (const action of listKindActionsForAsset(asset)) {
+      grid.push({
+        id: `kind-action:${action.id}`,
+        label: t(action.labelKey),
+        title: t(action.titleKey ?? action.labelKey),
+        icon:
+          (action.icon as LucideIcon | undefined) ??
+          defaultKindActionIcon(action.panel),
+        onClick: () => handlers.onKindAction?.(action.id),
+      });
+    }
   }
 
   const hasPublicUrl = options.canCopy !== false;
   grid.push({
     id: 'copy',
     label: t('image.inspector.actionCopy'),
-    // 无公网链时仍可点：弹出三态引导（无连接 / 仅本地去同步 / 不可用）
     title: hasPublicUrl
       ? t('image.actions.copyUrl')
       : (options.copyDisabledTitle ?? t('image.copyLink.needSync')),
@@ -229,22 +220,6 @@ export function buildSingleSelectionActions(
       title: t('image.actions.share'),
       icon: Link,
       onClick: handlers.onShare,
-    });
-  }
-
-  if (convertInLibrary && canProcess) {
-    const process = resolveKindProcess(asset);
-    grid.push({
-      id: 'convert',
-      label: t(process?.labelKey ?? 'image.inspector.actionConvert'),
-      title: t(
-        process?.titleKey ?? process?.labelKey ?? 'image.inspector.sendConvert',
-      ),
-      icon: Wand2,
-      disabled: !handlers.onSendConvert,
-      onClick: () => {
-        handlers.onSendConvert?.();
-      },
     });
   }
 

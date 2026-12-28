@@ -105,6 +105,29 @@ export async function safDeleteFile(
   });
 }
 
+export async function safCopyFile(
+  treeUri: string,
+  fromRelativePath: string,
+  toRelativePath: string,
+): Promise<void> {
+  await pixuliSafWorkspace.copyFile({
+    uri: treeUri,
+    fromPath: normalizeRelativePath(fromRelativePath),
+    toPath: normalizeRelativePath(toRelativePath),
+  });
+}
+
+/** 递归删除目录；不存在视为成功（原生一次调用，避免逐文件 bridge） */
+export async function safRemoveDir(
+  treeUri: string,
+  relativePath: string,
+): Promise<void> {
+  await pixuliSafWorkspace.removeDir({
+    uri: treeUri,
+    path: normalizeRelativePath(relativePath),
+  });
+}
+
 export async function safExists(
   treeUri: string,
   relativePath: string,

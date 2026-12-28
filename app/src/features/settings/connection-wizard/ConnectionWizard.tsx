@@ -6,6 +6,7 @@ import type {
 import { X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useConfigManagement } from '@/features/settings/useConfigManagement';
+import { prepareNewSource } from '@/features/settings/settingsConnectionActions';
 import type { ConnectionPurpose } from '@/features/source-type/connectionPurpose';
 import { requestWorkspaceSync } from '@/features/workspace/syncFeedback';
 import { startPluginRuntime } from '@/plugins/runtime';
@@ -101,7 +102,6 @@ export const ConnectionWizard: React.FC<ConnectionWizardProps> = ({
     !isEdit &&
     Boolean(initialPluginId) &&
     hasConnectionUi(initialPluginId ?? '');
-  const prepareNewSource = useUIStore(state => state.prepareNewSource);
   const closeSettingsModal = useUIStore(state => state.closeSettingsModal);
   const { handleSaveConfig } = useConfigManagement();
 

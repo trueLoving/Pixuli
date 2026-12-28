@@ -159,6 +159,39 @@ export async function mobileDeleteFile(
   });
 }
 
+/**
+ * 递归删除工作区内目录（Directory.Data）。
+ * 目录不存在视为成功。用于 checkpoint 清旧，避免逐文件 IPC。
+ */
+export async function mobileRemoveDir(
+  workspaceId: string,
+  relativePath: string,
+): Promise<void> {
+  const { Filesystem, Directory } = await getFilesystem();
+  const path = toStoragePath(workspaceId, relativePath);
+  const startedAt = Date.now();
+  console.info('[pixuli.sync] checkpoint.clearMode rmdir-recursive', {
+    path,
+  });
+  try {
+    await Filesystem.rmdir({
+      path,
+      directory: Directory.Data,
+      recursive: true,
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : String(error ?? '');
+    if (!/does not exist|not found|no such file/i.test(message)) {
+      throw error;
+    }
+  }
+  console.info('[pixuli.sync] checkpoint.clearMode rmdir-done', {
+    path,
+    ms: Date.now() - startedAt,
+  });
+}
+
 export async function mobileExists(
   workspaceId: string,
   relativePath: string,

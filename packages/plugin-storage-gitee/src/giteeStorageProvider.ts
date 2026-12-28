@@ -697,6 +697,23 @@ export class GiteeStorageProvider
   ): Promise<void> {
     const manifestPath = getDirManifestRelativePath(dirPath);
     const existing = await this.readRepoJsonFile(manifestPath);
+    // 子目录清空后删掉 manifest，否则远端目录残留，拉取会把文件夹带回来
+    if (dirPath && Object.keys(manifest.files).length === 0) {
+      if (existing) {
+        await this.makeGiteeRequest(
+          `/repos/${this.config.owner}/${this.config.repo}/contents/${encodeURIComponent(this.joinRemotePath(manifestPath))}`,
+          {
+            method: 'DELETE',
+            body: JSON.stringify({
+              message: `Delete metadata manifest: ${summary}`,
+              sha: existing.sha,
+              branch: this.config.branch,
+            }),
+          },
+        );
+      }
+      return;
+    }
     await this.writeRepoJsonFile(
       manifestPath,
       manifest,
@@ -1168,6 +1185,7 @@ export class GiteeStorageProvider
         name: (metadata?.name as string | undefined) || fileName,
         storagePath: remotePath,
         url: item.download_url || '',
+        githubUrl: item.html_url || '',
         giteeUrl: item.html_url || '',
         size: (metadata?.size as number | undefined) || item.size || 0,
         width: (metadata?.width as number | undefined) || 0,

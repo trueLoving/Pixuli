@@ -198,6 +198,9 @@ export async function applySyncPull(
   const overwriteLocal = options?.overwriteLocal === true;
   const ignorePatterns = options?.ignorePatterns ?? [];
   let pulled = 0;
+  const startedAt = Date.now();
+  const itemCount = pullResult.items.length;
+  console.info(`[pixuli.sync] applyPull.start items=${itemCount}`);
 
   for (const item of pullResult.items) {
     const canonicalPath = resolveLocalPathForPull(item.remotePath);
@@ -289,6 +292,10 @@ export async function applySyncPull(
     pulled += 1;
   }
 
+  console.info(`[pixuli.sync] applyPull.done ${Date.now() - startedAt}ms`, {
+    items: itemCount,
+    pulled,
+  });
   return { pulled, conflicts: [] };
 }
 

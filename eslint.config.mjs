@@ -72,4 +72,26 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: [
+      'app/src/features/**/*.{ts,tsx}',
+      'app/src/stores/**/*.{ts,tsx}',
+    ],
+    languageOptions: tsLanguageOptions,
+    plugins: { import: importPlugin },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@pixuli/storage-*', '@pixuli/storage-*/*'],
+              message:
+                'features/stores 禁止依赖具体 storage 包；请用 @pixuli/core/plugins 契约或 /runtime 注册',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

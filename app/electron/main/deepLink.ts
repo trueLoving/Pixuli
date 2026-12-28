@@ -48,7 +48,3 @@ export function takePendingDeepLink(): string | null {
   pendingDeepLink = null;
   return url;
 }
-
-export function peekPendingDeepLink(): string | null {
-  return pendingDeepLink;
-}

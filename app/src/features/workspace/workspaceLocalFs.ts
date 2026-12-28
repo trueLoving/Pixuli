@@ -2,7 +2,7 @@ import { DefaultPlatformAdapter } from '@pixuli/core/platform';
 import type { AssetUploadData } from '@pixuli/core/types';
 import { getUploadFileName } from '@pixuli/core/types';
 import { basename, guessMimeType, type LocalVault } from '@pixuli/core/vault';
-import { uniqueRelativePath } from '@pixuli/kind-image';
+import { uniqueRelativePath } from '@pixuli/core/utils';
 import {
   getWorkspaceSyncEngine,
   getWorkspaceVault,

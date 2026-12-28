@@ -1,16 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSyncTreeFromPaths,
+  collectAllowedFolderKeys,
   createEmptySyncTree,
   folderKeyAndAncestors,
   folderKeyFromFilePath,
   listDirtyFolderKeys,
+  listRemovedFolderKeys,
   normalizeFolderKey,
   parseSyncTree,
+  removeFoldersFromTree,
   touchFolderInTree,
 } from '../syncTree';
 
 describe('syncTree', () => {
+  it('lists only previously synced folders that no longer exist locally', () => {
+    const allowed = collectAllowedFolderKeys(['docs'], ['images/trip/a.jpg']);
+    expect([...allowed].sort()).toEqual(['', 'docs', 'images', 'images/trip']);
+    expect(
+      listRemovedFolderKeys(['', 'docs', 'images', 'old', 'old/sub'], allowed),
+    ).toEqual(['old', 'old/sub']);
+  });
+
+  it('removeFoldersFromTree drops keys and bumps the root revision', () => {
+    const tree = buildSyncTreeFromPaths(['old/a.jpg', 'keep/b.jpg'], [], 't1');
+    const { tree: next, removed } = removeFoldersFromTree(
+      tree,
+      ['old', 'missing'],
+      't2',
+    );
+    expect(removed).toEqual(['old']);
+    expect(Object.keys(next.folders).sort()).toEqual(['', 'keep']);
+    expect(next.revision).toBe('t2');
+    expect(next.folders[''].revision).toBe('t2');
+    expect(next.folders.keep.revision).toBe('t1');
+
+    const untouched = removeFoldersFromTree(tree, ['missing'], 't3');
+    expect(untouched.tree).toBe(tree);
+  });
+
   it('normalizes folder keys and derives parent from file path', () => {
     expect(normalizeFolderKey('/images/trip/')).toBe('images/trip');
     expect(folderKeyFromFilePath('a.jpg')).toBe('');

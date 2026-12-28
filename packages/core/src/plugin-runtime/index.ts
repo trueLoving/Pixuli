@@ -7,10 +7,13 @@ export type {
   PluginRuntime,
   PluginStateRecord,
   PluginStateStore,
+  PluginTier,
   RuntimePlugin,
   RuntimePluginFactory,
   RuntimePluginManifest,
 } from './types';
+export { isWorkspaceScopedPlugin, resolvePluginTier } from './types';
+export { composeRuntimePlugins } from './compose';
 export type { DiskPluginManifest } from './manifestFile';
 export { parseDiskPluginManifest } from './manifestFile';
 export type {
@@ -29,13 +32,44 @@ export { nestPluginLocaleMessages, pluginLocaleKey } from './locales';
 
 export type { PluginEventBus, PluginEventHandler } from './events';
 export { PLUGIN_EVENT, createPluginEventBus } from './events';
-export type { PluginHostApi, PluginHostService } from './host';
-export { createPluginHostApi } from './host';
+export type {
+  HostCapabilityName,
+  LanServerCapability,
+  LanServerHandle,
+  LanServerRequest,
+  LanServerRequestHandler,
+  LanServerResponse,
+  LanServerStartOptions,
+  PluginHostApi,
+  PluginHostApiOptions,
+  PluginHostCapabilities,
+  PluginHostService,
+} from './host';
+export {
+  createPluginHostApi,
+  createUnavailableHostCapabilities,
+  scopePluginHostApi,
+} from './host';
 export type {
   PluginAppApi,
+  PluginDownloadDestination,
   PluginPlatform,
   PluginWorkspaceSnapshot,
 } from './app';
 export { createEmptyPluginAppApi, isManifestAvailableOnPlatform } from './app';
+export type {
+  WorkspacePluginSettings,
+  WorkspacePluginSettingsOptions,
+} from './workspaceSettings';
+export { createWorkspacePluginSettings } from './workspaceSettings';
 export { MemoryPluginStateStore } from './memoryStateStore';
+export type {
+  PluginContributes,
+  PluginSettingsApi,
+  PluginSettingsHost,
+} from './settings';
+export {
+  createMemoryPluginSettingsHost,
+  scopePluginSettingsApi,
+} from './settings';
 export { createPluginRuntime, DefaultPluginRuntime } from './runtime';

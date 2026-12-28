@@ -4,8 +4,13 @@ import {
   type PluginPlatform,
 } from './app';
 import { createPluginEventBus } from './events';
-import { createPluginHostApi } from './host';
+import { createPluginHostApi, scopePluginHostApi } from './host';
 import { MemoryPluginStateStore } from './memoryStateStore';
+import {
+  createMemoryPluginSettingsHost,
+  scopePluginSettingsApi,
+  type PluginSettingsHost,
+} from './settings';
 import type {
   PluginApi,
   PluginApiInput,
@@ -17,6 +22,7 @@ import type {
   RuntimePlugin,
   RuntimePluginFactory,
 } from './types';
+import { isWorkspaceScopedPlugin, resolvePluginTier } from './types';
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
@@ -24,6 +30,14 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
     typeof value === 'object' &&
     typeof (value as PromiseLike<unknown>).then === 'function'
   );
+}
+
+function defaultEnabledFor(manifest: RuntimePlugin['manifest']): boolean {
+  const tier = resolvePluginTier(manifest);
+  if (tier === 'core') return true;
+  // D2.14：用户安装后默认关，由用户自行启用
+  if (tier === 'third-party') return false;
+  return manifest.defaultEnabled !== false;
 }
 
 function withOrigin(
@@ -45,14 +59,21 @@ export class DefaultPluginRuntime implements PluginRuntime {
   private readonly manifests = new Map<string, RuntimePlugin['manifest']>();
   private readonly order: string[] = [];
   private readonly loaded = new Map<string, RuntimePlugin>();
+  /** 各插件限定后的宿主能力，卸载时关闭其启动的局域网服务 */
+  private readonly scopedHosts = new Map<
+    string,
+    ReturnType<typeof scopePluginHostApi>
+  >();
   private readonly store: PluginStateStore;
   private readonly platform: PluginPlatform | undefined;
+  private readonly settingsHost: PluginSettingsHost;
   readonly api: PluginApi;
   private started = false;
 
   constructor(api: PluginApiInput, store?: PluginStateStore) {
     const platform = api.platform ?? api.app?.getPlatform();
     this.platform = platform;
+    this.settingsHost = api.settings ?? createMemoryPluginSettingsHost();
     this.api = {
       storage: api.storage,
       kinds: api.kinds,
@@ -60,8 +81,28 @@ export class DefaultPluginRuntime implements PluginRuntime {
       events: api.events ?? createPluginEventBus(),
       host: api.host ?? createPluginHostApi(),
       app: api.app ?? createEmptyPluginAppApi(platform ?? 'web'),
+      settings: this.settingsHost,
     };
     this.store = store ?? new MemoryPluginStateStore();
+  }
+
+  /** 登记该插件声明的设置 schema，并返回限定在其命名空间内的 PluginApi */
+  private apiFor(plugin: RuntimePlugin): PluginApi {
+    const { id, contributes } = plugin.manifest;
+    const namespace = contributes?.settingsNamespace ?? id;
+    if (contributes?.settings?.length) {
+      this.settingsHost.registerSchema(id, namespace, contributes.settings);
+    }
+    const host = scopePluginHostApi(this.api.host, id, {
+      // 局域网服务先只开放给随包插件
+      allowLanServer: plugin.manifest.origin !== 'external',
+    });
+    this.scopedHosts.set(id, host);
+    return {
+      ...this.api,
+      host,
+      settings: scopePluginSettingsApi(this.settingsHost, namespace),
+    };
   }
 
   private isAvailable(id: string): boolean {
@@ -117,19 +158,37 @@ export class DefaultPluginRuntime implements PluginRuntime {
     if (!this.store.get(id)) {
       this.store.set({
         id,
-        enabled: plugin.manifest.defaultEnabled !== false,
+        enabled: defaultEnabledFor(plugin.manifest),
         origin,
         version: plugin.manifest.version,
       });
     }
   }
 
+  private isCore(id: string): boolean {
+    const manifest = this.manifests.get(id);
+    return manifest != null && resolvePluginTier(manifest) === 'core';
+  }
+
+  /**
+   * core 无视持久化的关闭态（旧版本可能关过）。
+   * 工作区作用域插件（第三方 / 官方可选）不在 start 时装载，
+   * 等 vault 就绪后由工作区协调器按 plugins.json 加载。
+   */
+  private shouldSkipOnStart(id: string): boolean {
+    if (!this.isAvailable(id)) return true;
+    if (this.isCore(id)) return false;
+    const manifest = this.manifests.get(id);
+    if (manifest && isWorkspaceScopedPlugin(manifest)) return true;
+    const state = this.store.get(id);
+    return Boolean(state && !state.enabled);
+  }
+
   async start(): Promise<PluginLoadResult[]> {
     this.started = true;
     const results: PluginLoadResult[] = [];
     for (const id of this.order) {
-      const state = this.store.get(id);
-      if ((state && !state.enabled) || !this.isAvailable(id)) {
+      if (this.shouldSkipOnStart(id)) {
         results.push({ id, ok: true });
         continue;
       }
@@ -142,8 +201,7 @@ export class DefaultPluginRuntime implements PluginRuntime {
     this.started = true;
     const results: PluginLoadResult[] = [];
     for (const id of this.order) {
-      const state = this.store.get(id);
-      if ((state && !state.enabled) || !this.isAvailable(id)) {
+      if (this.shouldSkipOnStart(id)) {
         results.push({ id, ok: true });
         continue;
       }
@@ -170,7 +228,13 @@ export class DefaultPluginRuntime implements PluginRuntime {
 
     try {
       const plugin = factory();
-      await plugin.onload(this.api);
+      try {
+        await plugin.onload(this.apiFor(plugin));
+      } catch (err) {
+        this.settingsHost.unregisterSchema(id);
+        await this.releaseHost(id);
+        throw err;
+      }
       this.markLoaded(plugin);
       return { id, ok: true };
     } catch (err) {
@@ -197,8 +261,17 @@ export class DefaultPluginRuntime implements PluginRuntime {
 
     try {
       const plugin = factory();
-      const ret = plugin.onload(this.api);
+      let ret: ReturnType<RuntimePlugin['onload']>;
+      try {
+        ret = plugin.onload(this.apiFor(plugin));
+      } catch (err) {
+        this.settingsHost.unregisterSchema(id);
+        void this.releaseHost(id);
+        throw err;
+      }
       if (isThenable(ret)) {
+        this.settingsHost.unregisterSchema(id);
+        void this.releaseHost(id);
         return {
           id,
           ok: false,
@@ -223,6 +296,12 @@ export class DefaultPluginRuntime implements PluginRuntime {
     });
   }
 
+  private async releaseHost(id: string): Promise<void> {
+    const host = this.scopedHosts.get(id);
+    this.scopedHosts.delete(id);
+    await host?.stopOwnedLanServers();
+  }
+
   async unload(id: string): Promise<void> {
     const plugin = this.loaded.get(id);
     if (!plugin) return;
@@ -230,6 +309,8 @@ export class DefaultPluginRuntime implements PluginRuntime {
       await plugin.onunload?.();
     } finally {
       this.loaded.delete(id);
+      this.settingsHost.unregisterSchema(id);
+      await this.releaseHost(id);
     }
   }
 
@@ -237,6 +318,9 @@ export class DefaultPluginRuntime implements PluginRuntime {
     const manifest = this.manifests.get(id);
     if (!manifest) {
       throw new Error(`Unknown plugin: ${id}`);
+    }
+    if (!enabled && this.isCore(id)) {
+      throw new Error(`Cannot disable core plugin: ${id}`);
     }
     if (enabled && !this.isAvailable(id)) {
       throw new Error(

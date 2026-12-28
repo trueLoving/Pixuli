@@ -1,10 +1,12 @@
 import { useAssetStore } from '@/features/library/assetStore';
 import type { SidebarSourceItem } from '@/features/settings/sidebarSourceTypes';
 import { useSelectedSourceSync } from '@/features/settings/useSelectedSourceSync';
+import { openConfigModalForEdit } from '@/features/settings/settingsConnectionActions';
 import { useSourceManagement } from '@/features/settings/useSourceManagement';
 import { useSourceStore } from '@/features/settings/sourceStore';
 import { useWorkspaceBindingSync } from '@/features/workspace/useWorkspaceBindingSync';
 import { useWorkspaceViewFolderSync } from '@/features/workspace/useWorkspaceViewFolderSync';
+import { useKeyboardHelpHotkeys } from '@/features/keyboard/useKeyboardHelpHotkeys';
 import { useWorkspaceSwitcherHotkeys } from '@/features/workspace/useWorkspaceSwitcherHotkeys';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import {
@@ -60,7 +62,6 @@ export function useAppOrchestration(): {
     setIsFullscreenMode,
     closeSettingsModal,
     openSettingsModalForAddSource,
-    openConfigModalForEdit,
   } = useUIStore();
 
   const sourceManagement = useSourceManagement();
@@ -85,7 +86,7 @@ export function useAppOrchestration(): {
     () => (sourceId: string) => {
       openConfigModalForEdit(sourceId);
     },
-    [openConfigModalForEdit],
+    [],
   );
 
   const handleDeleteSourceWithT = useMemo(
@@ -107,6 +108,7 @@ export function useAppOrchestration(): {
   useWorkspaceBindingSync();
   useWorkspaceViewFolderSync();
   useWorkspaceSwitcherHotkeys();
+  useKeyboardHelpHotkeys();
   useAppInitialization(hasConfig, handleLoadAssets);
   useCapacitorBackButton();
   useKeyboardShortcuts(t, showSettingsModal, closeSettingsModal);
