@@ -553,6 +553,33 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       await onEnqueue?.(op);
     },
 
+    async enqueueRestore(relativePath: string) {
+      const patterns = await readSyncIgnorePatterns(vault.adapter);
+      const persisted = await readPushQueue(vault.adapter);
+      const remaining = persisted.filter(
+        op => !(op.type === 'delete' && op.relativePath === relativePath),
+      );
+      if (remaining.length !== persisted.length) {
+        await writePushQueue(vault.adapter, remaining);
+      }
+      for (let i = memoryQueue.length - 1; i >= 0; i -= 1) {
+        const op = memoryQueue[i];
+        if (op.type === 'delete' && op.relativePath === relativePath) {
+          memoryQueue.splice(i, 1);
+        }
+      }
+      if (
+        isSyncExcludedPath(relativePath) ||
+        isUserSyncIgnored(relativePath, patterns)
+      ) {
+        return;
+      }
+      const op: SyncPushOperation = { type: 'upload', relativePath };
+      memoryQueue.push(op);
+      await appendPushQueue(vault.adapter, op);
+      await onEnqueue?.(op);
+    },
+
     async getStatus(focusBindingId?: string): Promise<SyncStatusSummary> {
       const bindings = getBindings();
       const stateBindings: SyncStatusSummary['bindings'] = {};

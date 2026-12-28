@@ -288,6 +288,44 @@ export function createLocalVault(adapter: WorkspaceAdapter): LocalVault {
       await persistIndex();
     },
 
+    async restoreFile(relativePath, data, previous) {
+      const matches = index.filter(item => item.relativePath === relativePath);
+      if (matches.some(item => !item.deletedAt)) {
+        throw new Error(`File already exists: ${relativePath}`);
+      }
+      const deleted = matches[0];
+      if (
+        deleted &&
+        previous &&
+        (deleted.id !== previous.id || deleted.deletedAt !== previous.deletedAt)
+      ) {
+        throw new Error(`Deleted file has changed: ${relativePath}`);
+      }
+      if (!deleted && (await adapter.exists(relativePath))) {
+        throw new Error(`File already exists: ${relativePath}`);
+      }
+      await adapter.writeFile(relativePath, data);
+      const restored: LocalAssetIndexEntry = {
+        ...(deleted ??
+          createIndexEntry(relativePath, data.byteLength, previous)),
+        size: data.byteLength,
+        updatedAt: nowIso(),
+        syncState: 'pending-push',
+        contentDirty: true,
+      };
+      delete restored.deletedAt;
+      if (deleted) {
+        index[index.indexOf(deleted)] = restored;
+      } else {
+        // 删除已同步到远端时，旧远端信息不再有效
+        delete restored.remotePath;
+        delete restored.pendingRemoteDelete;
+        index.push(restored);
+      }
+      await persistIndex();
+      return { ...restored };
+    },
+
     async removeEntry(relativePath) {
       const idx = index.findIndex(item => item.relativePath === relativePath);
       if (idx < 0) {
