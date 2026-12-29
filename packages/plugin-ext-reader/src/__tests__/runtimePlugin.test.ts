@@ -1,3 +1,4 @@
+import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createEmptyPluginAppApi,
@@ -51,6 +52,11 @@ describe('createRuntimePlugin', () => {
         pluginId: 'ext.reader',
       }),
     );
+    const contribution = registerActivityView.mock.calls[0]?.[0] as {
+      icon?: unknown;
+    };
+    const { container } = render(contribution.icon as never);
+    expect(container.querySelector('svg')).toBeTruthy();
     expect(registerLocales).toHaveBeenCalled();
 
     await plugin.onunload?.();

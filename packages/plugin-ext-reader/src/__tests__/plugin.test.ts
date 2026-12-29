@@ -2,6 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   createEmptyPluginUiHost,
@@ -17,12 +18,13 @@ const pluginDir = path.resolve(
 );
 
 function runtimeFor(platform: 'web' | 'desktop' | 'mobile') {
-  const views: { id: string; labelKey: string }[] = [];
+  const views: { id: string; labelKey: string; icon?: unknown }[] = [];
   const ui = createEmptyPluginUiHost();
   ui.registerActivityView = contribution => {
     views.push({
       id: String(contribution.id),
       labelKey: String(contribution.labelKey),
+      icon: contribution.icon,
     });
   };
   ui.unregisterActivityView = id => {
@@ -78,8 +80,14 @@ describe('@pixuli/ext-reader', () => {
       ok: true,
     });
     expect(desk.views).toEqual([
-      { id: 'ext.reader', labelKey: 'plugin.ext.reader.title' },
+      expect.objectContaining({
+        id: 'ext.reader',
+        labelKey: 'plugin.ext.reader.title',
+      }),
     ]);
+    const { container } = render(desk.views[0]?.icon as never);
+    expect(container.querySelector('svg')).toBeTruthy();
+    expect(fs.readFileSync(mainPath, 'utf8')).not.toContain('lucide-react');
 
     await desk.runtime.unload('ext.reader');
     expect(desk.views).toEqual([]);

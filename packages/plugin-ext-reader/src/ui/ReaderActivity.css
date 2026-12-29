@@ -28,6 +28,12 @@
   gap: 0.5rem;
 }
 
+.reader-library-title svg,
+.reader-icon-btn svg {
+  display: block;
+  flex-shrink: 0;
+}
+
 .reader-library-title h1 {
   margin: 0;
   font-size: 1.05rem;
