@@ -16,18 +16,226 @@
   border-bottom: 1px solid var(--pix-border, #e5e7eb);
 }
 
-.graph-activity-head h1 {
+.graph-activity-head h1,
+.graph-example h2 {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 650;
 }
 
-.graph-activity-body {
-  padding: 1.25rem 1.15rem;
+.graph-activity-head svg,
+.graph-toolbar svg {
+  display: block;
+  flex-shrink: 0;
 }
 
-.graph-activity-status {
-  margin: 0 0 0.5rem;
+.graph-activity-body,
+.graph-toolbar,
+.graph-create,
+.graph-error {
+  padding: 0.85rem 1.15rem;
+}
+
+.graph-toolbar,
+.graph-create-actions,
+.graph-filters,
+.graph-link-add,
+.graph-link-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.graph-toolbar {
+  border-bottom: 1px solid var(--pix-border, #e5e7eb);
+}
+
+.graph-root-current {
+  margin: 0;
+  font-weight: 650;
+}
+
+.graph-create textarea,
+.graph-field textarea,
+.graph-link-add select,
+.graph-settings input {
+  box-sizing: border-box;
+  border: 1px solid var(--pix-border, #d1d5db);
+  border-radius: 0.5rem;
+  background: var(--pix-bg-elevated, #fff);
+  color: inherit;
+  padding: 0.4rem 0.6rem;
+}
+
+.graph-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem 1.5rem;
+  max-width: 36rem;
+}
+
+.graph-settings-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.graph-settings-hint,
+.graph-settings-message,
+.graph-settings-label {
+  margin: 0;
+  font-size: 0.8125rem;
   color: var(--pix-muted, #4b5563);
+}
+
+.graph-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 16rem;
+  overflow: auto;
+}
+
+.graph-settings-list button,
+.graph-settings-row button {
+  border: 1px solid var(--pix-border, #d1d5db);
+  border-radius: 0.5rem;
+  background: var(--pix-bg-elevated, #fff);
+  color: inherit;
+  padding: 0.35rem 0.7rem;
+  text-align: left;
+}
+
+.graph-settings-list button.is-active {
+  border-color: var(--pix-accent, #2563eb);
+}
+
+.graph-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.graph-settings-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.graph-toolbar button,
+.graph-create button,
+.graph-detail button,
+.graph-filters button,
+.graph-list button {
+  border: 1px solid var(--pix-border, #d1d5db);
+  border-radius: 0.5rem;
+  background: var(--pix-bg-elevated, #fff);
+  color: inherit;
+  padding: 0.35rem 0.7rem;
+}
+
+.graph-filters button.is-active,
+.graph-list button.is-active {
+  border-color: var(--pix-accent, #2563eb);
+}
+
+.graph-create {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  border-bottom: 1px solid var(--pix-border, #e5e7eb);
+}
+
+.graph-create textarea,
+.graph-field textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.graph-layout {
+  display: grid;
+  grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+
+.graph-list,
+.graph-detail {
+  min-height: 0;
+  overflow: auto;
+  padding: 0.85rem 1.15rem;
+}
+
+.graph-list {
+  border-right: 1px solid var(--pix-border, #e5e7eb);
+}
+
+.graph-list ul,
+.graph-link-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.graph-list li + li,
+.graph-link-list li + li {
+  margin-top: 0.4rem;
+}
+
+.graph-list button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  text-align: left;
+}
+
+.graph-node-type,
+.graph-node-kicker,
+.graph-activity-status,
+.graph-primary {
+  color: var(--pix-muted, #4b5563);
+}
+
+.graph-activity-status,
+.graph-error {
+  margin: 0 0 0.5rem;
   line-height: 1.5;
+}
+
+.graph-error {
+  color: #b91c1c;
+}
+
+.graph-field,
+.graph-node {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.graph-example {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.5rem;
+}
+
+.graph-example-text {
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .graph-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .graph-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--pix-border, #e5e7eb);
+    max-height: 40%;
+  }
 }

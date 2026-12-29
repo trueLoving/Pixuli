@@ -2,6 +2,9 @@ import type { PluginUiHost } from '@pixuli/core/plugin-runtime';
 import { graphLocale } from '../locales/keys';
 import { GRAPH_ACTIVITY_VIEW_ID, graphManifest } from '../manifest';
 import { GraphActivityView } from './GraphActivityView';
+import { GraphSettingsPanel } from './GraphSettingsPanel';
+
+const SETTINGS_ID = graphManifest.id;
 
 function GraphIcon() {
   return (
@@ -33,8 +36,17 @@ export function contributeGraphUi(ui: PluginUiHost): void {
     icon: <GraphIcon />,
     component: GraphActivityView,
   });
+  ui.registerSettingsSection({
+    id: SETTINGS_ID,
+    pluginId: graphManifest.id,
+    labelKey: graphLocale('title'),
+    platforms: ['desktop', 'mobile'],
+    icon: <GraphIcon />,
+    component: GraphSettingsPanel,
+  });
 }
 
 export function unregisterGraphUi(ui: PluginUiHost): void {
   ui.unregisterActivityView(GRAPH_ACTIVITY_VIEW_ID);
+  ui.unregisterSettingsSection(SETTINGS_ID);
 }

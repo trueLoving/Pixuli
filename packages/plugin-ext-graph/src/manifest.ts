@@ -1,7 +1,7 @@
 export const graphManifest = {
   id: 'ext.graph',
-  name: '图谱',
-  version: '0.1.0',
+  name: 'Graph',
+  version: '0.2.0',
 } as const;
 
 /** Activity 视图 id（与 contribute 注册一致） */
