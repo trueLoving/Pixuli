@@ -16,14 +16,15 @@ import type { NativeImagePickers } from './nativePickers';
 import {
   getImageDimensions,
   isPreviewableMedia,
+  looksLikeImageFile,
   resolveDefaultFolder,
 } from './assetUploadUtils';
+import { getAvailableIngestSources } from './kindIngestAccept';
 import {
-  filterFilesAcceptedByRegisteredKinds,
-  getAvailableIngestSources,
-  getRegisteredKindIngestAccept,
-  getRegisteredKindIngestTypesLabel,
-} from './kindIngestAccept';
+  filesOverUploadWarnSize,
+  filterUploadableLibraryFiles,
+  LARGE_LIBRARY_UPLOAD_WARN_LABEL,
+} from './libraryUploadAccept';
 import { useAssetUploadCapture } from './useAssetUploadCapture';
 
 export interface UseAssetUploadFlowOptions {
@@ -73,11 +74,6 @@ export function useAssetUploadFlow({
     buildCaptureMetadataList,
   } = useAssetUploadCapture();
 
-  const ingestAccept = useMemo(() => getRegisteredKindIngestAccept(), []);
-  const ingestTypesLabel = useMemo(
-    () => getRegisteredKindIngestTypesLabel(),
-    [],
-  );
   /** Kind 声明 ∩ 平台能力 */
   const availableSources = useMemo(() => getAvailableIngestSources(), []);
   const nativeSourceButtons = useMemo(() => {
@@ -206,21 +202,32 @@ export function useAssetUploadFlow({
       incoming: File[],
       meta?: { description: string; tags: string[] },
     ) => {
-      const { accepted, rejected } =
-        filterFilesAcceptedByRegisteredKinds(incoming);
+      const { accepted, rejected } = filterUploadableLibraryFiles(incoming);
       if (rejected.length > 0) {
         showInfo(
-          translate('image.upload.unsupportedByKind').replace(
+          translate('image.upload.skippedHidden').replace(
             '{count}',
             String(rejected.length),
           ),
         );
       }
       if (accepted.length === 0) return;
+      const oversized = filesOverUploadWarnSize(accepted);
+      if (oversized.length > 0) {
+        showInfo(
+          translate('image.upload.largeFileWarn')
+            .replace('{count}', String(oversized.length))
+            .replace('{size}', LARGE_LIBRARY_UPLOAD_WARN_LABEL),
+        );
+      }
 
       const dimensionsMap: Record<string, { width: number; height: number }> =
         {};
       for (const file of accepted) {
+        if (!looksLikeImageFile(file)) {
+          dimensionsMap[file.name] = { width: 0, height: 0 };
+          continue;
+        }
         try {
           dimensionsMap[file.name] = await getImageDimensions(file);
         } catch {
@@ -343,11 +350,7 @@ export function useAssetUploadFlow({
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
-    accept: ingestAccept,
     multiple: true,
-    disabled: !ingestAccept,
-    noClick: !ingestAccept,
-    noDrag: !ingestAccept,
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -446,8 +449,6 @@ export function useAssetUploadFlow({
     getRootProps,
     getInputProps,
     isDragActive,
-    ingestAccept,
-    ingestTypesLabel,
     handleSubmit,
     handleMultiSubmit,
     handleCancel,

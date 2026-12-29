@@ -345,9 +345,10 @@ pluginId）后，Runtime 在 onload 前注册 schema，unload
   只告诉宿主如何接线（原地写回 vs 旁路产物）。写回本机、**不自动 push**。元数据编辑（名称/标签）仍为 App 通用能力，不走 Kind 槽。无 App 侧独立 convert 槽位。
 - 图片压缩/转换/尺寸工具与处理类型均在 `@pixuli/kind-image`（经 `kind.action` /
   `kind.image.process`；**上传流不做预压缩/裁剪**）；**core 不含**具体文件类型的处理逻辑。采集元数据（`AssetCaptureMetadata`）属资产/sidecar 契约，仍在 core。Kind
-  `manifest.ingest` 声明 upload accept 与逻辑采集来源 `preferredSources`（`file`
-  / `gallery` /
-  `camera`）；**平台能力由 App 适配器提供**，二者取交后展示入口。确认后直接入库，文案展示由 accept 推导的扩展名。
+  `manifest.ingest` 声明专用类型与逻辑采集来源 `preferredSources`（`file` /
+  `gallery` /
+  `camera`）；**平台能力由 App 适配器提供**，二者取交后展示相机/相册入口。文件选择与拖放接受任意非隐藏库内文件；无匹配 Kind 时预览降级
+  `builtin.other`。确认后直接入库。
 - `PluginApi.ui`（`PluginUiHost`）由 app 注入；官方插件在
   **onload 贡献 UI、onunload 注销**；`setEnabled(false)`
   同步卸 capability 与 UI。app 仅保留 `builtin.other`

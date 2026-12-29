@@ -144,7 +144,9 @@ Token 与连接配置仅存客户端。
 - **上传流不做处理**：选文件 → 确认 → 直接入库；裁剪/压缩等走 process 面板。
 - 位图处理类型与 Canvas 工具均在 `@pixuli/kind-image`；core **不含**
   Kind 处理逻辑。
-- Kind `manifest.ingest` 声明 upload accept；App 按已注册 Kind 与平台能力取交。
+- 添加文件：任意非隐藏库内文件可写入当前文件夹；无 Kind 命中时记为
+  `other`，预览降级下载打开。Kind `manifest.ingest`
+  声明专用类型与采集来源；相机/相册按已注册 Kind 与平台能力取交。超大文件可入库，同步到远端时可能失败。
 - core 资产中立面：`StorageProvider.listAssets/uploadAsset/...`、共享
   `utils/mime`（MIME / 默认同步扩展名）、`AssetCaptureMetadata`（sidecar）、
   `PlatformAdapter.getImageDimensions`（栅格宽高探测，失败为 0×0）。

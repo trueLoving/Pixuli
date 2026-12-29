@@ -8,6 +8,11 @@ export function isPreviewableMedia(file: File): boolean {
   return file.type.startsWith('image/') || file.type.startsWith('video/');
 }
 
+export function looksLikeImageFile(file: File): boolean {
+  if (file.type.startsWith('image/')) return true;
+  return /\.(jpe?g|png|gif|bmp|webp|svg)$/i.test(file.name);
+}
+
 export function fileTypeLabel(
   file: File,
   translate: (key: string) => string,

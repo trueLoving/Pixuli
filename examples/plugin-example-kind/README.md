@@ -78,7 +78,8 @@ export function createRuntimePlugin() {
 本示例会：
 
 1. 注册 Kind：匹配 `*.example`
-2. 声明 `ingest.accept`（`.example`），安装启用后会出现在上传可选类型中
+2. 声明
+   `ingest.accept`（`.example`），表示本 Kind 可识别该类型；库内任意非隐藏文件仍可添加，专用能力取决于插件是否贡献
 3. **不**贡献 React 预览（无匹配预览时宿主降级
    `builtin.other`）；UI 见下方「进阶」
 
