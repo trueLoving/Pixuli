@@ -1,6 +1,6 @@
 {
   "name": "@pixuli/ext-graph",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Pixuli 外部图谱插件（Desktop / Mobile；知识节点与关系，非内置）",

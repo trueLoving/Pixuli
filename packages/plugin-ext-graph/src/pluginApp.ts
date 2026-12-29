@@ -1,23 +1,27 @@
-import type { PluginAppApi } from '@pixuli/core/plugin-runtime';
+import type { PluginApi, PluginAppApi } from '@pixuli/core/plugin-runtime';
 
-/** onload 时绑定 PluginApi.app；onunload 清空（非 App 侧专用 bridge） */
-let appApi: PluginAppApi | null = null;
+/** onload 时绑定 PluginApi；onunload 清空（非 App 侧专用 bridge） */
+let pluginApi: PluginApi | null = null;
 
-export function bindGraphPluginApp(api: PluginAppApi): void {
-  appApi = api;
+export function bindGraphPluginApi(api: PluginApi): void {
+  pluginApi = api;
 }
 
-export function clearGraphPluginApp(): void {
-  appApi = null;
+export function clearGraphPluginApi(): void {
+  pluginApi = null;
 }
 
-export function getGraphPluginApp(): PluginAppApi | null {
-  return appApi;
+export function getGraphPluginApi(): PluginApi | null {
+  return pluginApi;
+}
+
+export function requireGraphPluginApi(): PluginApi {
+  if (!pluginApi) {
+    throw new Error('Graph plugin API is not bound (plugin not loaded)');
+  }
+  return pluginApi;
 }
 
 export function requireGraphPluginApp(): PluginAppApi {
-  if (!appApi) {
-    throw new Error('Graph plugin app API is not bound (plugin not loaded)');
-  }
-  return appApi;
+  return requireGraphPluginApi().app;
 }

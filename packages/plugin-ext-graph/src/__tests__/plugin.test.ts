@@ -18,6 +18,7 @@ const pluginDir = path.resolve(
 
 function runtimeFor(platform: 'web' | 'desktop' | 'mobile') {
   const views: { id: string; labelKey: string }[] = [];
+  const settings: { id: string; labelKey: string }[] = [];
   const ui = createEmptyPluginUiHost();
   ui.registerActivityView = contribution => {
     views.push({
@@ -31,13 +32,25 @@ function runtimeFor(platform: 'web' | 'desktop' | 'mobile') {
     views.splice(0, views.length, ...next);
     return next.length !== before;
   };
+  ui.registerSettingsSection = contribution => {
+    settings.push({
+      id: String(contribution.id),
+      labelKey: String(contribution.labelKey),
+    });
+  };
+  ui.unregisterSettingsSection = id => {
+    const before = settings.length;
+    const next = settings.filter(section => section.id !== id);
+    settings.splice(0, settings.length, ...next);
+    return next.length !== before;
+  };
   const runtime = createPluginRuntime({
     storage: createStoragePluginRegistry(),
     kinds: createKindPluginRegistry(),
     ui,
     platform,
   });
-  return { runtime, views };
+  return { runtime, views, settings };
 }
 
 describe('@pixuli/ext-graph', () => {
@@ -49,6 +62,7 @@ describe('@pixuli/ext-graph', () => {
     expect(manifest).toMatchObject({
       id: 'ext.graph',
       main: 'main.mjs',
+      version: '0.2.0',
       capabilities: ['feature'],
       platforms: ['desktop', 'mobile'],
     });
@@ -70,6 +84,7 @@ describe('@pixuli/ext-graph', () => {
       ok: false,
     });
     expect(web.views).toEqual([]);
+    expect(web.settings).toEqual([]);
 
     const desk = runtimeFor('desktop');
     desk.runtime.registerExternal(mod.createRuntimePlugin);
@@ -80,9 +95,13 @@ describe('@pixuli/ext-graph', () => {
     expect(desk.views).toEqual([
       { id: 'ext.graph', labelKey: 'plugin.ext.graph.title' },
     ]);
+    expect(desk.settings).toEqual([
+      { id: 'ext.graph', labelKey: 'plugin.ext.graph.title' },
+    ]);
 
     await desk.runtime.unload('ext.graph');
     expect(desk.views).toEqual([]);
+    expect(desk.settings).toEqual([]);
     expect(document.querySelectorAll('style[data-ext-graph-css]').length).toBe(
       0,
     );

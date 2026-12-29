@@ -205,7 +205,10 @@ Token 与连接配置仅存客户端。
 - 包：`@pixuli/ext-graph`（`ext.graph`；仅 Desktop /
   Mobile；第三方，安装后默认关）
 - 活动栏「图谱」由宿主挂载；节点格式、节点数据与关系展示在包内
-- 第一版试验节点：Word / Phrase / Sentence
+- 第一版试验节点：Word / Phrase / Sentence。节点写在工作区图谱目录（默认
+  `graph/`，在设置 → 图谱中更改）的 `node.md`；Word / Phrase 的例句从 Primary
+  Sentence 现读
+- 改节点只写本机，不自动 push
 
 ---
 
