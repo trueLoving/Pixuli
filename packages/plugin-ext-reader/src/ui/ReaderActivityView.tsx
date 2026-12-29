@@ -1,4 +1,3 @@
-import { BookOpen } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createWorkspacePluginSettings,
@@ -13,6 +12,7 @@ import {
 import { readerLocale } from '../locales/keys';
 import { readerManifest } from '../manifest';
 import { requireReaderPluginApp } from '../pluginApp';
+import { BookOpen } from './icons';
 import {
   DEFAULT_READER_DATA,
   bookmarksForPath,

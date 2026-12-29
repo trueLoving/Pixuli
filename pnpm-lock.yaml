@@ -292,9 +292,6 @@ importers:
 
   packages/plugin-ext-reader:
     dependencies:
-      lucide-react:
-        specifier: ^0.556.0
-        version: 0.556.0(react@19.1.0)
       pdfjs-dist:
         specifier: ^4.10.38
         version: 4.10.38

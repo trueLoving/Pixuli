@@ -1,4 +1,10 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { clampPage, formatReaderText } from '../format';
+import { flattenPdfOutline, type ReaderOutlineItem } from '../outline';
+import { openPdfFromVault } from '../pdfEngine';
+import { requireReaderPluginApp } from '../pluginApp';
+import { searchPdfText, type ReaderSearchHit } from '../search';
 import {
   Bookmark,
   BookmarkCheck,
@@ -8,13 +14,7 @@ import {
   Search,
   ZoomIn,
   ZoomOut,
-} from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { clampPage, formatReaderText } from '../format';
-import { flattenPdfOutline, type ReaderOutlineItem } from '../outline';
-import { openPdfFromVault } from '../pdfEngine';
-import { requireReaderPluginApp } from '../pluginApp';
-import { searchPdfText, type ReaderSearchHit } from '../search';
+} from './icons';
 import { PdfLazyPage } from './PdfPageCanvas';
 
 type Panel = 'outline' | 'search' | 'bookmarks' | null;

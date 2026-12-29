@@ -1,6 +1,6 @@
 {
   "name": "@pixuli/ext-reader",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Pixuli 外部阅读插件（Desktop / Mobile；自带 pdfjs，非内置）",
@@ -13,7 +13,6 @@
     "pack:plugin": "pnpm build:plugin && node ../../app/tooling/scripts/pack-pixuli-plugin.mjs ./plugin"
   },
   "dependencies": {
-    "lucide-react": "^0.556.0",
     "pdfjs-dist": "^4.10.38"
   },
   "devDependencies": {
