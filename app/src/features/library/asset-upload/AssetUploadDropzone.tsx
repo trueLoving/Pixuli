@@ -7,9 +7,6 @@ export interface AssetUploadDropzoneProps {
   getRootProps: <T extends DropzoneRootProps>(props?: T) => T;
   getInputProps: <T extends DropzoneInputProps>(props?: T) => T;
   isDragActive: boolean;
-  ingestEnabled: boolean;
-  /** 由 Kind ingest.accept 推导，如 `JPG · PNG · PDF` */
-  ingestTypesLabel?: string;
   showCamera?: boolean;
   showGallery?: boolean;
   translate: (key: string) => string;
@@ -20,8 +17,6 @@ export const AssetUploadDropzone: React.FC<AssetUploadDropzoneProps> = ({
   getRootProps,
   getInputProps,
   isDragActive,
-  ingestEnabled,
-  ingestTypesLabel = '',
   showCamera = false,
   showGallery = false,
   translate,
@@ -29,9 +24,7 @@ export const AssetUploadDropzone: React.FC<AssetUploadDropzoneProps> = ({
 }) => (
   <div
     {...getRootProps()}
-    className={`asset-upload-dropzone${isDragActive ? ' is-active' : ''}${
-      ingestEnabled ? '' : ' is-disabled'
-    }`}
+    className={`asset-upload-dropzone${isDragActive ? ' is-active' : ''}`}
   >
     <input {...getInputProps({})} />
     <div className="asset-upload-content">
@@ -40,21 +33,14 @@ export const AssetUploadDropzone: React.FC<AssetUploadDropzoneProps> = ({
       </div>
       <div className="asset-upload-copy">
         <p className="asset-upload-text">
-          {!ingestEnabled
-            ? translate('image.upload.noKindIngest')
-            : isDragActive
-              ? translate('image.upload.dragActive')
-              : translate('image.upload.dragInactive')}
+          {isDragActive
+            ? translate('image.upload.dragActive')
+            : translate('image.upload.dragInactive')}
         </p>
-        {ingestEnabled && ingestTypesLabel ? (
-          <p className="asset-upload-description">
-            {translate('image.upload.supportedFormats').replace(
-              '{types}',
-              ingestTypesLabel,
-            )}
-          </p>
-        ) : null}
-        {ingestEnabled && (showCamera || showGallery) ? (
+        <p className="asset-upload-description">
+          {translate('image.upload.supportedFormats')}
+        </p>
+        {showCamera || showGallery ? (
           <div className="asset-upload-native-actions">
             {showCamera ? (
               <button

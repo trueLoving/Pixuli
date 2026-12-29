@@ -65,8 +65,6 @@ const AssetUpload: React.FC<AssetUploadProps> = props => {
           getRootProps={flow.getRootProps}
           getInputProps={flow.getInputProps}
           isDragActive={flow.isDragActive}
-          ingestEnabled={Boolean(flow.ingestAccept)}
-          ingestTypesLabel={flow.ingestTypesLabel}
           showCamera={Boolean(flow.nativeSourceButtons?.camera)}
           showGallery={Boolean(flow.nativeSourceButtons?.gallery)}
           translate={flow.translate}

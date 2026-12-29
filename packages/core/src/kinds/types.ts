@@ -10,11 +10,12 @@ import type { AssetKind } from '../types';
 export type KindIngestSource = 'file' | 'gallery' | 'camera';
 
 /**
- * Kind 入库 accept：驱动 upload 文件选择；无 `ingest` 则不可经上传入口选入。
+ * Kind 专用类型与采集入口。App 的文件选择/拖放接受任意库内文件；
+ * `accept` 描述本 Kind 可识别的类型，相机/相册仍按 preferredSources 与平台取交。
  * 处理（裁剪/压缩等）走 `kind.action`（panel: process），不在上传流内。
  */
 export interface KindIngestSpec {
-  /** react-dropzone / `<input accept>`：mime → 扩展名（含点，如 `.jpg`） */
+  /** 本 Kind 识别的 mime → 扩展名（含点，如 `.jpg`） */
   accept: Record<string, string[]>;
   /**
    * 本 Kind 声明支持的采集来源（必填语义：缺省视为仅 `file`）。
@@ -29,7 +30,7 @@ export interface KindPluginManifest {
   name: string;
   version: string;
   kind: AssetKind;
-  /** 入库类型与入口偏好；缺省表示不参与 upload accept */
+  /** 专用类型与采集入口偏好；缺省表示不贡献专用类型 */
   ingest?: KindIngestSpec;
   capabilities: {
     preview: boolean;

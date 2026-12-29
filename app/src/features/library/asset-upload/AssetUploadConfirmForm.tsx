@@ -1,10 +1,9 @@
-import { Image as ImageIcon, Upload, X } from 'lucide-react';
+import { File as FileIcon, Upload, X } from 'lucide-react';
 import React, { RefObject } from 'react';
 import type {
   MultiAssetUploadData,
   WebAssetUploadData,
 } from '@pixuli/core/types';
-import { getRegisteredKindIngestInputAttr } from './kindIngestAccept';
 import {
   fileTypeLabel,
   formatByteSize,
@@ -51,7 +50,6 @@ export const AssetUploadConfirmForm: React.FC<AssetUploadConfirmFormProps> = ({
   onFieldChange,
 }) => {
   const addMoreRef = React.useRef<HTMLInputElement>(null);
-  const acceptAttr = getRegisteredKindIngestInputAttr();
 
   return (
     <div className="asset-upload-form-container">
@@ -80,7 +78,6 @@ export const AssetUploadConfirmForm: React.FC<AssetUploadConfirmFormProps> = ({
               type="button"
               className="asset-upload-add-more"
               onClick={() => addMoreRef.current?.click()}
-              disabled={!acceptAttr}
             >
               {translate('image.upload.addMore')}
             </button>
@@ -89,7 +86,6 @@ export const AssetUploadConfirmForm: React.FC<AssetUploadConfirmFormProps> = ({
               type="file"
               multiple
               hidden
-              accept={acceptAttr}
               onChange={event => {
                 const picked = event.target.files
                   ? Array.from(event.target.files)
@@ -129,7 +125,7 @@ export const AssetUploadConfirmForm: React.FC<AssetUploadConfirmFormProps> = ({
                       preload="metadata"
                     />
                   ) : (
-                    <ImageIcon className="asset-upload-file-icon" />
+                    <FileIcon className="asset-upload-file-icon" />
                   )}
                   <div className="asset-upload-file-info">
                     <p className="asset-upload-file-name">{file.name}</p>

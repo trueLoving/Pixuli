@@ -1,6 +1,6 @@
 import type { KindIngestSource, KindPluginManifest } from './types';
 
-/** 合并已注册 Kind 的 ingest.accept；无任何 ingest 时返回 `undefined`（禁止选文件） */
+/** 合并已注册 Kind 的 ingest.accept；无任何 ingest 时返回 `undefined` */
 export function mergeKindIngestAccept(
   manifests: readonly KindPluginManifest[],
 ): Record<string, string[]> | undefined {

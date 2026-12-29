@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  filterFilesAcceptedByRegisteredKinds,
   getAvailableIngestSources,
   getRegisteredKindIngestAccept,
   getRegisteredKindIngestTypesLabel,
@@ -47,18 +46,5 @@ describe('kindIngestAccept (app)', () => {
     expect(
       resolveAvailableIngestSources(['file', 'gallery', 'camera']),
     ).toEqual(['file']);
-  });
-
-  it('filters files by kind match', () => {
-    const { accepted, rejected } = filterFilesAcceptedByRegisteredKinds([
-      new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
-      new File(['x'], 'notes.bin', { type: 'application/octet-stream' }),
-      new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
-    ]);
-    expect(accepted.map(file => file.name).sort()).toEqual([
-      'a.jpg',
-      'doc.pdf',
-    ]);
-    expect(rejected.map(file => file.name)).toEqual(['notes.bin']);
   });
 });
