@@ -216,11 +216,8 @@ export async function applySyncPull(
 
     if (item.action === 'delete') {
       if (existing && !existing.deletedAt) {
-        if (overwriteLocal) {
-          await vault.removeEntry(existing.relativePath);
-        } else {
-          await vault.softDelete(existing.relativePath);
-        }
+        // 远端已删：直接去掉本机副本，避免再标 pending-push 回推删除
+        await vault.removeEntry(existing.relativePath);
         pulled += 1;
       }
       continue;
