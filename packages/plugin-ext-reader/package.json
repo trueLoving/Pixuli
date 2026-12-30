@@ -1,6 +1,6 @@
 {
   "name": "@pixuli/ext-reader",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "Pixuli 外部阅读插件（Desktop / Mobile；自带 pdfjs，非内置）",

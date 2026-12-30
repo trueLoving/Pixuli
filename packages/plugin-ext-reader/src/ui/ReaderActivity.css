@@ -28,10 +28,12 @@
   gap: 0.5rem;
 }
 
-.reader-library-title svg,
-.reader-icon-btn svg {
+.reader-library-title svg {
   display: block;
   flex-shrink: 0;
+  overflow: visible;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .reader-library-title h1 {
@@ -143,6 +145,7 @@
 
 .reader-icon-btn,
 .reader-text-btn {
+  box-sizing: border-box;
   border: 0;
   border-radius: 0.45rem;
   background: transparent;
@@ -154,8 +157,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
   width: 2rem;
   height: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  overflow: visible;
+  line-height: 0;
+  font-size: 1rem;
+}
+
+.reader-icon-btn svg {
+  display: block;
+  flex-shrink: 0;
+  overflow: visible;
+  width: 1rem;
+  height: 1rem;
 }
 
 .reader-text-btn {
