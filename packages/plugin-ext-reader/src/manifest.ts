@@ -1,7 +1,7 @@
 export const readerManifest = {
   id: 'ext.reader',
   name: 'Reader',
-  version: '0.1.1',
+  version: '0.1.2',
 } as const;
 
 /** Activity 视图 id（与 contribute 注册一致） */
