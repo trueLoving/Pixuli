@@ -437,6 +437,146 @@ describe('createSyncEngine', () => {
     expect(await vault.list({ includeDeleted: true })).toHaveLength(1);
   });
 
+  it('pull removes a previously synced file that disappeared from the remote folder', async () => {
+    const adapter = new MemoryWorkspaceAdapter('mobile');
+    await adapter.pickRoot();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+    adapter.seedFile(
+      'notes/gone.md',
+      new TextEncoder().encode('deleted remotely'),
+    );
+    await vault.importFile('notes/gone.md', 'notes/gone.md', {
+      name: 'gone.md',
+      mimeType: 'text/markdown',
+      syncState: 'synced',
+      remotePath: 'notes/gone.md',
+      bindingId: 'binding-1',
+    });
+    await vault.importFile(new Uint8Array([1]), 'notes/local-only.md', {
+      name: 'local-only.md',
+      mimeType: 'text/markdown',
+      syncState: 'local-only',
+    });
+    await vault.importFile(new Uint8Array([2]), 'notes/keep.md', {
+      name: 'keep.md',
+      mimeType: 'text/markdown',
+      syncState: 'synced',
+      remotePath: 'notes/keep.md',
+      bindingId: 'binding-1',
+    });
+    const remoteBytes = new TextEncoder().encode('keep');
+    const tree = {
+      version: 1 as const,
+      revision: 'tree-after-delete',
+      updatedAt: '2026-01-06T00:00:00.000Z',
+      folders: {
+        '': { revision: 'r0', updatedAt: '2026-01-06T00:00:00.000Z' },
+        notes: { revision: 'r-notes-2', updatedAt: '2026-01-06T00:00:00.000Z' },
+      },
+    };
+    const provider = createMockSyncProvider({
+      readSyncTree: async () => tree,
+      syncPull: async options => {
+        if (options?.pathPrefix === 'notes') {
+          return {
+            items: [
+              {
+                remotePath: 'notes/keep.md',
+                action: 'update' as const,
+                metadata: {
+                  name: 'keep.md',
+                  updatedAt: '2026-01-01T00:00:00.000Z',
+                  url: 'https://example.test/notes/keep.md',
+                },
+              },
+            ],
+            folderKeys: [],
+          };
+        }
+        return { items: [], folderKeys: ['notes'] };
+      },
+      downloadRemoteFile: async () => remoteBytes,
+    });
+    const engine = createSyncEngine({
+      vault,
+      getBindings: () => [{ bindingId: 'binding-1', provider }],
+    });
+    const { updateBindingSyncState } = await import('../syncPersistence');
+    await updateBindingSyncState(adapter, 'binding-1', {
+      treeRevision: 'tree-before-delete',
+      cursor: 'tree-before-delete',
+      lastSyncAt: '2026-01-01T00:00:00.000Z',
+      folders: {
+        '': { revision: 'r0', dirty: false },
+        notes: { revision: 'r-notes-1', dirty: false },
+      },
+    });
+
+    const result = await engine.run({
+      direction: 'pull',
+      pullMode: 'all-dirty',
+    });
+    expect(result.errors).toEqual([]);
+    expect(await vault.getByPath('notes/gone.md')).toBeNull();
+    expect(await adapter.exists('notes/gone.md')).toBe(false);
+    expect((await vault.getByPath('notes/keep.md'))?.syncState).toBe('synced');
+    expect((await vault.getByPath('notes/local-only.md'))?.syncState).toBe(
+      'local-only',
+    );
+    expect((await engine.getStatus('binding-1')).pendingPush).toBe(1);
+  });
+
+  it('pull removes a previously synced folder that disappeared from the remote tree', async () => {
+    const adapter = new MemoryWorkspaceAdapter('mobile');
+    await adapter.pickRoot();
+    const vault = createLocalVault(adapter);
+    await vault.open();
+    adapter.seedFile('gone/a.md', new TextEncoder().encode('gone'));
+    await vault.importFile('gone/a.md', 'gone/a.md', {
+      name: 'a.md',
+      mimeType: 'text/markdown',
+      syncState: 'synced',
+      remotePath: 'gone/a.md',
+      bindingId: 'binding-1',
+    });
+    const tree = {
+      version: 1 as const,
+      revision: 'tree-after-folder-delete',
+      updatedAt: '2026-01-07T00:00:00.000Z',
+      folders: {
+        '': { revision: 'r-root-2', updatedAt: '2026-01-07T00:00:00.000Z' },
+      },
+    };
+    const provider = createMockSyncProvider({
+      readSyncTree: async () => tree,
+      syncPull: async () => ({ items: [], folderKeys: [] }),
+    });
+    const engine = createSyncEngine({
+      vault,
+      getBindings: () => [{ bindingId: 'binding-1', provider }],
+    });
+    const { updateBindingSyncState } = await import('../syncPersistence');
+    await updateBindingSyncState(adapter, 'binding-1', {
+      treeRevision: 'tree-before-folder-delete',
+      cursor: 'tree-before-folder-delete',
+      lastSyncAt: '2026-01-01T00:00:00.000Z',
+      folders: {
+        '': { revision: 'r-root-1', dirty: false },
+        gone: { revision: 'r-gone-1', dirty: false },
+      },
+    });
+
+    const result = await engine.run({
+      direction: 'pull',
+      pullMode: 'all-dirty',
+    });
+    expect(result.errors).toEqual([]);
+    expect(await vault.getByPath('gone/a.md')).toBeNull();
+    expect(await vault.listFolders()).not.toContain('gone');
+    expect((await engine.getStatus('binding-1')).pendingPush).toBe(0);
+  });
+
   it('run push removes tombstone after successful remote delete', async () => {
     const { engine, vault, syncPush } = await createTestContext();
     await vault.importFile(new Uint8Array([1]), 'images/old.png', {

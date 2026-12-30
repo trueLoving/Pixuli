@@ -138,12 +138,29 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
     provider: StorageProvider & StorageProviderSync,
     folderKey: string,
     remoteRevision: string | null,
-    layerOptions?: { overwriteLocal?: boolean; ignorePatterns?: string[] },
+    layerOptions?: {
+      overwriteLocal?: boolean;
+      ignorePatterns?: string[];
+      remoteFolders?: Record<string, unknown>;
+    },
   ): Promise<{
     pulled: number;
     conflicts: SyncRunResult['conflicts'];
     remotePaths: string[];
   }> {
+    if (
+      folderKey &&
+      layerOptions?.remoteFolders &&
+      !layerOptions.remoteFolders[folderKey]
+    ) {
+      const pulled = await removeRemoteDeletedFolder({
+        vault,
+        bindingId: binding.bindingId,
+        folderKey,
+        ignorePatterns: layerOptions.ignorePatterns,
+      });
+      return { pulled, conflicts: [], remotePaths: [] };
+    }
     const pullResult = await provider.syncPull({
       pathPrefix: folderKey,
       shallow: true,
@@ -163,6 +180,19 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
         ignorePatterns: layerOptions?.ignorePatterns,
       },
     );
+    const remotePaths = pullResult.items
+      .filter(item => item.action !== 'delete')
+      .map(item => resolveLocalPathForPull(item.remotePath));
+    applied.pulled += await removeRemoteMissingFromLayer({
+      vault,
+      bindingId: binding.bindingId,
+      folderKey,
+      remotePaths: new Set(remotePaths),
+      remoteFolderKeys: new Set(
+        (pullResult.folderKeys ?? []).map(normalizeFolderKey),
+      ),
+      ignorePatterns: layerOptions?.ignorePatterns,
+    });
     const stampRevision = remoteRevision ?? pullResult.nextCursor ?? nowIso();
     await clearFolderDirty(
       vault.adapter,
@@ -185,9 +215,6 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
         unmarkedChildren,
       );
     }
-    const remotePaths = pullResult.items
-      .filter(item => item.action !== 'delete')
-      .map(item => resolveLocalPathForPull(item.remotePath));
     return { ...applied, remotePaths };
   }
 
@@ -228,6 +255,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       const folderRev = remoteTree.folders[key]?.revision ?? null;
       const applied = await pullFolderLayer(binding, provider, key, folderRev, {
         ignorePatterns,
+        remoteFolders: remoteTree.folders,
       });
       result.pulled += applied.pulled;
       result.conflicts.push(...applied.conflicts);
@@ -348,7 +376,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
         provider,
         immediateKey,
         folderRev,
-        { ignorePatterns },
+        { ignorePatterns, remoteFolders: remoteTree.folders },
       );
       result.pulled += applied.pulled;
       result.conflicts.push(...applied.conflicts);
@@ -711,7 +739,7 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
           provider,
           folderKey,
           folderRev,
-          { ignorePatterns },
+          { ignorePatterns, remoteFolders: remoteTree?.folders },
         );
         result.pulled += applied.pulled;
         result.conflicts.push(...applied.conflicts);
@@ -1016,7 +1044,11 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
               provider,
               key,
               folderRev,
-              { overwriteLocal: true, ignorePatterns },
+              {
+                overwriteLocal: true,
+                ignorePatterns,
+                remoteFolders: remoteTree.folders,
+              },
             );
             result.pulled += applied.pulled;
             result.conflicts.push(...applied.conflicts);
@@ -1098,6 +1130,187 @@ export function createSyncEngine(options: CreateSyncEngineOptions): SyncEngine {
       return result;
     },
   };
+}
+
+function isRemoteBackedEntry(
+  entry: LocalAssetIndexEntry,
+  bindingId: string,
+): boolean {
+  if (entry.deletedAt) {
+    return false;
+  }
+  if (entry.bindingId && entry.bindingId !== bindingId) {
+    return false;
+  }
+  if (entry.remotePath) {
+    return true;
+  }
+  return entry.syncState === 'synced' && entry.bindingId === bindingId;
+}
+
+function isDirectChildFolder(parentKey: string, folderKey: string): boolean {
+  const parent = normalizeFolderKey(parentKey);
+  const key = normalizeFolderKey(folderKey);
+  if (!key || key === parent) {
+    return false;
+  }
+  if (!parent) {
+    return !key.includes('/');
+  }
+  if (!key.startsWith(`${parent}/`)) {
+    return false;
+  }
+  return !key.slice(parent.length + 1).includes('/');
+}
+
+async function dropFolderStamps(
+  vault: LocalVault,
+  bindingId: string,
+  folderKeys: string[],
+): Promise<void> {
+  if (folderKeys.length === 0) {
+    return;
+  }
+  const state = await getBindingSyncState(vault.adapter, bindingId);
+  const folders = { ...state.folders };
+  let changed = false;
+  for (const raw of folderKeys) {
+    const key = normalizeFolderKey(raw);
+    if (!key) {
+      continue;
+    }
+    for (const stampKey of Object.keys(folders)) {
+      if (stampKey === key || stampKey.startsWith(`${key}/`)) {
+        delete folders[stampKey];
+        changed = true;
+      }
+    }
+  }
+  if (changed) {
+    await updateBindingSyncState(vault.adapter, bindingId, { folders });
+  }
+}
+
+/** 浅层列举是该层的完整快照：远端已消失的已同步文件/文件夹要从本机去掉 */
+async function removeRemoteMissingFromLayer(options: {
+  vault: LocalVault;
+  bindingId: string;
+  folderKey: string;
+  remotePaths: Set<string>;
+  remoteFolderKeys: Set<string>;
+  ignorePatterns?: string[];
+}): Promise<number> {
+  const {
+    vault,
+    bindingId,
+    folderKey,
+    remotePaths,
+    remoteFolderKeys,
+    ignorePatterns = [],
+  } = options;
+  let removed = 0;
+  const localFiles = await vault.list({
+    pathPrefix: folderKey,
+    shallow: true,
+  });
+  for (const entry of localFiles) {
+    if (!isRemoteBackedEntry(entry, bindingId)) {
+      continue;
+    }
+    if (isUserSyncIgnored(entry.relativePath, ignorePatterns)) {
+      continue;
+    }
+    const remoteLocal = entry.remotePath
+      ? resolveLocalPathForPull(entry.remotePath)
+      : entry.relativePath;
+    if (remotePaths.has(entry.relativePath) || remotePaths.has(remoteLocal)) {
+      continue;
+    }
+    await vault.removeEntry(entry.relativePath);
+    removed += 1;
+  }
+
+  const localFolderKeys = collectAllowedFolderKeys(
+    await vault.listFolders(),
+    (await vault.list()).map(entry => entry.relativePath),
+  );
+  const state = await getBindingSyncState(vault.adapter, bindingId);
+  const removedFolders: string[] = [];
+  for (const key of [...localFolderKeys].sort()) {
+    if (!isDirectChildFolder(folderKey, key)) {
+      continue;
+    }
+    if (remoteFolderKeys.has(key)) {
+      continue;
+    }
+    const descendants = await vault.list({ pathPrefix: key });
+    const remoteBacked = descendants.filter(entry =>
+      isRemoteBackedEntry(entry, bindingId),
+    );
+    const stamp = state.folders[key];
+    if (!stamp?.revision && remoteBacked.length === 0) {
+      continue;
+    }
+    for (const entry of remoteBacked) {
+      if (isUserSyncIgnored(entry.relativePath, ignorePatterns)) {
+        continue;
+      }
+      await vault.removeEntry(entry.relativePath);
+      removed += 1;
+    }
+    const remainingFiles = await vault.list({ pathPrefix: key });
+    if (remainingFiles.length === 0) {
+      const nested = (await vault.listFolders())
+        .filter(folder => folder === key || folder.startsWith(`${key}/`))
+        .sort((a, b) => b.length - a.length);
+      for (const folder of nested) {
+        const leftover = await vault.list({ pathPrefix: folder });
+        if (leftover.length === 0) {
+          await vault.deleteFolder(folder);
+        }
+      }
+    }
+    removedFolders.push(key);
+  }
+  await dropFolderStamps(vault, bindingId, removedFolders);
+  return removed;
+}
+
+async function removeRemoteDeletedFolder(options: {
+  vault: LocalVault;
+  bindingId: string;
+  folderKey: string;
+  ignorePatterns?: string[];
+}): Promise<number> {
+  const { vault, bindingId, folderKey, ignorePatterns = [] } = options;
+  let removed = 0;
+  const descendants = await vault.list({ pathPrefix: folderKey });
+  for (const entry of descendants) {
+    if (!isRemoteBackedEntry(entry, bindingId)) {
+      continue;
+    }
+    if (isUserSyncIgnored(entry.relativePath, ignorePatterns)) {
+      continue;
+    }
+    await vault.removeEntry(entry.relativePath);
+    removed += 1;
+  }
+  const remainingFiles = await vault.list({ pathPrefix: folderKey });
+  if (remainingFiles.length === 0) {
+    const nested = (await vault.listFolders())
+      .filter(
+        folder => folder === folderKey || folder.startsWith(`${folderKey}/`),
+      )
+      .sort((a, b) => b.length - a.length);
+    for (const folder of nested) {
+      const leftover = await vault.list({ pathPrefix: folder });
+      if (leftover.length === 0) {
+        await vault.deleteFolder(folder);
+      }
+    }
+  }
+  await dropFolderStamps(vault, bindingId, [folderKey]);
+  return removed;
 }
 
 /** 本机同步过、但已被删除的文件夹（需从远端树移除） */

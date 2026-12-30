@@ -164,6 +164,17 @@ export function listDirtyFolderKeys(
       dirty.add(key);
     }
   }
+  if (!treeMatches) {
+    for (const [key, local] of Object.entries(localFolders)) {
+      const normalized = normalizeFolderKey(key);
+      if (!normalized || remote.folders[normalized]) {
+        continue;
+      }
+      if (local.revision || local.dirty) {
+        dirty.add(normalized);
+      }
+    }
+  }
   for (const key of missingAncestorKeys(remote, localFolders)) {
     dirty.add(key);
   }

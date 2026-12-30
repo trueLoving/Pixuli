@@ -105,6 +105,20 @@ describe('syncTree', () => {
     ]);
   });
 
+  it('marks a previously synced folder dirty after it disappears remotely', () => {
+    const remote = buildSyncTreeFromPaths(['keep/b.jpg'], [], 'rev-after');
+    const dirty = listDirtyFolderKeys(
+      remote,
+      {
+        '': { revision: 'rev-before' },
+        keep: { revision: 'rev-before' },
+        gone: { revision: 'rev-before' },
+      },
+      'rev-before',
+    );
+    expect(dirty).toContain('gone');
+  });
+
   it('marks a missing ancestor dirty so the parent layer can be listed', () => {
     const remote = buildSyncTreeFromPaths(
       ['images/trip/a.jpg'],
