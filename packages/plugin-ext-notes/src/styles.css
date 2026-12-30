@@ -69,6 +69,7 @@
 
 .ext-notes-folder-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
@@ -288,6 +289,14 @@
 
 .ext-notes-tree-row--dir:hover {
   color: var(--pix-fg, #111);
+}
+
+.ext-notes-tree-row--file.ext-notes-tree-row--checked {
+  background: color-mix(
+    in srgb,
+    var(--pix-accent, #4f46e5) 10%,
+    var(--pix-bg, #fff)
+  );
 }
 
 .ext-notes-tree-row--file.ext-notes-tree-row--active,
@@ -761,6 +770,13 @@
   white-space: nowrap;
 }
 
+.ext-notes-sheet-label {
+  margin: 0;
+  padding: 0.15rem 0.9rem 0.2rem;
+  font-size: 0.75rem;
+  color: var(--pix-fg-muted, #6b7280);
+}
+
 .ext-notes-sheet-field {
   flex: 0 0 auto;
   display: flex;
@@ -774,7 +790,8 @@
   color: var(--pix-fg-muted, #6b7280);
 }
 
-.ext-notes-sheet-field input {
+.ext-notes-sheet-field input,
+.ext-notes-sheet-field select {
   font: inherit;
   font-size: 0.875rem;
   color: inherit;
@@ -784,6 +801,29 @@
   padding: 0.55rem 0.65rem;
   min-height: 2.5rem;
   box-sizing: border-box;
+}
+
+.ext-notes-select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--pix-border, #e5e7eb);
+}
+
+.ext-notes-select-count {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--pix-fg-muted, #6b7280);
+}
+
+.ext-notes-tree-check {
+  flex: 0 0 auto;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin: 0;
 }
 
 .ext-notes-sheet-target {

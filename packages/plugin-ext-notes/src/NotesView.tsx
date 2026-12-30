@@ -10,6 +10,10 @@ import {
 } from 'react';
 import { ConfirmSheet } from './ConfirmSheet';
 import { CreateNoteSheet } from './CreateNoteSheet';
+import {
+  MergeNotesSheet,
+  type MergeNotesSheetConfirm,
+} from './MergeNotesSheet';
 import { NoteActionsSheet } from './NoteActionsSheet';
 import {
   NoteConflictSheet,
@@ -72,6 +76,11 @@ import {
   setNoteSearchCache,
 } from './notesSearchCache';
 import { resolveNotesWorkspaceRoot, subscribeNotesRoot } from './notesRoot';
+import {
+  collectMergeSources,
+  mergeNotesToFile,
+  mergeOutputPath,
+} from './notesMerge';
 import { saveNoteSnapshot, type NoteSaveSnapshot } from './notesSave';
 import type { PluginApi } from '@pixuli/core/plugin-runtime';
 import type { LocalVault } from '@pixuli/core/vault';
@@ -363,8 +372,11 @@ function TreeNode({
   selected,
   expanded,
   bookmarked,
+  selectMode,
+  checkedPaths,
   onToggle,
   onOpen,
+  onToggleSelect,
   onToggleBookmark,
   onCopy,
   onMove,
@@ -377,8 +389,11 @@ function TreeNode({
   selected: string | null;
   expanded: Set<string>;
   bookmarked: Set<string>;
+  selectMode?: boolean;
+  checkedPaths?: Set<string>;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
+  onToggleSelect?: (path: string) => void;
   onToggleBookmark: (path: string) => void;
   onCopy: (path: string) => void;
   onMove: (path: string) => void;
@@ -393,6 +408,7 @@ function TreeNode({
   if (node.type === 'file') {
     const active = node.path === selected;
     const starred = bookmarked.has(node.path);
+    const checked = Boolean(checkedPaths?.has(node.path));
     return (
       <li>
         <div
@@ -400,6 +416,7 @@ function TreeNode({
             'ext-notes-tree-row',
             'ext-notes-tree-row--file',
             active ? 'ext-notes-tree-row--active' : '',
+            checked ? 'ext-notes-tree-row--checked' : '',
           ]
             .filter(Boolean)
             .join(' ')}
@@ -409,25 +426,41 @@ function TreeNode({
             type="button"
             className="ext-notes-tree-main"
             aria-current={active ? 'true' : undefined}
-            onPointerDown={longPress.onPointerDown}
-            onPointerMove={longPress.onPointerMove}
-            onPointerUp={longPress.onPointerUp}
-            onPointerCancel={longPress.onPointerCancel}
-            onPointerLeave={longPress.onPointerLeave}
-            onContextMenu={longPress.onContextMenu}
-            onTouchEnd={longPress.onTouchEnd}
+            aria-pressed={selectMode ? checked : undefined}
+            onPointerDown={selectMode ? undefined : longPress.onPointerDown}
+            onPointerMove={selectMode ? undefined : longPress.onPointerMove}
+            onPointerUp={selectMode ? undefined : longPress.onPointerUp}
+            onPointerCancel={selectMode ? undefined : longPress.onPointerCancel}
+            onPointerLeave={selectMode ? undefined : longPress.onPointerLeave}
+            onContextMenu={selectMode ? undefined : longPress.onContextMenu}
+            onTouchEnd={selectMode ? undefined : longPress.onTouchEnd}
             onClick={event => {
-              if (longPress.consumeClick(event)) return;
+              if (!selectMode && longPress.consumeClick(event)) return;
+              if (selectMode) {
+                onToggleSelect?.(node.path);
+                return;
+              }
               onOpen(node.path);
             }}
           >
-            <span className="ext-notes-tree-toggle" aria-hidden="true" />
+            {selectMode ? (
+              <input
+                className="ext-notes-tree-check"
+                type="checkbox"
+                checked={checked}
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+              />
+            ) : (
+              <span className="ext-notes-tree-toggle" aria-hidden="true" />
+            )}
             <FileIcon />
             <span className="ext-notes-tree-label" title={node.name}>
               {node.name}
             </span>
           </button>
-          {onMore ? (
+          {selectMode ? null : onMore ? (
             <button
               type="button"
               className="ext-notes-tree-action ext-notes-tree-action--more"
@@ -542,8 +575,11 @@ function TreeNode({
               selected={selected}
               expanded={expanded}
               bookmarked={bookmarked}
+              selectMode={selectMode}
+              checkedPaths={checkedPaths}
               onToggle={onToggle}
               onOpen={onOpen}
+              onToggleSelect={onToggleSelect}
               onToggleBookmark={onToggleBookmark}
               onCopy={onCopy}
               onMove={onMove}
@@ -629,7 +665,13 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   const [folderSheetInitial, setFolderSheetInitial] = useState('');
   const [copySourcePath, setCopySourcePath] = useState<string | null>(null);
   const [moveSourcePath, setMoveSourcePath] = useState<string | null>(null);
-  const [deletePath, setDeletePath] = useState<string | null>(null);
+  const [deletePaths, setDeletePaths] = useState<string[] | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [checkedPaths, setCheckedPaths] = useState<Set<string>>(new Set());
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [mergeSourceInitial, setMergeSourceInitial] = useState('');
+  const [mergeOverwrite, setMergeOverwrite] =
+    useState<MergeNotesSheetConfirm | null>(null);
   const [saveState, setSaveState] = useState<{
     status: 'idle' | 'saving' | 'saved' | 'failed';
     error?: string;
@@ -643,16 +685,18 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   );
   const [deletedNotes, setDeletedNotes] = useState<
     {
-      path: string;
-      name: string;
-      data: Uint8Array;
-      entry: LocalAssetIndexEntry;
-      bookmarked: boolean;
-      wasSelected: boolean;
+      items: {
+        path: string;
+        name: string;
+        data: Uint8Array;
+        entry: LocalAssetIndexEntry;
+        bookmarked: boolean;
+        wasSelected: boolean;
+        restored: boolean;
+      }[];
       vault: LocalVault;
       sync: SyncEngine;
       workspace: string | null;
-      restored: boolean;
     }[]
   >([]);
   const undoBusyRef = useRef(false);
@@ -997,7 +1041,9 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       setFolderSheet(null);
       setCopySourcePath(null);
       setMoveSourcePath(null);
-      setDeletePath(null);
+      setDeletePaths(null);
+      setSelectMode(false);
+      setCheckedPaths(new Set());
       setActionsPath(null);
       setSearchQuery('');
       setSearchContents({});
@@ -1432,7 +1478,11 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     setFolderSheet(null);
     setCopySourcePath(null);
     setMoveSourcePath(null);
-    setDeletePath(null);
+    setDeletePaths(null);
+    setSelectMode(false);
+    setCheckedPaths(new Set());
+    setMergeOpen(false);
+    setMergeOverwrite(null);
     setActionsPath(null);
     setSearchQuery('');
     setSearchStatus(null);
@@ -1460,6 +1510,63 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
       }),
     );
     setFolderSheet('create');
+  }
+
+  function requestMerge() {
+    if (busy) return;
+    const source = defaultCreateFolder({
+      notesRoot: root,
+      selectedPath: selected,
+      preferredFolder,
+      folderPaths: folders,
+    });
+    setMergeSourceInitial(source);
+    setMergeOpen(true);
+  }
+
+  async function runMerge(payload: MergeNotesSheetConfirm, overwrite = false) {
+    const sources = collectMergeSources(
+      mdPaths,
+      payload.sourceFolder,
+      payload.month,
+    );
+    if (sources.length === 0) {
+      setMessage(t(textKey('mergeEmpty')));
+      return;
+    }
+    const outputPath = mergeOutputPath(payload.targetFolder, payload.title);
+    const existingEntry = await api.app.getVault().getByPath(outputPath);
+    const existing = Boolean(existingEntry && !existingEntry.deletedAt);
+    if (existing && !overwrite) {
+      setMergeOverwrite(payload);
+      return;
+    }
+    if (dirty) {
+      const saved = await flushSave();
+      if (!saved) return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const result = await mergeNotesToFile({
+        vault: api.app.getVault(),
+        sources,
+        outputPath,
+        overwrite: existing,
+      });
+      await api.app.loadAssets();
+      setMergeOpen(false);
+      setMergeOverwrite(null);
+      await refreshTree(root);
+      await openNote(result.path);
+      api.app.showSuccess(
+        t(textKey('merged')).replace('{count}', String(result.count)),
+      );
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
   }
 
   function requestCopy(path: string) {
@@ -1494,7 +1601,21 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
 
   function requestDelete(path: string) {
     if (!path || busy) return;
-    setDeletePath(path);
+    setDeletePaths([path]);
+  }
+
+  function toggleChecked(path: string) {
+    setCheckedPaths(previous => {
+      const next = new Set(previous);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }
+
+  function exitSelectMode() {
+    setSelectMode(false);
+    setCheckedPaths(new Set());
   }
 
   async function copyNoteToFolder(targetDir: string) {
@@ -1633,17 +1754,17 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
   }
 
   async function confirmDelete() {
-    const path = deletePath;
-    if (!path) return;
+    const paths = [...new Set(deletePaths ?? [])].filter(Boolean);
+    if (paths.length === 0) return;
     cancelAutosave();
-    const deletingCurrent = selectedRef.current === path;
+    const current = selectedRef.current;
+    const deletingCurrent = Boolean(current && paths.includes(current));
     const previousVault = noteVaultRef.current;
     const previousConflict = conflictCopyPathRef.current;
     if (!deletingCurrent) {
       const saved = await flushSave();
       if (!saved) return;
     } else {
-      // 删除当前笔记时丢弃尚未写入的修改，并等待已开始的保存结束
       await saveChainRef.current;
       selectedRef.current = null;
       noteVaultRef.current = null;
@@ -1651,43 +1772,47 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     }
     setBusy(true);
     setMessage('');
-    let deleted = false;
+    const deletedItems: (typeof deletedNotes)[number]['items'] = [];
     try {
       const vault = api.app.getVault();
       const sync = api.app.getSyncEngine();
       const workspace = workspaceKeyRef.current;
-      const entry = await vault.getByPath(path);
-      let backup: Uint8Array | null = null;
-      if (
-        entry &&
-        !entry.deletedAt &&
-        vault.restoreFile &&
-        sync.enqueueRestore
-      ) {
-        backup = (await vault.adapter.readFile(path)).slice();
+      for (const path of paths) {
+        const entry = await vault.getByPath(path);
+        let backup: Uint8Array | null = null;
+        if (
+          entry &&
+          !entry.deletedAt &&
+          vault.restoreFile &&
+          sync.enqueueRestore
+        ) {
+          backup = (await vault.adapter.readFile(path)).slice();
+        }
+        await vault.softDelete(path);
+        const deletedEntry = await vault.getByPath(path);
+        if (backup && deletedEntry) {
+          deletedItems.push({
+            path,
+            name: namesByPath[path] || fileDisplayName(path),
+            data: backup,
+            entry: { ...deletedEntry },
+            bookmarked: bookmarks.includes(path),
+            wasSelected: current === path,
+            restored: false,
+          });
+        }
+        invalidateNoteSearchCache(searchCacheRef.current, path);
+        await sync.enqueuePush({
+          type: 'delete',
+          relativePath: path,
+        });
       }
-      await vault.softDelete(path);
-      deleted = true;
-      const deletedEntry = await vault.getByPath(path);
-      const undo =
-        backup && deletedEntry
-          ? {
-              path,
-              name: namesByPath[path] || fileDisplayName(path),
-              data: backup,
-              entry: { ...deletedEntry },
-              bookmarked: bookmarks.includes(path),
-              wasSelected: deletingCurrent,
-              vault,
-              sync,
-              workspace,
-              restored: false,
-            }
-          : null;
-      if (undo && workspace === workspaceKeyRef.current) {
-        setDeletedNotes(previous => [...previous, undo]);
+      if (deletedItems.length > 0 && workspace === workspaceKeyRef.current) {
+        setDeletedNotes(previous => [
+          ...previous,
+          { items: deletedItems, vault, sync, workspace },
+        ]);
       }
-      invalidateNoteSearchCache(searchCacheRef.current, path);
       if (deletingCurrent) {
         setSelected(null);
         setDraft('');
@@ -1701,14 +1826,10 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         void persistLastOpened(null);
         if (narrow) setPane('tree');
       }
-      await sync.enqueuePush({
-        type: 'delete',
-        relativePath: path,
-      });
       await api.app.loadAssets();
-      setDeletePath(null);
-      if (bookmarks.includes(path)) {
-        const nextBookmarks = bookmarks.filter(item => item !== path);
+      setDeletePaths(null);
+      const nextBookmarks = bookmarks.filter(item => !paths.includes(item));
+      if (nextBookmarks.length !== bookmarks.length) {
         setBookmarks(nextBookmarks);
         try {
           setBookmarks(await saveNotesBookmarks(api.app, nextBookmarks));
@@ -1716,11 +1837,21 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           // ignore
         }
       }
+      exitSelectMode();
       await refreshTree(root);
-      api.app.showSuccess(t(textKey('deleted')));
+      api.app.showSuccess(
+        paths.length === 1
+          ? t(textKey('deleted'))
+          : t(textKey('deletedCount')).replace('{count}', String(paths.length)),
+      );
     } catch (err) {
-      if (!deleted && deletingCurrent && previousVault) {
-        selectedRef.current = path;
+      if (
+        deletedItems.length === 0 &&
+        deletingCurrent &&
+        previousVault &&
+        current
+      ) {
+        selectedRef.current = current;
         noteVaultRef.current = previousVault;
         conflictCopyPathRef.current = previousConflict;
       }
@@ -1738,31 +1869,43 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     setBusy(true);
     setMessage('');
     try {
-      if (!undo.restored) {
-        if (!undo.vault.restoreFile) {
-          throw new Error(t(textKey('unavailable')));
-        }
-        await undo.vault.restoreFile(undo.path, undo.data, undo.entry);
-        undo.restored = true;
+      if (!undo.vault.restoreFile) {
+        throw new Error(t(textKey('unavailable')));
       }
-      await undo.sync.enqueueRestore?.(undo.path);
-      invalidateNoteSearchCache(searchCacheRef.current, undo.path);
+      for (const item of undo.items) {
+        if (!item.restored) {
+          await undo.vault.restoreFile(item.path, item.data, item.entry);
+          item.restored = true;
+        }
+        await undo.sync.enqueueRestore?.(item.path);
+        invalidateNoteSearchCache(searchCacheRef.current, item.path);
+      }
       if (undo.workspace !== workspaceKeyRef.current) return;
-      if (undo.bookmarked) {
+      const restoredBookmarks = undo.items
+        .filter(item => item.bookmarked)
+        .map(item => item.path);
+      if (restoredBookmarks.length > 0) {
         const data = await loadNotesPluginData(api.app);
-        const next = Array.from(new Set([...data.bookmarks, undo.path])).sort();
+        const next = Array.from(
+          new Set([...data.bookmarks, ...restoredBookmarks]),
+        ).sort();
         const saved = await saveNotesBookmarks(api.app, next);
         if (undo.workspace === workspaceKeyRef.current) setBookmarks(saved);
       }
       await api.app.loadAssets();
       await refreshTree(rootStateRef.current);
       setDeletedNotes(previous => previous.filter(item => item !== undo));
-      if (undo.wasSelected && !selectedRef.current) {
-        await openNote(undo.path);
+      const reopen = undo.items.find(item => item.wasSelected);
+      if (reopen && !selectedRef.current) {
+        await openNote(reopen.path);
       } else {
-        setExpanded(previous =>
-          expandNoteParents(previous, rootStateRef.current, undo.path),
-        );
+        setExpanded(previous => {
+          let next = previous;
+          for (const item of undo.items) {
+            next = expandNoteParents(next, rootStateRef.current, item.path);
+          }
+          return next;
+        });
       }
       api.app.showSuccess(t(textKey('deleteUndone')));
     } catch (err) {
@@ -2047,7 +2190,54 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
             >
               {t(textKey('new'))}
             </button>
+            <button
+              type="button"
+              className="ext-notes-action"
+              disabled={busy}
+              onClick={requestMerge}
+            >
+              {t(textKey('merge'))}
+            </button>
+            <button
+              type="button"
+              className="ext-notes-action"
+              disabled={busy || mdPaths.length === 0}
+              onClick={() => {
+                if (selectMode) exitSelectMode();
+                else setSelectMode(true);
+              }}
+            >
+              {selectMode
+                ? t(textKey('selectDone'))
+                : t(textKey('selectNotes'))}
+            </button>
           </div>
+          {selectMode ? (
+            <div className="ext-notes-select-bar">
+              <span className="ext-notes-select-count">
+                {t(textKey('selectedCount')).replace(
+                  '{count}',
+                  String(checkedPaths.size),
+                )}
+              </span>
+              <button
+                type="button"
+                className="ext-notes-action"
+                disabled={busy || mdPaths.length === 0}
+                onClick={() => setCheckedPaths(new Set(mdPaths))}
+              >
+                {t(textKey('selectAllNotes'))}
+              </button>
+              <button
+                type="button"
+                className="ext-notes-action ext-notes-action--danger"
+                disabled={busy || checkedPaths.size === 0}
+                onClick={() => setDeletePaths([...checkedPaths])}
+              >
+                {t(textKey('deleteSelected'))}
+              </button>
+            </div>
+          ) : null}
           <p className="ext-notes-root-hint">
             {t(textKey('folderSettingsHint'))}
           </p>
@@ -2154,15 +2344,29 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                         ]
                           .filter(Boolean)
                           .join(' ')}
-                        onClick={() =>
+                        onClick={() => {
+                          if (selectMode) {
+                            toggleChecked(hit.path);
+                            return;
+                          }
                           void openNote(
                             hit.path,
                             hit.matchedContent
                               ? normalizeSearchQuery(searchQuery)
                               : '',
-                          )
-                        }
+                          );
+                        }}
                       >
+                        {selectMode ? (
+                          <input
+                            className="ext-notes-tree-check"
+                            type="checkbox"
+                            checked={checkedPaths.has(hit.path)}
+                            readOnly
+                            tabIndex={-1}
+                            aria-hidden="true"
+                          />
+                        ) : null}
                         <span className="ext-notes-tree-label" title={hit.name}>
                           <HighlightedSearchText
                             text={hit.name}
@@ -2196,8 +2400,11 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
                   selected={selected}
                   expanded={expanded}
                   bookmarked={bookmarkSet}
+                  selectMode={selectMode}
+                  checkedPaths={checkedPaths}
                   onToggle={toggleDir}
                   onOpen={path => void openNote(path)}
+                  onToggleSelect={toggleChecked}
                   onToggleBookmark={path => void toggleBookmark(path)}
                   onCopy={requestCopy}
                   onMove={requestMove}
@@ -2531,15 +2738,33 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         }}
         onConfirm={payload => confirmFolderSheet(payload)}
       />
+      <MergeNotesSheet
+        open={mergeOpen}
+        narrow={narrow}
+        folders={createFolders}
+        notePaths={mdPaths}
+        initialSource={mergeSourceInitial}
+        busy={busy}
+        t={t}
+        onClose={() => {
+          if (!busy) setMergeOpen(false);
+        }}
+        onConfirm={payload => void runMerge(payload)}
+      />
       {deletedNotes.length > 0 ? (
         <div className="ext-notes-undo" role="status">
           <span className="ext-notes-undo-text">
             {narrow && pane === 'tree' && message
               ? message
-              : t(textKey('deletedNote')).replace(
-                  '{name}',
-                  deletedNotes[deletedNotes.length - 1].name,
-                )}
+              : deletedNotes[deletedNotes.length - 1]!.items.length === 1
+                ? t(textKey('deletedNote')).replace(
+                    '{name}',
+                    deletedNotes[deletedNotes.length - 1]!.items[0]!.name,
+                  )
+                : t(textKey('deletedCount')).replace(
+                    '{count}',
+                    String(deletedNotes[deletedNotes.length - 1]!.items.length),
+                  )}
           </span>
           <button
             type="button"
@@ -2586,23 +2811,56 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         />
       ) : null}
       <ConfirmSheet
-        open={Boolean(deletePath)}
+        open={Boolean(deletePaths?.length)}
         narrow={narrow}
-        title={t(textKey('deleteTitle'))}
-        message={t(textKey('deleteConfirm')).replace(
-          '{name}',
-          deletePath
-            ? namesByPath[deletePath] || fileDisplayName(deletePath)
-            : '',
-        )}
+        title={
+          (deletePaths?.length ?? 0) > 1
+            ? t(textKey('deleteSelectedTitle'))
+            : t(textKey('deleteTitle'))
+        }
+        message={
+          (deletePaths?.length ?? 0) > 1
+            ? t(textKey('deleteSelectedConfirm')).replace(
+                '{count}',
+                String(deletePaths?.length ?? 0),
+              )
+            : t(textKey('deleteConfirm')).replace(
+                '{name}',
+                deletePaths?.[0]
+                  ? namesByPath[deletePaths[0]] ||
+                      fileDisplayName(deletePaths[0])
+                  : '',
+              )
+        }
         confirmLabel={t(textKey('delete'))}
         busy={busy}
         danger
         t={t}
         onClose={() => {
-          if (!busy) setDeletePath(null);
+          if (!busy) setDeletePaths(null);
         }}
         onConfirm={confirmDelete}
+      />
+      <ConfirmSheet
+        open={Boolean(mergeOverwrite)}
+        narrow={narrow}
+        title={t(textKey('mergeOverwriteTitle'))}
+        message={t(textKey('mergeOverwrite')).replace(
+          '{name}',
+          mergeOverwrite
+            ? mergeOutputPath(mergeOverwrite.targetFolder, mergeOverwrite.title)
+            : '',
+        )}
+        confirmLabel={t(textKey('mergeConfirm'))}
+        busy={busy}
+        danger
+        t={t}
+        onClose={() => {
+          if (!busy) setMergeOverwrite(null);
+        }}
+        onConfirm={() => {
+          if (mergeOverwrite) void runMerge(mergeOverwrite, true);
+        }}
       />
     </section>
   );
