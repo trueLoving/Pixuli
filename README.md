@@ -50,6 +50,7 @@ Pixuli/
 │   ├── plugin-storage-gitee/
 │   ├── plugin-kind-* /
 │   ├── plugin-feature-lan-share/  # @pixuli/feature-lan-share
+│   ├── plugin-feature-image-host/  # @pixuli/feature-image-host
 │   ├── plugin-feature-operation-log/  # @pixuli/feature-operation-log
 │   ├── plugin-ext-reader/ # @pixuli/ext-reader（外部安装，仅 Desktop / Mobile）
 │   ├── plugin-ext-notes/  # @pixuli/ext-notes（外部安装，仅 Desktop / Mobile）

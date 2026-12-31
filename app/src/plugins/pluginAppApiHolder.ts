@@ -36,5 +36,9 @@ export function createDeferredPluginAppApi(): PluginAppApi {
     savePluginData: (pluginId, data) =>
       getPluginAppApi().savePluginData(pluginId, data),
     downloadTextFile: options => getPluginAppApi().downloadTextFile(options),
+    getRemoteLinkSnapshot: () => getPluginAppApi().getRemoteLinkSnapshot(),
+    resolvePublicUrl: relativePath =>
+      getPluginAppApi().resolvePublicUrl(relativePath),
+    copyText: text => getPluginAppApi().copyText(text),
   };
 }

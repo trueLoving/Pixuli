@@ -14,6 +14,12 @@ export interface PluginWorkspaceSnapshot {
 /** 壳侧「导出到本机」落点（供 UI 文案） */
 export type PluginDownloadDestination = 'browser' | 'downloads' | 'documents';
 
+/** 当前工作区远端连接摘要（复制链接三态） */
+export interface PluginRemoteLinkSnapshot {
+  connected: boolean;
+  privateRepo: boolean;
+}
+
 /**
  * App 注入的通用壳能力（非插件专用 bridge）。
  * Feature / Kind 经 PluginApi.app 使用，避免 App 按 pluginId 特判。
@@ -45,6 +51,15 @@ export interface PluginAppApi {
     content: string;
     mimeType: string;
   }): Promise<PluginDownloadDestination>;
+  /** 当前工作区是否已连接远端，以及选中仓库是否私有 */
+  getRemoteLinkSnapshot(): PluginRemoteLinkSnapshot;
+  /**
+   * 已有远端路径的库内文件公网 URL。
+   * 未连接、无远端路径或 Provider 无法生成时返回 null。
+   */
+  resolvePublicUrl(relativePath: string): Promise<string | null>;
+  /** 复制文本到剪贴板（含 Mobile Capacitor 回退） */
+  copyText(text: string): Promise<void>;
 }
 
 const EMPTY_SNAPSHOT: PluginWorkspaceSnapshot = {
@@ -78,6 +93,9 @@ export function createEmptyPluginAppApi(
       throw new Error('PluginAppApi.savePluginData is not available');
     },
     downloadTextFile: async () => 'browser',
+    getRemoteLinkSnapshot: () => ({ connected: false, privateRepo: false }),
+    resolvePublicUrl: async () => null,
+    copyText: async () => {},
   };
 }
 

@@ -36,6 +36,15 @@ describe('app plugin runtime', () => {
         ?.enabled,
     ).toBe(false);
     expect(
+      pluginRuntime.listStates().find(s => s.id === 'feature.image-host')
+        ?.enabled,
+    ).toBe(false);
+    expect(
+      uiRegistry
+        .listActivityViews()
+        .some(view => view.id === 'feature.image-host'),
+    ).toBe(false);
+    expect(
       uiRegistry
         .listActivityViews()
         .some(view => view.id === 'feature.operation-log'),
@@ -52,6 +61,19 @@ describe('app plugin runtime', () => {
     await pluginRuntime.setEnabled('gitee', true);
     expect(storageRegistry.getManifest('gitee')?.id).toBe('gitee');
     expect(uiRegistry.resolveConnectionFields('gitee')?.pluginId).toBe('gitee');
+
+    await pluginRuntime.setEnabled('feature.image-host', true);
+    expect(
+      uiRegistry
+        .listActivityViews()
+        .some(view => view.id === 'feature.image-host'),
+    ).toBe(true);
+    await pluginRuntime.setEnabled('feature.image-host', false);
+    expect(
+      uiRegistry
+        .listActivityViews()
+        .some(view => view.id === 'feature.image-host'),
+    ).toBe(false);
   });
 
   it('core plugins cannot be disabled', async () => {

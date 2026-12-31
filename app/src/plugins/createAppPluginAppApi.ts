@@ -1,18 +1,23 @@
 import { Capacitor } from '@capacitor/core';
+import { hasStorageProviderPublicUrl } from '@pixuli/core/plugins';
 import type {
   PluginAppApi,
+  PluginRemoteLinkSnapshot,
   PluginWorkspaceSnapshot,
 } from '@pixuli/core/plugin-runtime';
+import { isStoredSourcePrivate } from '@pixuli/core/sources';
 import {
   readWorkspacePluginData,
   writeWorkspacePluginData,
   type WorkspaceAdapter,
 } from '@pixuli/core/vault';
 import { useAssetStore } from '@/features/library/assetStore';
+import { useSourceStore } from '@/features/settings/sourceStore';
 import { importDirForSelectedFolder } from '@/features/workspace/workspaceLocalFs';
 import {
   getWorkspaceSyncEngine,
   getWorkspaceVault,
+  resolveSelectedProvider,
 } from '@/features/workspace/workspaceRuntime';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
 import { downloadAssetOnPlatform } from '@/platforms/openAsset';
@@ -20,6 +25,7 @@ import { getPlatform } from '@/platforms/platform';
 import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
 import { useUIStore } from '@/stores/uiStore';
 import { showError, showSuccess } from '@/ui/feedback/toast';
+import { copyTextToClipboard } from '@/utils/clipboard';
 import { workspacePluginKey } from './bindWorkspacePlugins';
 
 function activeWorkspaceAdapter(): WorkspaceAdapter | null {
@@ -103,9 +109,11 @@ export function createAppPluginAppApi(): PluginAppApi {
       };
       const unsubWorkspace = useWorkspaceStore.subscribe(notifyIfChanged);
       const unsubUi = useUIStore.subscribe(notifyIfChanged);
+      const unsubSources = useSourceStore.subscribe(() => listener());
       return () => {
         unsubWorkspace();
         unsubUi();
+        unsubSources();
       };
     },
     loadAssets: () => useAssetStore.getState().loadAssets(),
@@ -126,5 +134,39 @@ export function createAppPluginAppApi(): PluginAppApi {
         URL.revokeObjectURL(url);
       }
     },
+    getRemoteLinkSnapshot: (): PluginRemoteLinkSnapshot => {
+      const { sources, selectedSourceId, getSourceById } =
+        useSourceStore.getState();
+      const source = selectedSourceId
+        ? getSourceById(selectedSourceId)
+        : sources[0];
+      return {
+        connected: sources.length > 0,
+        privateRepo: source ? isStoredSourcePrivate(source) : false,
+      };
+    },
+    resolvePublicUrl: async relativePath => {
+      if (
+        !isWorkspaceAvailable() ||
+        useWorkspaceStore.getState().mode !== 'local'
+      ) {
+        return null;
+      }
+      try {
+        const entry = await getWorkspaceVault().getByPath(relativePath);
+        if (!entry?.remotePath || entry.deletedAt) return null;
+        const provider = resolveSelectedProvider();
+        if (!provider) return null;
+        if (hasStorageProviderPublicUrl(provider)) {
+          const built = provider.buildPublicUrl(entry.remotePath);
+          if (built) return built;
+        }
+        const raw = provider.getRawUrl(entry.remotePath);
+        return raw || null;
+      } catch {
+        return null;
+      }
+    },
+    copyText: text => copyTextToClipboard(text),
   };
 }

@@ -54,6 +54,7 @@ export type {
   PluginAppApi,
   PluginDownloadDestination,
   PluginPlatform,
+  PluginRemoteLinkSnapshot,
   PluginWorkspaceSnapshot,
 } from './app';
 export { createEmptyPluginAppApi, isManifestAvailableOnPlatform } from './app';

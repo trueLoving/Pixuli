@@ -12,12 +12,12 @@
 
 ## 0. 与 App 核心的关系（D2.10）
 
-|                   | 含义                                                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| App               | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                                                           |
-| 插件三层（D2.14） | 核心（随包，不可关）· 官方可选（Gitee / LAN 等，**按工作区**启停）· 第三方（Desk/Mobile 离线安装，按工作区）                                           |
-| Feature 插件      | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）与 **操作日志**（`@pixuli/feature-operation-log`）已迁入；**Web 不做 PWA**（D2.10）             |
-| 场景包            | 后置：`SceneProfile`（命名启停组合）**挂工作区会话**（[product.md](./product.md) §4.1 页签）；Runtime 按活动会话过滤贡献；建立在单插件生命周期稳定之后 |
+|                   | 含义                                                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App               | 核心链路与 Runtime 宿主；不把可选产品面永久焊死在 feature 里                                                                                                                         |
+| 插件三层（D2.14） | 核心（随包，不可关）· 官方可选（Gitee / LAN / 图床等，**按工作区**启停）· 第三方（Desk/Mobile 离线安装，按工作区）                                                                   |
+| Feature 插件      | API 已落地；官方 **LAN**（`@pixuli/feature-lan-share`）、**图床**（`@pixuli/feature-image-host`）与 **操作日志**（`@pixuli/feature-operation-log`）已迁入；**Web 不做 PWA**（D2.10） |
+| 场景包            | 后置：`SceneProfile`（命名启停组合）**挂工作区会话**（[product.md](./product.md) §4.1 页签）；Runtime 按活动会话过滤贡献；建立在单插件生命周期稳定之后                               |
 
 落地顺序建议：~~builtin 默认开关~~ → ~~Feature API 骨架~~ → ~~LAN Feature 迁入~~
 → ~~操作日志 Feature 迁入~~ →
@@ -34,7 +34,7 @@ API 一览**。协调代码：`app/src/plugins/workspacePlugins.ts`；层级：`
 | 层级          | 来源                                     | 启停                             | 设置 UI                              | 说明                                                                                     |
 | ------------- | ---------------------------------------- | -------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `core`        | 随包；`tier` 缺省即为 core               | 不可关；`setEnabled(false)` 抛错 | 「始终启用」                         | 启动必加载。基础 Kind 经 `composeRuntimePlugins` 合并为 `core.files`（各 Kind 包仍独立） |
-| `optional`    | 随包；`tier: 'optional'`                 | **按工作区**                     | 可开关                               | 官方可选：Gitee、LAN Share 等                                                            |
+| `optional`    | 随包；`tier: 'optional'`                 | **按工作区**                     | 可开关                               | 官方可选：Gitee、LAN Share、图床等                                                       |
 | `third-party` | `origin: external`（忽略 manifest.tier） | **按工作区**                     | 可开关；安装后默认关，需用户确认启用 | Desk / Mobile 离线安装；Web 禁止                                                         |
 
 #### 工作区作用域启停（optional + third-party）
@@ -53,7 +53,7 @@ API 一览**。协调代码：`app/src/plugins/workspacePlugins.ts`；层级：`
 | 项                   | 约定                                                                               |
 | -------------------- | ---------------------------------------------------------------------------------- |
 | `defaultEnabled`     | 仅对 **optional** 生效：首次写入状态仓时的默认；已有持久化记录不覆盖               |
-| 官方可选默认         | Gitee / LAN = `false`（D2.14）                                                     |
+| 官方可选默认         | Gitee / LAN / 图床 = `false`（D2.14）                                              |
 | 已有源 / 会话        | `enablePersistedStoragePlugins` 在 `start` 前 `seedEnabled`                        |
 | `manifest.platforms` | `web` / `desktop` / `mobile`；**缺省或空 = 全平台**；Runtime 在非声明平台不 `load` |
 | 官方 LAN             | `platforms: ['desktop', 'mobile']`                                                 |
@@ -236,6 +236,9 @@ App 注入的通用壳能力（非插件专用 bridge）。实现：[`app/src/pl
 | `loadPluginData(pluginId)`                      | 读 `.pixuli/plugins/<id>/data.json`；无工作区 / 无文件 → `null`                 |
 | `savePluginData(pluginId, data)`                | 写插件工作区数据；无活动工作区抛错                                              |
 | `downloadTextFile({ name, content, mimeType })` | 导出文本到本机；返回 `'browser' \| 'downloads' \| 'documents'`                  |
+| `getRemoteLinkSnapshot()`                       | `{ connected, privateRepo }`：是否已连接远端、选中仓库是否私有                  |
+| `resolvePublicUrl(relativePath)`                | 已有远端路径时的公网 URL；否则 `null`                                           |
+| `copyText(text)`                                | 复制到剪贴板（含 Mobile 回退）                                                  |
 
 ---
 

@@ -9,6 +9,7 @@ export default defineWorkspace([
   './packages/plugin-kind-text/vitest.config.ts',
   './packages/plugin-kind-video/vitest.config.ts',
   './packages/plugin-kind-image/vitest.config.ts',
+  './packages/plugin-feature-image-host/vitest.config.ts',
   './packages/plugin-feature-lan-share/vitest.config.ts',
   './packages/plugin-feature-operation-log/vitest.config.ts',
   './packages/plugin-ext-reader/vitest.config.ts',
