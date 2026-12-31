@@ -24,6 +24,11 @@ describe('reader plugin data', () => {
       'a.pdf': { page: 3, updatedAt: 't' },
     });
     expect(parsed.bookmarks).toEqual([{ path: 'a.pdf', page: 2, title: 'A' }]);
+    expect(parsed.invertPages).toBe(false);
+  });
+
+  it('keeps night reading preference when present', () => {
+    expect(parseReaderPluginData({ invertPages: true }).invertPages).toBe(true);
   });
 
   it('toggles bookmarks for a path and page', () => {

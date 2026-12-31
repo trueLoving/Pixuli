@@ -20,6 +20,9 @@
   "searching": "正在搜索 {loaded}/{total}…",
   "searchEmpty": "没有匹配的正文",
   "searchFailed": "搜索失败",
+  "prevHit": "上一处",
+  "nextHit": "下一处",
+  "hitOf": "{current} / {total}",
   "bookmarks": "书签",
   "bookmark": "加入书签",
   "unbookmark": "取消书签",
@@ -29,6 +32,14 @@
   "zoomOut": "缩小",
   "fitWidth": "适合宽度",
   "loadingDoc": "正在打开文档…",
+  "loadingProgress": "已加载 {percent}%",
   "loadFailed": "无法打开这份 PDF。",
-  "closePanel": "关闭"
+  "retry": "重试",
+  "nightPages": "夜间阅读",
+  "dayPages": "日间阅读",
+  "closePanel": "关闭",
+  "more": "更多",
+  "immersive": "沉浸阅读",
+  "exitImmersive": "退出沉浸",
+  "showChrome": "显示工具栏"
 }

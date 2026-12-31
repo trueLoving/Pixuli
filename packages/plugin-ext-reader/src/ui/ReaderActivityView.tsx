@@ -177,9 +177,14 @@ export function ReaderActivityView({ t }: { t: (key: string) => string }) {
           title={current?.name ?? openedPath}
           initialPage={openedPage}
           bookmarkedPages={bookmarks}
+          invertPages={data.invertPages}
           t={t}
           locale={readerLocale}
           onBack={() => setOpenedPath(null)}
+          onToggleInvert={() => {
+            const latest = store.get();
+            store.set({ invertPages: !latest.invertPages });
+          }}
           onPageChange={page => persistPage(openedPath, page)}
           onToggleBookmark={page => {
             const latest = store.get();

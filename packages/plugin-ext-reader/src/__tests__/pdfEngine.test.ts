@@ -31,4 +31,19 @@ describe('openPdfFromVault', () => {
       }),
     );
   });
+
+  it('forwards pdf loading progress', async () => {
+    const readFile = vi.fn(async () => new Uint8Array([1, 2, 3, 4]));
+    const doc = { numPages: 1 };
+    const task: {
+      promise: Promise<typeof doc>;
+      onProgress?: (progress: { loaded: number; total: number }) => void;
+    } = { promise: Promise.resolve(doc) };
+    getDocument.mockReturnValue(task);
+    const onProgress = vi.fn();
+
+    await openPdfFromVault('docs/a.pdf', readFile, { onProgress });
+    task.onProgress?.({ loaded: 40, total: 80 });
+    expect(onProgress).toHaveBeenCalledWith(40, 80);
+  });
 });

@@ -7,9 +7,14 @@ import {
   BookOpen,
   Bookmark,
   BookmarkCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   List,
+  Maximize,
+  Moon,
+  MoreHorizontal,
   Search,
   ZoomIn,
   ZoomOut,
@@ -26,9 +31,14 @@ describe('reader icons', () => {
       BookOpen,
       Bookmark,
       BookmarkCheck,
+      ChevronDown,
       ChevronLeft,
       ChevronRight,
+      ChevronUp,
       List,
+      Maximize,
+      Moon,
+      MoreHorizontal,
       Search,
       ZoomIn,
       ZoomOut,
@@ -49,5 +59,17 @@ describe('reader icons', () => {
     expect(css).toMatch(/\.reader-icon-btn\s*\{[^}]*padding:\s*0;/s);
     expect(css).toMatch(/\.reader-icon-btn\s*\{[^}]*overflow:\s*visible;/s);
     expect(css).toMatch(/\.reader-icon-btn svg\s*\{[^}]*width:\s*1rem;/s);
+  });
+
+  it('uses a bottom sheet and larger touch targets on narrow readers', () => {
+    const css = fs.readFileSync(cssPath, 'utf8');
+    expect(css).toMatch(/\.reader-side--sheet/);
+    expect(css).toMatch(/\.reader-bottom-bar/);
+    expect(css).toMatch(
+      /\.reader-pane--narrow \.reader-icon-btn\s*\{[^}]*min-height:\s*2\.75rem;/s,
+    );
+    expect(css).toMatch(/\.reader-page \.textLayer/);
+    expect(css).toMatch(/\.reader-pane--invert \.reader-page-canvas/);
+    expect(css).toMatch(/\.reader-page-skeleton/);
   });
 });
