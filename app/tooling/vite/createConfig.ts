@@ -37,6 +37,7 @@ export function createPixuliViteConfig(
         },
         noExternal: [
           '@pixuli/core',
+          '@pixuli/feature-image-host',
           '@pixuli/feature-lan-share',
           '@pixuli/feature-operation-log',
           '@pixuli/storage-gitee',
@@ -52,6 +53,7 @@ export function createPixuliViteConfig(
       optimizeDeps: {
         exclude: [
           '@pixuli/core',
+          '@pixuli/feature-image-host',
           '@pixuli/feature-lan-share',
           '@pixuli/feature-operation-log',
           '@pixuli/storage-gitee',

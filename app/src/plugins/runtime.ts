@@ -5,6 +5,7 @@ import {
   type PluginLoadResult,
   type PluginRuntime,
 } from '@pixuli/core/plugin-runtime';
+import { createImageHostRuntimePlugin } from '@pixuli/feature-image-host/runtime';
 import { createLanShareRuntimePlugin } from '@pixuli/feature-lan-share/runtime';
 import { createOperationLogRuntimePlugin } from '@pixuli/feature-operation-log/runtime';
 import { createImageRuntimePlugin } from '@pixuli/kind-image/runtime';
@@ -74,6 +75,7 @@ pluginRuntime.registerBuiltin(
   ),
 );
 pluginRuntime.registerBuiltin(createLanShareRuntimePlugin);
+pluginRuntime.registerBuiltin(createImageHostRuntimePlugin);
 pluginRuntime.registerBuiltin(createOperationLogRuntimePlugin);
 
 /**

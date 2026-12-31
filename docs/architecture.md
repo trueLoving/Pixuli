@@ -176,7 +176,19 @@ Token 与连接配置仅存客户端。
 
 ---
 
-## 7.2 操作日志（Feature 插件）
+## 7.2 图床（Feature 插件）
+
+- 包：`@pixuli/feature-image-host`（`feature.image-host`；全平台；官方可选，默认关）
+- Activity
+  Bar 独立视图列出当前库图片，按复制链接三态展示；可单张或批量复制公网 URL /
+  Markdown
+- 只读已同步且 Provider 能生成的公网链；不自动 push，不接第三方 CDN
+- 经 `PluginApi.app.resolvePublicUrl` / `getRemoteLinkSnapshot` /
+  `copyText`，无 App 侧图床专用 bridge
+
+---
+
+## 7.3 操作日志（Feature 插件）
 
 - 包：`@pixuli/feature-operation-log`（`feature.operation-log`；全平台；默认开）
 - 契约仍在 `@pixuli/core/operation-log`；UI / store / localStorage 适配在插件包
@@ -188,7 +200,7 @@ Token 与连接配置仅存客户端。
 
 ---
 
-## 7.3 阅读（外部插件）
+## 7.4 阅读（外部插件）
 
 - 包：`@pixuli/ext-reader`（`ext.reader`；仅 Desktop /
   Mobile；第三方，安装后默认关）
@@ -200,7 +212,7 @@ Token 与连接配置仅存客户端。
 
 ---
 
-## 7.4 图谱（外部插件）
+## 7.5 图谱（外部插件）
 
 - 包：`@pixuli/ext-graph`（`ext.graph`；仅 Desktop /
   Mobile；第三方，安装后默认关）

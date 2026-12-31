@@ -113,12 +113,12 @@ Worker / manifest / 离线缓存只会抬成本，并与「Web
 
 **默认开关经验（产品口径，非一次性搬迁清单）：**
 
-| 类型                        | 例子                         | 默认                  |
-| --------------------------- | ---------------------------- | --------------------- |
-| 主路径所需                  | GitHub Storage、文件支持     | 开，不可关（核心）    |
-| 并行 / 可选同步或强平台增强 | Gitee；局域网（Desk/Mobile） | 关（官方可选，D2.14） |
-| 旁路可观测                  | 操作日志                     | 开，不可关（核心）    |
-| Vault 契约                  | 同步检查点                   | **非可选插件**        |
+| 类型                        | 例子                               | 默认                  |
+| --------------------------- | ---------------------------------- | --------------------- |
+| 主路径所需                  | GitHub Storage、文件支持           | 开，不可关（核心）    |
+| 并行 / 可选同步或强平台增强 | Gitee；局域网（Desk/Mobile）；图床 | 关（官方可选，D2.14） |
+| 旁路可观测                  | 操作日志                           | 开，不可关（核心）    |
+| Vault 契约                  | 同步检查点                         | **非可选插件**        |
 
 **工程约束：** Storage / Kind / UI 槽已有；Feature API（settings / command /
 overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
@@ -126,7 +126,8 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 `@pixuli/feature-lan-share`（Desk+Mobile，官方可选，默认关）；官方 **操作日志**
 = `@pixuli/feature-operation-log`（全平台，核心；App 经
 `PLUGIN_EVENT.operationLogAdd` 写入）。官方 **Gitee**
-为官方可选，默认关闭（`defaultEnabled: false`）。场景包（挂工作区会话）与商店、多页签实现均后置；Web 仍遵守 D2.9。阅读插件
+为官方可选，默认关闭（`defaultEnabled: false`）。官方 **图床** =
+`@pixuli/feature-image-host`（全平台，官方可选，默认关）。场景包（挂工作区会话）与商店、多页签实现均后置；Web 仍遵守 D2.9。阅读插件
 `@pixuli/ext-reader` 为第三方，仅 Desktop / Mobile 离线安装。
 
 与 [#126](https://github.com/trueLoving/Pixuli/issues/126) 同向。详见
@@ -139,7 +140,7 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 | 层           | 代码来源     | 开关                       | 端                                             | 例子                                                              |
 | ------------ | ------------ | -------------------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
 | **核心**     | 随 App 打包  | **不可关**（设置内仅展示） | 三端                                           | GitHub Storage、文件支持、操作日志                                |
-| **官方可选** | 随 App 打包  | 用户启停，**默认关**       | 三端（含 Web）；可经 `manifest.platforms` 收窄 | **Gitee Storage**；**局域网共享**（仅 Desk/Mobile）               |
+| **官方可选** | 随 App 打包  | 用户启停，**默认关**       | 三端（含 Web）；可经 `manifest.platforms` 收窄 | **Gitee Storage**；**局域网共享**（仅 Desk/Mobile）；**图床**     |
 | **第三方**   | 用户离线安装 | 用户启停，**安装后默认关** | **仅 Desktop + Mobile**（D2.9）                | `@pixuli/ext-notes`、`@pixuli/ext-reader`、`@pixuli/ext-graph` 等 |
 
 **代码与配置位置：**
@@ -171,6 +172,7 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 文件支持 | 图片 / 文本 / Markdown / PDF / 视频在产品上合并为**一个核心插件**（设置内一项）；代码仍按类型分包、重依赖按需加载；第三方 Kind 对同类型优先，内置兜底 |
 | 局域网   | `@pixuli/feature-lan-share` 归**官方可选**，默认关；仅 Desktop / Mobile                                                                               |
+| 图床     | `@pixuli/feature-image-host` 归**官方可选**，默认关；全平台 Activity 视图复制已同步公网链接                                                           |
 | Gitee    | 归官方可选；**只修不加新功能**：新能力先落 GitHub，Gitee 仅修缺陷与对齐契约必需项                                                                     |
 
 ### D2.15 · 分层设置 `settings.json`（仿 VS Code）

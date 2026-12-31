@@ -32,6 +32,7 @@ packages/plugin-kind-text/     → @pixuli/kind-text
 packages/plugin-kind-video/    → @pixuli/kind-video
 packages/plugin-kind-image/    → @pixuli/kind-image
 packages/plugin-feature-lan-share/ → @pixuli/feature-lan-share
+packages/plugin-feature-image-host/ → @pixuli/feature-image-host
 packages/plugin-feature-operation-log/ → @pixuli/feature-operation-log
 packages/plugin-ext-reader/ → @pixuli/ext-reader（外部安装，仅 Desktop / Mobile）
 packages/plugin-ext-notes/ → @pixuli/ext-notes（外部安装，仅 Desktop / Mobile）
@@ -55,7 +56,9 @@ packages/plugin-ext-graph/ → @pixuli/ext-graph（外部安装，仅 Desktop / 
   editor / process / settings / command；core 无 React）
 - Feature：`@pixuli/feature-lan-share`（Activity / command / overlay / host；经
   `PluginApi.app`；`manifest.platforms`
-  自声明）；`@pixuli/feature-operation-log`（Activity；经
+  自声明）；`@pixuli/feature-image-host`（Activity；官方可选，默认关；经
+  `app.resolvePublicUrl` / `app.copyText`
+  复制已同步图片链接）；`@pixuli/feature-operation-log`（Activity；经
   `PLUGIN_EVENT.operationLogAdd` 写入 / `app.downloadTextFile` 导出）
 - 外部阅读：`@pixuli/ext-reader`（Activity；库内 PDF 阅读，自维护 pdfjs；仅 Desktop
   / Mobile）
