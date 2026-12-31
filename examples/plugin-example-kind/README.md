@@ -120,8 +120,7 @@ Desktop / Mobile：设置 → **插件** → **导入插件包**，选中该文�
 
 - 添加一个名为 `demo.example` 的文件到工作区（或上传）；上传 accept 应包含
   `EXAMPLE`
-- Kind 匹配成功后，无专用 React 预览时会走
-  `builtin.other`（下载打开）——符合当前 PoC
+- Kind 匹配成功后，无专用 React 预览时会走 `builtin.other`（下载打开）
 - 设置里关闭该插件后，`.example` 不应再被 Kind 识别 / 上传 accept 应收窄
 - 卸载后列表不再出现该插件；重启也不会再被 discover
 

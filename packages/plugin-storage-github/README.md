@@ -1,14 +1,17 @@
 # @pixuli/storage-github
 
-Pixuli 官方 **GitHub 仓库图床**存储插件（M3 REF-302）。
+Pixuli 官方 **GitHub** 同步插件。核心层，随包常开。
 
 - **npm 包名**：`@pixuli/storage-github`
 - **Monorepo 目录**：`packages/plugin-storage-github`
 - **插件 ID**：`github`
-- **设计文档**：[docs/architecture.md](../../docs/architecture.md)（存储插件节）
+- **设计文档**：[docs/architecture.md](../../docs/architecture.md)
 
-实现 GitHub Contents API + sidecar 元数据（`.metadata/`），符合
-[`@pixuli/core/plugins`](../core/README.md) 中的 `StorageProvider` 契约。
+实现 GitHub Contents / Git Data 与 sidecar 元数据（`.metadata/`），符合
+[`@pixuli/core/plugins`](../core/README.md) 中的 `StorageProvider`
+契约。库内增删改只动本机；同步由用户显式触发。
+
+App 经 `@pixuli/storage-github/runtime` 的 `createGitHubRuntimePlugin()` 注册。
 
 ## 导出
 
@@ -16,8 +19,14 @@ Pixuli 官方 **GitHub 仓库图床**存储插件（M3 REF-302）。
 | --------------------------------- | --------------------------------------------------------------------------- |
 | `@pixuli/storage-github`          | `GitHubStorageProvider`、`GitHubStorageService`（兼容层）、`githubManifest` |
 | `@pixuli/storage-github/register` | `registerGitHubProvider(registry)`                                          |
+| `@pixuli/storage-github/runtime`  | `createGitHubRuntimePlugin()`                                               |
+| `@pixuli/storage-github/ui`       | 连接表单 / 源图标贡献                                                       |
+| `@pixuli/storage-github/types`    | `GitHubConfig` 等                                                           |
+| `@pixuli/storage-github/manifest` | `githubManifest`                                                            |
 
 ## 注册到 Registry
+
+新代码优先走 Runtime。下面是契约层最小示例：
 
 ```typescript
 import { createStoragePluginRegistry } from '@pixuli/core/plugins';
@@ -44,34 +53,25 @@ await provider.listAssets();
 
 与本包 [`GitHubConfig`](./src/types.ts) 一致：
 
-| 字段     | 说明           |
-| -------- | -------------- |
-| `owner`  | 仓库所有者     |
-| `repo`   | 仓库名         |
-| `branch` | 分支           |
-| `token`  | Personal Token |
-| `path`   | 图片目录路径   |
+| 字段     | 说明                                 |
+| -------- | ------------------------------------ |
+| `owner`  | 仓库所有者                           |
+| `repo`   | 仓库名                               |
+| `branch` | 分支                                 |
+| `token`  | Personal Token（本机连接簿，可明文） |
+| `path`   | 远端 configRoot；空串 = 仓根镜像     |
 
 ## 兼容层（`GitHubStorageService`）
 
-过渡期仍可从本包导入 `GitHubStorageService`（委托
-`GitHubStorageProvider`）。新代码请使用 `registerGitHubProvider` +
-`StorageProvider` 契约（见 `docs/architecture.md` 与 `@pixuli/core/plugins`）。
+仍可从本包导入 `GitHubStorageService`（委托
+`GitHubStorageProvider`）。新代码请使用 Runtime + `StorageProvider` 契约。
 
 ## 依赖边界
 
-- **仅依赖** `@pixuli/core`（types、platform、plugins）
-- **禁止**依赖 `app/src/ui`（`@/ui`）、`react-dom`
-  等 UI 层（REF-209，`pnpm lint`）
+- **仅依赖** `@pixuli/core`（types、platform、plugins）；`/ui` 另需 React peer
+- **禁止** core / 本包逻辑层依赖 `app/src/ui`
 
-## 测试（REF-309）
-
-| 文件                                                | 说明                               |
-| --------------------------------------------------- | ---------------------------------- |
-| `src/__tests__/githubStorageProvider.test.ts`       | Provider 契约 + mock GitHub API    |
-| `src/__tests__/register.test.ts`                    | Registry 注册                      |
-| `src/__tests__/githubStorageService.compat.test.ts` | 兼容层 `GitHubStorageService` 冒烟 |
-| `src/__tests__/helpers.ts`                          | 共用 mock `fetch` 响应             |
+## 测试
 
 ```bash
 pnpm --filter @pixuli/storage-github test

@@ -27,14 +27,15 @@
 
 ## 主要能力
 
-| 模块       | 说明                                                                |
-| ---------- | ------------------------------------------------------------------- |
-| **资源库** | 本机文件夹浏览、添加/删改（仅本机）、仅本地 / 已同步角标、Inspector |
-| **同步**   | 显式 pull/push；待推送角标；不锁库                                  |
-| **外链**   | 复制公网链接；无连接 / 仅本地 / 私有仓有引导                        |
-| **连接**   | 设置中统一向导添加 GitHub / Gitee（PAT 仅本机）                     |
-| **处理**   | 选中图片 → 裁剪 / 转换，结果写回原文件夹（仅本机）                  |
-| **官网**   | `website/` 产品介绍与使用场景（`pnpm dev:website`）                 |
+| 模块       | 说明                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------- |
+| **资源库** | 本机文件夹浏览、添加/删改（仅本机）、仅本地 / 已同步角标、Inspector                   |
+| **同步**   | 显式 pull/push；待推送角标；不锁库                                                    |
+| **外链**   | 复制公网链接；无连接 / 仅本地 / 私有仓有引导                                          |
+| **连接**   | 设置中统一向导添加 GitHub / Gitee（PAT 仅本机）                                       |
+| **处理**   | 选中图片 → 裁剪 / 转换，结果写回原文件夹（仅本机）                                    |
+| **插件**   | 核心常开；官方可选默认关（Gitee / 局域网 / 图床）；第三方仅 Desktop / Mobile 离线安装 |
+| **官网**   | `website/` 产品介绍与使用场景（`pnpm dev:website`）                                   |
 
 ---
 
@@ -48,14 +49,14 @@ Pixuli/
 │   ├── core/            # @pixuli/core
 │   ├── plugin-storage-github/
 │   ├── plugin-storage-gitee/
-│   ├── plugin-kind-* /
-│   ├── plugin-feature-lan-share/  # @pixuli/feature-lan-share
-│   ├── plugin-feature-image-host/  # @pixuli/feature-image-host
-│   ├── plugin-feature-operation-log/  # @pixuli/feature-operation-log
-│   ├── plugin-ext-reader/ # @pixuli/ext-reader（外部安装，仅 Desktop / Mobile）
-│   ├── plugin-ext-notes/  # @pixuli/ext-notes（外部安装，仅 Desktop / Mobile）
-│   └── plugin-ext-graph/  # @pixuli/ext-graph（外部安装，仅 Desktop / Mobile）
-├── docs/                # guide · product · architecture
+│   ├── plugin-kind-image|pdf|markdown|text|video/
+│   ├── plugin-feature-lan-share/     # @pixuli/feature-lan-share
+│   ├── plugin-feature-image-host/    # @pixuli/feature-image-host
+│   ├── plugin-feature-operation-log/ # @pixuli/feature-operation-log
+│   ├── plugin-ext-reader/            # @pixuli/ext-reader（外部安装，仅 Desktop / Mobile）
+│   ├── plugin-ext-notes/             # @pixuli/ext-notes（外部安装，仅 Desktop / Mobile）
+│   └── plugin-ext-graph/             # @pixuli/ext-graph（外部安装，仅 Desktop / Mobile）
+├── docs/                # guide · product · architecture · configuration · plugins-runtime
 ├── PLANS.md · DECISIONS.md · AGENTS.md
 └── .github/workflows/
 ```
@@ -87,11 +88,15 @@ Desktop：macOS 10.15+ / Windows 10+。Android：Android Studio、SDK 33+、JDK
 
 ## 下载与 Demo
 
-| 端      | 获取                                                                          |
-| ------- | ----------------------------------------------------------------------------- |
-| Web     | [pixuli-web.vercel.app](https://pixuli-web.vercel.app/)                       |
-| Desktop | [Releases](https://github.com/trueLoving/Pixuli/releases) · `v{版本}-desktop` |
-| Android | Releases · `v{版本}-android` APK                                              |
+| 端      | 获取                                                      |
+| ------- | --------------------------------------------------------- |
+| Web     | [pixuli-web.vercel.app](https://pixuli-web.vercel.app/)   |
+| Desktop | [Releases](https://github.com/trueLoving/Pixuli/releases) |
+| Android | Releases · APK                                            |
+
+当前产品版本为 **2.0.0**。GitHub 上的 2.0 安装包是预发布
+[`v2.0.0-alpha.0`](https://github.com/trueLoving/Pixuli/releases/tag/v2.0.0-alpha.0)；`v1.3.0-desktop`
+为 1.x 历史线。
 
 ---
 
@@ -102,6 +107,9 @@ Desktop：macOS 10.15+ / Windows 10+。Android：Android Studio、SDK 33+、JDK
 | 用户     | [docs/guide.md](docs/guide.md)                                                 |
 | 产品规则 | [docs/product.md](docs/product.md)                                             |
 | 架构     | [docs/architecture.md](docs/architecture.md)                                   |
+| 配置     | [docs/configuration.md](docs/configuration.md)                                 |
+| 插件     | [docs/plugins-runtime.md](docs/plugins-runtime.md)                             |
+| 快捷键   | [docs/keyboard-scenes.md](docs/keyboard-scenes.md)                             |
 | 进度     | [PLANS.md](./PLANS.md) · [Issues](https://github.com/trueLoving/Pixuli/issues) |
 | 决策     | [DECISIONS.md](./DECISIONS.md)                                                 |
 | AI 助手  | [AGENTS.md](./AGENTS.md)                                                       |

@@ -35,13 +35,13 @@
  plugins/kinds （core）     引擎+/ui
 ```
 
-| 层         | 职责                                                      |
-| ---------- | --------------------------------------------------------- |
-| app        | 路由、状态、壳、工作区适配、注册 storage/kind/feature、UI |
-| core       | 类型、Registry、LocalVault / Sync / Kind 契约、平台抽象   |
-| storage-\* | 云 API、sync、`buildPublicUrl`；无 React                  |
-| kind-\*    | 文件类型（识别、预览；可选 editor/process `/ui`）         |
-| feature-\* | 可选增强（如局域网）；经 settings/command/overlay 贡献    |
+| 层         | 职责                                                                            |
+| ---------- | ------------------------------------------------------------------------------- |
+| app        | 路由、状态、壳、工作区适配、注册 storage/kind/feature、UI                       |
+| core       | 类型、Registry、LocalVault / Sync / Kind 契约、平台抽象                         |
+| storage-\* | 云 API、sync、`buildPublicUrl`；无 React                                        |
+| kind-\*    | 文件类型（识别、预览；可选 editor/process `/ui`）                               |
+| feature-\* | 可选增强（局域网、图床、操作日志等）；经 settings/command/overlay/Activity 贡献 |
 
 UI 分层：L1 `features/`+`stores/` · L2 薄 `src/ui` · L3
 `layouts/`+`platforms/`+`boot/`。
@@ -75,10 +75,12 @@ Token 与连接配置仅存客户端。
 
 - **Runtime**：`@pixuli/core/plugin-runtime`；app 入口
   [`app/src/plugins/runtime.ts`](../app/src/plugins/runtime.ts)（Builtin
-  `startSync`，状态 `localStorage`）。
+  `startSync`）。核心启用与第三方安装记录在
+  `localStorage`；官方可选与第三方按工作区 `.pixuli/plugins.json` 加载。
 - **UI 槽位**：[`app/src/plugins/uiRegistry.ts`](../app/src/plugins/uiRegistry.ts)
-  （preview / thumbnail / connectionFields /
-  sourceIcon）；壳组件按贡献渲染，禁止按 pluginId 写死分支。见
+  （preview / thumbnail / kind.action / connectionFields / sourceIcon / settings
+  / command / overlay / Activity /
+  locales）；壳组件按贡献渲染，禁止按 pluginId 写死分支。见
   [plugins-runtime.md](./plugins-runtime.md)。
 - **Storage**：`storageRegistry`（经 Runtime onload 注册）→
   `storageRegistry.create(pluginId, ctx)` /
@@ -93,7 +95,8 @@ Token 与连接配置仅存客户端。
   `readAssetBytes` / `saveProcessedAsset`）。
 - 包 `exports` 直指 `src`；不必先 `build:packages`。
 
-远期 Obsidian 式扩展见 [#126](https://github.com/trueLoving/Pixuli/issues/126)。
+Obsidian 式体系仍由 [#126](https://github.com/trueLoving/Pixuli/issues/126)
+跟踪；商店 UI / 签名 / SceneProfile 后置。
 
 ---
 
@@ -190,9 +193,9 @@ Token 与连接配置仅存客户端。
 
 ## 7.3 操作日志（Feature 插件）
 
-- 包：`@pixuli/feature-operation-log`（`feature.operation-log`；全平台；默认开）
+- 包：`@pixuli/feature-operation-log`（`feature.operation-log`；全平台；核心，不可关）
 - 契约仍在 `@pixuli/core/operation-log`；UI / store / localStorage 适配在插件包
-- App 库突变经 `PLUGIN_EVENT.operationLogAdd` emit；插件关闭则无订阅、不记录
+- App 库突变与同步结果经 `PLUGIN_EVENT.operationLogAdd` emit
 - Activity 视图经 `registerActivityView`（无设置分区）；导出经
   `PluginApi.app.downloadTextFile`（Android「下载」/ iOS「文稿」/
   Web·Desktop 浏览器下载）
@@ -204,7 +207,8 @@ Token 与连接配置仅存客户端。
 
 - 包：`@pixuli/ext-reader`（`ext.reader`；仅 Desktop /
   Mobile；第三方，安装后默认关）
-- 活动栏「阅读」列出当前工作区 PDF；阅读器、目录、全文搜索、书签与进度在包内
+- 活动栏「阅读」列出当前工作区 PDF；连续滚动、目录、全文搜索、书签与进度在包内
+- 正文带文字层，可选择复制；搜索高亮命中；打开失败可重试；支持夜间反色
 - PDF 解析自维护 `pdfjs-dist`，不依赖
   `@pixuli/kind-pdf`；库内预览仍由核心文件插件负责
 - 进度 / 书签按工作区写入 `.pixuli/plugins/ext.reader/data.json`（永不同步）
@@ -224,14 +228,27 @@ Token 与连接配置仅存客户端。
 
 ---
 
+## 7.6 笔记（外部插件）
+
+- 包：`@pixuli/ext-notes`（`ext.notes`；仅 Desktop /
+  Mobile；第三方，安装后默认关）
+- 活动栏「笔记」在当前工作区管理 Markdown：选根目录、建文件、编辑、搜索、书签与沉浸阅读
+- 笔记根写入工作区 `.pixuli/settings.json` 的
+  `ext.notes.root`；书签与上次打开位置写入 `.pixuli/plugins/ext.notes/data.json`
+- Markdown 编辑使用插件自带 Crepe，不依赖其它插件包；库内预览 / 轻量编辑仍由
+  `kind-markdown` 负责
+- 正文写回工作区文件，可随库同步；改文件只写本机，不自动 push
+
+---
+
 ## 8. 发版
 
-| 规则   | 说明                                                               |
-| ------ | ------------------------------------------------------------------ |
-| SemVer | `app/package.json` 为产品版本 SSOT                                 |
-| Tag    | 统一 `v{semver}`；分端亦可 `v{semver}-desktop` / `-android`        |
-| CI     | `pnpm ci`（推 `main`）                                             |
-| 发版   | `release.yml` 等 **workflow_dispatch**；Desktop / Android 手动触发 |
+| 规则   | 说明                                                                                             |
+| ------ | ------------------------------------------------------------------------------------------------ |
+| SemVer | `app/package.json` 为产品版本 SSOT                                                               |
+| Tag    | 当前发版工作流打统一 `v{semver}`（如 `v2.0.0-alpha.0`）；1.x 历史 tag 带 `-desktop` / `-android` |
+| CI     | `pnpm ci`（推 `main`）                                                                           |
+| 发版   | `release.yml` 等 **workflow_dispatch**；Desktop / Android 手动触发                               |
 
 检查清单：三端冒烟、主路径（添加→同步→复制链接）无阻塞缺陷、CHANGELOG 单一版本节。不建议新用户安装 1.x 历史 tag。
 

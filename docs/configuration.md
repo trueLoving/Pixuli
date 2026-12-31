@@ -64,7 +64,10 @@
 | 官方 Feature · LAN          | 设备名、导入目标夹、重名策略                                                      | `lanShare.*`                            | `machine`（设备名）/ `workspace`（导入策略）             |
 | 官方 Feature · 操作日志     | 若有「保留条数、是否启用面板」等偏好                                              | `operationLog.*`（若声明）              | 多为 `workspace`；**日志正文**仍是状态 → `plugins/<id>/` |
 | 官方 Storage · GitHub/Gitee | 连接字段主要在**连接簿**条目的 `config`（含 token）；插件若还有全局偏好可另贡献键 | `sources.json` 内 `pluginId` + `config` | 用户层地址簿                                             |
-| 第三方（如 Notes）          | 编辑器习惯、侧栏宽度、Zen 默认等                                                  | 强制 `ext.notes.*` / `pluginId.*`       | 由 manifest 声明                                         |
+| 官方 Feature · 图床         | 当前无独立设置键；启停走 `plugins.json`                                           | —                                       | 列表与复制属运行时                                       |
+| 第三方 · Notes              | 笔记根；编辑器习惯、侧栏宽度、Zen 默认等                                          | `ext.notes.*`                           | `ext.notes.root` 已落地；侧栏等为本机 UI 记忆            |
+| 第三方 · Reader             | 当前无独立设置键                                                                  | —                                       | 进度 / 书签是状态 → `plugins/ext.reader/`                |
+| 第三方 · Graph              | 图谱根目录                                                                        | `ext.graph.root`                        | `workspace`；节点正文在库内图谱目录                      |
 
 **规则摘要：**
 
@@ -91,7 +94,10 @@
     ├── lanShare.*                    → §4.9.1
     ├── operation-log（多为状态）     → §4.9.2
     ├── ext.notes.*                   → §4.9.3
-    └── 第三方 pluginId.*             → §4.9.4
+    ├── ext.graph.root                → §4.9.4
+    ├── ext.reader（多为状态）        → §4.9.5
+    ├── 图床（无独立设置键）          → §4.9.6
+    └── 其它第三方 pluginId.*         → §4.9.7
 ```
 
 字段级「现状 ↔ 目标」均在 **§4**。  
@@ -545,7 +551,26 @@ Host 启停、token 轮换等属**运行时状态**，不进上述设置键。
 | 上次打开         | 库内相对路径或空                           | 空             | 重进笔记时恢复       | ✅ 工作区 `data.json` 字段 `lastOpenedPath`                                                                                                                                                                | **状态**，留 data.json                                                                                                  |
 | Zen 模式         | 布尔                                       | 关             | 沉浸阅读             | ⚠️ **仅会话 UI 状态**，不落盘                                                                                                                                                                              | 若要记忆 → `ext.notes.zenModeDefault`；否则保持非配置                                                                   |
 
-#### 4.9.4 第三方通则
+#### 4.9.4 Graph（`ext.graph`）
+
+| 目标键 / 数据    | 合法值                    | 默认    | 作用         | **现状**                                                                               | **目标**                              |
+| ---------------- | ------------------------- | ------- | ------------ | -------------------------------------------------------------------------------------- | ------------------------------------- |
+| `ext.graph.root` | 库内相对路径              | `graph` | 图谱根目录   | ✅ 插件设置项（`workspace` scope，写工作区 `.pixuli/settings.json`）；设置 → 图谱 可改 | **已落地**（经 `PluginApi.settings`） |
+| 节点与 schema    | `node.md` / `schema.json` | —       | 库内容       | ✅ 写在图谱根下；可随库同步                                                            | **不是**设置；属工作区文件            |
+| 选中节点等 UI    | —                         | —       | 本机交互状态 | ✅ `.pixuli/plugins/ext.graph/`                                                        | **状态**，留插件目录                  |
+
+#### 4.9.5 Reader（`ext.reader`）
+
+| 项          | 现状                                                          | 目标                    |
+| ----------- | ------------------------------------------------------------- | ----------------------- |
+| 设置键      | 无独立 `contributes.settings`                                 | 若有阅读偏好再声明      |
+| 进度 / 书签 | `.pixuli/plugins/ext.reader/data.json`（含 `lastOpenedPath`） | **状态**，不进 settings |
+
+#### 4.9.6 图床（`feature.image-host`）
+
+当前无插件设置键。启停在工作区 `.pixuli/plugins.json`；列表与复制是运行时行为。
+
+#### 4.9.7 第三方通则
 
 - 设置键强制 **`pluginId.`** 前缀；`scope` 由 manifest 声明。
 - 大体量 / 高频 → 继续 `.pixuli/plugins/<id>/data.json`。
@@ -596,12 +621,13 @@ Host 启停、token 轮换等属**运行时状态**，不进上述设置键。
   "lanShare.import.targetFolder": "inbox/lan",
   "lanShare.import.strategy": "skip",
   "ext.notes.root": "notes",
+  "ext.graph.root": "graph",
 }
 ```
 
 **连接簿**（另文件，可含明文）：见 §4.5 / §6.1。  
 **启停：** `.pixuli/plugins.json` →
-`{ "version": 1, "enabled": ["feature.lan-share", "ext.notes"], "updatedAt": "…" }`。
+`{ "version": 1, "enabled": ["gitee", "feature.lan-share", "feature.image-host", "ext.notes"], "updatedAt": "…" }`。
 
 ---
 
@@ -611,10 +637,10 @@ Host 启停、token 轮换等属**运行时状态**，不进上述设置键。
 > `contributes.settings`（键、类型、默认值、scope 的**数据契约**）+
 > `PluginApi.settings`（见
 > [plugins-runtime.md](plugins-runtime.md)）；使用者为笔记 `ext.notes.root`、LAN
-> `lanShare.import.*`。
+> `lanShare.import.*`、图谱 `ext.graph.root`。
 >
 > **设置界面不由 App 按 schema 生成**：插件通过 `registerSettingsSection`
-> 提供菜单名与渲染组件，表单内容（控件、文件夹选择器、校验提示）由插件自己实现，App 只负责分区菜单与挂载。笔记、LAN 都是这样。
+> 提供菜单名与渲染组件，表单内容（控件、文件夹选择器、校验提示）由插件自己实现，App 只负责分区菜单与挂载。笔记、LAN、图谱都是这样。
 
 manifest（示意）：
 
@@ -756,7 +782,7 @@ Code 扩展启停，与扁平 settings 分文件）。
 ```jsonc
 {
   "version": 1,
-  "enabled": ["storage.gitee", "feature.lan-share", "ext.notes"],
+  "enabled": ["gitee", "feature.lan-share", "feature.image-host", "ext.notes"],
 }
 ```
 
@@ -842,18 +868,19 @@ sources  ───────────────────────�
 
 ## 8. 现状对照（实现尚未对齐设计时）
 
-| 设计                                             | 现状                                                                                       |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3）                             |
-| `<root>/.pixuli/settings.json`                   | ✅ 路径 + 切库加载合并；已接入 `sync.ignorePatterns` / `sync.pullModeDefault`（§4.4）      |
-| `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                          |
-| `{userData}/sources.json`（可含明文 token）      | ✅ Desktop / Mobile 文件；Web 同构 JSON `pixuli.sources.file.v1`（§4.5）                   |
-| 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                      |
-| 会话文件                                         | ✅ Desktop / Mobile `workspace-sessions.json`；Web 同构 JSON（§4.7）                       |
-| 同库多视图 / 工作区模式                          | ✅ Desktop / Mobile `workspace-views.json`、`workspace-mode.json`；Web 同构 JSON（§4.7.1） |
-| Notes 侧栏/根                                    | 侧栏：localStorage 按工作区分桶；根：`ext.notes.root` 在工作区 settings.json（§4.9.3）     |
-| 个人备份 UI                                      | transfer 保留；菜单暂藏                                                                    |
-| JSONC                                            | ✅ 用户层与工作区 `settings.json` 支持注释和尾逗号；写回时保留未改动部分的注释和格式       |
+| 设计                                             | 现状                                                                                                                                                  |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{userData}/settings.json`（及 Web/Mobile 同构） | ✅ 壳三键已落地（§4.2）；library.\* 等多数字段尚未存在（§4.3）                                                                                        |
+| `<root>/.pixuli/settings.json`                   | ✅ 路径 + 切库加载合并；已接入 `sync.ignorePatterns` / `sync.pullModeDefault`（§4.4），以及 `lanShare.import.*` / `ext.notes.root` / `ext.graph.root` |
+| `sync.ignorePatterns`                            | ✅ 工作区 `settings.json`（§4.4）                                                                                                                     |
+| `{userData}/sources.json`（可含明文 token）      | ✅ Desktop / Mobile 文件；Web 同构 JSON `pixuli.sources.file.v1`（§4.5）                                                                              |
+| 插件启停                                         | `.pixuli/plugins.json` 已落地（§4.6）                                                                                                                 |
+| 会话文件                                         | ✅ Desktop / Mobile `workspace-sessions.json`；Web 同构 JSON（§4.7）                                                                                  |
+| 同库多视图 / 工作区模式                          | ✅ Desktop / Mobile `workspace-views.json`、`workspace-mode.json`；Web 同构 JSON（§4.7.1）                                                            |
+| Notes 侧栏/根                                    | 侧栏：localStorage 按工作区分桶；根：`ext.notes.root` 在工作区 settings.json（§4.9.3）                                                                |
+| Graph 根 / Reader 进度                           | 根：`ext.graph.root` 在工作区 settings.json（§4.9.4）；阅读进度 / 书签在 `plugins/ext.reader/`（§4.9.5）                                              |
+| 个人备份 UI                                      | transfer 保留；菜单暂藏                                                                                                                               |
+| JSONC                                            | ✅ 用户层与工作区 `settings.json` 支持注释和尾逗号；写回时保留未改动部分的注释和格式                                                                  |
 
 个人配置信封（过渡期仍可用）：
 

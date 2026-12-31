@@ -46,7 +46,8 @@ storageRegistry.create(pluginId, {
 ## Gitee-specific
 
 - REF-607 P7：无 Host 图片代理；`buildPublicUrl` / `getRawUrl` 返回公网 raw 直链
-- 复制链接：`image.publicUrl || image.githubUrl || image.url`
+- 复制链接：已同步资源走 `buildPublicUrl` / `getRawUrl`；App 侧经 `copyLink`
+  / 图床插件的 `app.resolvePublicUrl`
 
 ## Verify
 
