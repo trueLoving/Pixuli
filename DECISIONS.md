@@ -49,19 +49,19 @@ Gitee 等）管自己的图、文档、视频——**云是同步与外链通道
 | D2.8  | 处理在库内弹窗                         | 按类型扩展；结果仅本机写回                                      |
 | D2.9  | 用户安装插件端策略                     | 仅 Desktop + Mobile；**Web 永不开放**                           |
 | D2.10 | App 核心精简 + 插件扩展场景            | 首启最轻；特性进插件；场景包挂工作区会话（后置）                |
-| D2.11 | 库内展示名 = 磁盘文件名                | 真重命名；远端先 GitHub；时间戳前缀非常态                       |
+| D2.11 | 库内展示名 = 磁盘文件名                | 真重命名；GitHub / Gitee 均经 `syncPush`；时间戳前缀非常态      |
 | D2.12 | Mobile 工作区双模式                    | 默认应用沙箱；可选打开本机文件夹（SAF）                         |
-| D2.13 | 同步可观测走操作日志                   | 扩展 operation-log；不另做「同步日志」产品                      |
+| D2.13 | 同步可观测走操作日志                   | 扩展 operation-log Activity；不另做「同步日志」产品             |
 | D2.14 | 插件三层：核心 / 官方可选 / 第三方     | 核心锁定常开；官方可选随包默认关；第三方仅 Desk/Mobile          |
-| D2.15 | 分层设置 `settings.json`（仿 VS Code） | 默认 < 用户 < 工作区；按 scope 限定可覆盖层；密钥与状态不进设置 |
+| D2.15 | 分层设置 `settings.json`（仿 VS Code） | 部分落地：壳键与工作区同步策略已进 settings；`library.*` 仍待迁 |
 
 ### D2.9 · 用户安装插件（external）三端策略
 
-| 端      | Builtin 官方插件 | 用户自行安装 / 卸载（external）         |
-| ------- | ---------------- | --------------------------------------- |
-| Web     | 有               | **不做**（无 sideload / 远程脚本）      |
-| Desktop | 有               | **做**（本机目录；Loader PoC 已有）     |
-| Mobile  | 有               | **做**（应用私有目录；Loader PoC 已有） |
+| 端      | Builtin 官方插件 | 用户自行安装 / 卸载（external）                   |
+| ------- | ---------------- | ------------------------------------------------- |
+| Web     | 有               | **不做**（无 sideload / 远程脚本）                |
+| Desktop | 有               | **做**（`userData/plugins`；设置内可安装 / 卸载） |
+| Mobile  | 有               | **做**（应用私有目录；设置内可安装 / 卸载）       |
 
 理由：Web 无法安全、持久地托管第三方代码（CSP、无可靠本机插件目录、供应链风险）；Desktop
 / Mobile 具备应用私有文件系统，与 Obsidian 式本机插件一致。商店 UI
@@ -95,7 +95,7 @@ Worker / manifest / 离线缓存只会抬成本，并与「Web
 | 层                 | 职责                                                                                                                 |
 | ------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | **App**            | 核心链路与壳：本机 Vault / 库浏览、同步引擎挂钩、复制链接、平台适配器、Plugin Runtime 宿主                           |
-| **插件**           | 可选能力：Storage / Kind / Feature（如局域网、操作日志等）                                                           |
+| **插件**           | 可选能力：Storage / Kind / Feature（如局域网、图床、操作日志等）                                                     |
 | **场景包（后置）** | 命名的 `SceneProfile`：一组 pluginId + 启用态（及可选安装源）；**绑定工作区会话**（§4.1 页签），不另造窗口级插件矩阵 |
 
 **场景包与页签（产品口径，实现后置）：**
@@ -127,8 +127,9 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 = `@pixuli/feature-operation-log`（全平台，核心；App 经
 `PLUGIN_EVENT.operationLogAdd` 写入）。官方 **Gitee**
 为官方可选，默认关闭（`defaultEnabled: false`）。官方 **图床** =
-`@pixuli/feature-image-host`（全平台，官方可选，默认关）。场景包（挂工作区会话）与商店、多页签实现均后置；Web 仍遵守 D2.9。阅读插件
-`@pixuli/ext-reader` 为第三方，仅 Desktop / Mobile 离线安装。
+`@pixuli/feature-image-host`（全平台，官方可选，默认关）。场景包（挂工作区会话）与商店、签名均后置；Web 仍遵守 D2.9。第三方
+`@pixuli/ext-reader` / `@pixuli/ext-notes` / `@pixuli/ext-graph` 仅 Desktop /
+Mobile 离线安装。
 
 与 [#126](https://github.com/trueLoving/Pixuli/issues/126) 同向。详见
 [docs/product.md](docs/product.md)、[docs/plugins-runtime.md](docs/plugins-runtime.md)。
@@ -145,15 +146,15 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 
 **代码与配置位置：**
 
-| 内容                        | 位置                                                                                              |
-| --------------------------- | ------------------------------------------------------------------------------------------------- |
-| 第三方插件代码              | 应用全局：Desktop `userData/plugins/<id>/`；Mobile `Directory.Data/plugins/<id>/`；**不进工作区** |
-| 核心 / 官方可选的应用级偏好 | 应用全局（与语言、主题同级）                                                                      |
-| 官方可选启停态              | 工作区 `.pixuli/plugins.json`（与第三方同；含 Gitee / LAN）                                       |
-| 第三方启停态                | 工作区 `.pixuli/plugins.json`（永不同步，D3）                                                     |
-| 第三方插件配置              | 工作区 `.pixuli/plugins/<id>/`，经 Runtime 提供的数据读写接口，插件不自行拼路径                   |
-| 属于库的插件数据            | 该工作区 `.pixuli/`（如操作日志记录）                                                             |
-| 密钥（PAT 等）              | 系统安全存储，**不以明文进 `.pixuli`**                                                            |
+| 内容                        | 位置                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| 第三方插件代码              | 应用全局：Desktop `userData/plugins/<id>/`；Mobile `Directory.Data/plugins/<id>/`；**不进工作区**     |
+| 核心 / 官方可选的应用级偏好 | 应用全局（与语言、主题同级）                                                                          |
+| 官方可选启停态              | 工作区 `.pixuli/plugins.json`（与第三方同；含 Gitee / LAN / 图床）                                    |
+| 第三方启停态                | 工作区 `.pixuli/plugins.json`（永不同步，D3）                                                         |
+| 第三方插件配置              | 工作区 `.pixuli/settings.json`（设置）或 `.pixuli/plugins/<id>/`（状态），经 Runtime 读写             |
+| 属于库的插件数据            | 该工作区 `.pixuli/`（如操作日志记录）                                                                 |
+| 密钥（PAT 等）              | 本机连接簿（Desktop / Mobile `sources.json`；Web 同构 JSON），可含明文；不进 `.pixuli`、不随 Git 同步 |
 
 **理由：**
 
@@ -177,7 +178,10 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 
 ### D2.15 · 分层设置 `settings.json`（仿 VS Code）
 
-**状态：** 已定方向，**未实现**；落地时分步做，本条为目标口径。
+**状态：** **部分落地**。壳层 `app.language` / `app.theme` / `app.activityBar`
+已在用户层 `settings.json`；工作区已接入 `sync.ignorePatterns` /
+`sync.pullModeDefault` 与部分插件键。`library.*` 等仍未迁入。密钥口径以本节与
+[docs/configuration.md](docs/configuration.md) 为准：本机连接簿允许明文 PAT。
 
 **结论：** 用户可调的「设置」统一为两层 `settings.json`（同一格式），按
 **默认 < 用户 < 工作区** 合并；每个设置声明 `scope`
@@ -225,8 +229,8 @@ overlay / events / host / `PluginApi.app`）已落地；`manifest.platforms`
 
 **插件设置：** manifest 以 `contributes.settings`
 声明键、类型、默认值、`scope`、描述（i18n
-key）；设置页按 schema 生成，也可直接编辑 JSON。插件只能读写自身命名空间（内置用短前缀如
-`lanShare.*`，第三方用插件 id 前缀），经 Runtime 读取合并后的值，不自行拼路径。
+key）。插件经 Runtime 读写合并后的值，不自行拼路径；界面可由插件贡献，也可直接编辑 JSON。命名空间：内置用短前缀如
+`lanShare.*`，第三方用插件 id 前缀。
 
 **不进设置的：**
 
@@ -237,7 +241,7 @@ key）；设置页按 schema 生成，也可直接编辑 JSON。插件只能读�
 | 第三方启停态                            | `.pixuli/plugins.json`（D2.14；同 VS Code 扩展启停不进设置） |
 | 多工作区管理（工作区列表 / 会话、源库） | 平台存储                                                     |
 | Web 目录句柄 / Mobile SAF 授权          | 平台存储（必须在打开工作区之前可读）                         |
-| 密钥（PAT 等）                          | 系统安全存储；设置内只存引用（如 sourceId）                  |
+| 密钥（PAT 等）                          | 本机连接簿 `sources.json`（可含明文）；工作区只绑定 sourceId |
 
 **健壮性：**
 支持 JSONC（注释、尾逗号）；单项校验失败回退默认并提示，不让一处写错拖垮整份设置；程序写入只改目标键并尽量保留用户格式与注释。
@@ -249,11 +253,10 @@ key）；设置页按 schema 生成，也可直接编辑 JSON。插件只能读�
 - scope 把「属于人 / 设备」与「属于库」分开，避免工作区覆盖语言等导致体验跳变，也避免设备级配置被拷到他机。
 - 设置与状态分离：设置小、可读可手改；日志等大体量数据不进单文件，避免整文件重写与互相覆盖。
 
-**迁移口径（落地时）：**
-现有 localStorage 项（主题、语言、活动栏、库视图记忆等）首次启动迁入用户层；D2.14 已落的
-`.pixuli/plugins/<id>/data.json`
-中属于「设置」的部分（如局域网导入目标夹 / 策略）迁入工作区
-`settings.json`，属于状态的留原处。新工作区不继承旧全局值，走默认 / 用户层。
+**迁移口径：** 壳层主题、语言、活动栏已从 localStorage 迁入用户层
+`settings.json`；库视图记忆等 `library.*`
+仍待迁。局域网导入目标夹 / 策略已在工作区 `settings.json`。属于状态的留在
+`.pixuli/plugins/<id>/`。新工作区不继承旧全局库偏好，走默认 / 用户层。
 
 **跨设备迁移（已定）：** 用户配置（用户层与工作区
 `settings.json`）**不**同步到远程仓库， `.pixuli/`
@@ -273,11 +276,11 @@ Pixuli / 远端相对路径 1:1）。
 | 时间戳前缀    | **非常态**：不作为入库默认；撞名用 `name-2.ext`                            |
 | 冲突策略      | 可读名优先；`allocateUniqueRelativePath` / `uniqueRelativePath`            |
 | 同步推送      | 路径变更 → `pendingRemoteDelete`（旧远端）+ 新路径 upload；同批 `syncPush` |
-| 远端 Provider | **先 GitHub**（Git Data 批量 commit）；**Gitee 后置**                      |
+| 远端 Provider | GitHub / Gitee 均经 `syncPush`；Gitee 批量失败时顺序回退                   |
 | 存量文件      | 已带时间戳前缀的路径可继续打开；不做历史强制迁移；展示用真实磁盘 basename  |
 
 **落地：** 新入库无时间戳前缀；`renameFile` / `moveFile`
-对齐 name；push 删旧传新。Gitee 真重命名随其 `syncPush` 能力补齐。
+对齐 name；push 删旧传新。Gitee 已具备 `syncPush`（含删旧传新）。
 
 **非目标：**
 不为了「只改展示、不改路径」长期维持双轨；不为存量 timestamp 路径做自动改名迁移。
@@ -309,18 +312,17 @@ Web 的「打开本机文件夹」能力，但**不取消**应用沙箱工作区
 | 项            | 选择                                                                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 承载          | 官方 **操作日志** Feature（全平台；经 `PLUGIN_EVENT.operationLogAdd`）                                                                                |
-| 动作类型      | 扩展 `LogActionType`（如 `SYNC_PUSH` / `SYNC_PULL`，或统一 `SYNC` + `details.direction`）                                                             |
+| 动作类型      | 统一 `LogActionType.SYNC`，方向放在 `details.direction`                                                                                               |
 | 记录时机      | `runWorkspaceSync`（及对等入口）成功 / 失败各写一条；`details` 含 binding、pushed/pulled、路径级 intent（`upload` / `metadata` / `delete`）、错误摘要 |
-| 用户面        | 仍在设置 · 操作日志查询 / 导出；可按动作过滤同步                                                                                                      |
+| 用户面        | 活动栏 **操作日志** 视图查询 / 导出；可按动作过滤同步（含 `SYNC`）                                                                                    |
 | 开发者调试    | 可用 console / 导出 JSON 加深；不必默认进第二套 UI                                                                                                    |
 | 与远程/局域网 | 远程 Git 同步优先接入；局域网转移/整库导入若需排障可后置同类事件                                                                                      |
 
 **理由：**
 已有旁路可观测 Feature（D2.10）；再造「同步日志」会双份存储、双入口、分叉导出。同步仍保持**显式触发**（产品硬规则）；日志只解释「点了同步之后发生了什么」，不暗示自动同步。
 
-**落地顺序（产品口径）：**
-先修正「内容变更不得被当成仅 metadata 推送」→ 再补同步操作日志 → Mobile
-SAF（D2.12）可并行排期但不宜挡主路径修复。
+**落地：** 内容变更按文件推送；`runWorkspaceSync` 成功 / 失败写入
+`LogActionType.SYNC`；Mobile SAF 已落地（D2.12）。
 
 ---
 

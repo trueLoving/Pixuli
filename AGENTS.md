@@ -53,7 +53,7 @@ packages/plugin-ext-graph/ → @pixuli/ext-graph（外部安装，仅 Desktop / 
 - 启动：`app/src/plugins/runtime.ts`（Builtin + Desk/Mobile external
   Loader；设置内插件管理）
 - UI 槽位：`app/src/plugins/uiRegistry` + `contribute*`（preview / thumbnail /
-  editor / process / settings / command；core 无 React）
+  editor / process / settings / command / overlay / Activity；core 无 React）
 - Feature：`@pixuli/feature-lan-share`（Activity / command / overlay / host；经
   `PluginApi.app`；`manifest.platforms`
   自声明）；`@pixuli/feature-image-host`（Activity；官方可选，默认关；经
@@ -62,6 +62,8 @@ packages/plugin-ext-graph/ → @pixuli/ext-graph（外部安装，仅 Desktop / 
   `PLUGIN_EVENT.operationLogAdd` 写入 / `app.downloadTextFile` 导出）
 - 外部阅读：`@pixuli/ext-reader`（Activity；库内 PDF 阅读，自维护 pdfjs；仅 Desktop
   / Mobile）
+- 外部笔记：`@pixuli/ext-notes`（Activity；工作区 Markdown 笔记；仅 Desktop /
+  Mobile）
 - 外部图谱：`@pixuli/ext-graph`（Activity；宿主只挂页面，节点与关系由插件实现；仅Desktop
   / Mobile）
 - 激活存储：`storageType` + `storageConfig`（非 github/gitee 双轨）
@@ -78,11 +80,11 @@ packages/plugin-ext-graph/ → @pixuli/ext-graph（外部安装，仅 Desktop / 
 
 - 与 Storage 正交；经 Runtime 注册（`app/src/kinds/registry.ts`）
 - 契约：`@pixuli/core/kinds`
-- Kind：`@pixuli/kind-pdf` / `kind-markdown` / `kind-text` /
+- Kind：`@pixuli/kind-image` / `kind-pdf` / `kind-markdown` / `kind-text` /
   `kind-video`；UI 在 onload 经 `PluginApi.ui` 贡献
 - 用户安装插件（D2.9）：仅 Desktop +
-  Mobile；**Web 禁止**。Desktop：`userData/plugins` + `registerExternal`；Mobile
-  Loader PoC 已有
+  Mobile；**Web 禁止**。Desktop：`userData/plugins` +
+  `registerExternal`；Mobile：`Directory.Data/plugins` + `registerExternal`
 - 外部插件示例（Desk+Mobile 同一 `plugin/`）：`examples/plugin-example-kind/`
 - 无 Kind 预览贡献时降级下载打开（`builtin.other`）
 

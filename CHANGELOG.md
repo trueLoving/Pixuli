@@ -9,60 +9,60 @@
 
 ## [Unreleased]
 
-> **M1 减负与归档**（REF-101～REF-112，2025–2026）。延后/不做见
-> [PLANS.md](PLANS.md) 与 [docs/product.md](docs/product.md)。
-
-适用于重构分支 `main` 上的
-**Web**、**Desktop**、**Mobile**。**基线产品版本：2.0.0**（三端统一 semver，相对 1.x 为 MAJOR）。下次打 tag 预计为
+**基线产品版本：2.0.0**（三端统一 semver，相对 1.x 为 MAJOR）。当前 GitHub 预发布为
+[`v2.0.0-alpha.0`](https://github.com/trueLoving/Pixuli/releases/tag/v2.0.0-alpha.0)。正式 tag 预计为
 `v2.0.0-desktop`、`v2.0.0-android`、`v2.0.0-web`。发版要点见
-[docs/architecture.md](docs/architecture.md)。
+[docs/architecture.md](docs/architecture.md)。延后 / 不做见 [PLANS.md](PLANS.md)
+与 [docs/product.md](docs/product.md)。
 
-### ⚠️ 破坏性变更
+2.0 是**本地优先的资源工作区**：本机文件夹为 SSOT；GitHub /
+Gitee 经同步插件；外链靠复制链接。Web / Desktop / Mobile 共用 `app`。
 
-#### 产品 — 已移除（不计划恢复）
+### 新增
 
-- **幻灯片（Slideshow）** — 独立路由、播放器、自动播放
-- **时间线（Timeline）** — 按时间分组浏览
-- **照片墙（Photo Wall）** 与 **3D 画廊** — 增强展示组件
-- **浏览模式 Tab** — 文件 / 幻灯片 / 时间线切换；改为 `/photos` 图床网格/列表
-- **Web 占位路由** — `analyze`、`edit`、`generate`（重定向至 `/photos`）
-- **Mobile（归档 RN）** — 浏览模式 Tab 与 `SlideShowPlayer`
-  已移除；主线为 Capacitor + `app`
+- **本地工作区**
+  — 打开或创建本机文件夹；库内添加 / 删改 / 移动只动本机，不自动上云
+- **显式同步** — pull / push；同步成功后本机检查点可恢复
+- **复制链接** — 无「发布」；无连接 / 仅本地 / 已同步公开链接三态引导
+- **文件类型** — 图片 / PDF / Markdown
+  / 文本 / 视频同库预览；无预览贡献时降级下载打开
+- **插件运行时** — 核心常开；官方可选默认关（Gitee、局域网共享、图床）；Desktop
+  / Mobile 可离线安装第三方（阅读、笔记、图谱）
+- **操作日志** — 活动栏视图；同步成功 / 失败写入 `SYNC` 记录，可导出
+- **工作区会话** — 管理多个本地库；同库多视图页签（场景包 SceneProfile 仍后置）
+- **Mobile 工作区** — 应用沙箱默认；可选 Android SAF 打开本机文件夹
+- **官网** — `website/` 产品介绍与场景
 
-**新导航（Web/Desktop）：** 照片 · 压缩 · 转换 · 设置。
+### 变更
 
-#### 架构 — 移除或归档
+- 数据主轴从「配置源后读写远端」改为「先开本地目录，再显式同步」
+- 存储改为 `StorageProvider` 插件；应用不直接堆 Git API 细节
+- UI 内联在 `app/src/ui`；三端同一套界面
+- 图片处理使用 Canvas 裁剪 / 转换，结果写回原文件夹（仅本机）
+- Gitee 走直连 raw URL；默认不再提供 Host 代理
+- Web 为浏览器轻入口，不做 PWA
+- 展示名与磁盘文件名一致；入库不再默认加时间戳前缀
+- PAT 存在本机连接簿，不进 `.pixuli/`，不随 Git 同步
 
-- **`packages/wasm`** — 已从仓库移除（曾迁至 `archive/wasm/`；`archive/`
-  已删除，快照见 tag `backup`）
-- **`benchmark/`** — 已从仓库移除
-- **`server/`**（NestJS）— 已从仓库移除；**非**官方交付物
-- **`apps/mobile`**（Expo
-  RN）— 已从仓库移除（REF-513）；Mobile 由 Capacitor 交付
-- **`archive/`** — 历史归档目录已删除，降低维护成本；查阅请检出 tag `backup`
-- **Electron WASM IPC** 与 **`pixuli-wasm`** 依赖 — 已从 Desktop 构建移除
-- **`performance` / `devtools`** — 未接入 UI 模块已删
-- **`pptxgenjs`** 及幻灯片相关依赖 — 已移除
+### 移除
 
-#### 行为变更
-
-- **图片处理** — Web/Desktop 渲染进程使用
-  **Canvas**；主应用构建与运行**不再需要** Rust WASM
-- **Desktop 开发** — **不再需要** Rust 工具链（WASM 已归档）
-- **Gitee 图片** — `app` 已移除 Host 代理，改为本地工作区 + 直连 raw
-  URL；全仓收官见 REF-607 P7（#173）
-- **三端工程** — Web / Desktop / Mobile 共用 `app` +
-  `@pixuli/ui`（REF-514、REF-516）
+- 幻灯片、时间线、照片墙与 3D 画廊
+- 1.x 浏览模式 Tab 与独立「照片 · 压缩 · 转换 · 设置」导航
+- Web 占位路由 `analyze`、`edit`、`generate`
+- Expo React Native 的 `apps/mobile`；Mobile 改为 Capacitor Android
+- 官方 NestJS Server、WASM / `pixuli-wasm`、`archive/`
+- 又拍云等 1.x 仓库源
 
 ### 迁移说明
 
-| 若你曾使用…                                | 现在…                                                           |
-| ------------------------------------------ | --------------------------------------------------------------- |
-| 幻灯片 / 时间线 / 照片墙                   | 使用资源库列表；见 [docs/product.md](docs/product.md)           |
-| Desktop WASM / Rust AI                     | Canvas 处理；历史 WASM 已从仓库移除                             |
-| 官方 NestJS Server                         | 自定义 `StorageProvider` 或社区自建                             |
-| Expo RN `apps/mobile`                      | 使用 Capacitor Android APK                                      |
-| Release `v1.3.0-desktop` / `v1.0.0-mobile` | 1.x 线；升级目标为 **2.0.0**（非 1.4.x）；请先读 `[Unreleased]` |
+| 若你曾使用…                                | 现在…                                                       |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| 幻灯片 / 时间线 / 照片墙                   | 使用资源库文件夹浏览；见 [docs/product.md](docs/product.md) |
+| 1.x 图床网格 / `/photos`                   | 打开本地工作区，同步后再复制链接                            |
+| Desktop WASM / Rust 处理                   | Canvas 处理；主应用不再需要 Rust                            |
+| 官方 NestJS Server                         | 无官方后端；同步走你自己的 GitHub / Gitee 仓                |
+| Expo RN `apps/mobile`                      | 使用 Capacitor Android APK                                  |
+| Release `v1.3.0-desktop` / `v1.0.0-mobile` | 1.x 线；升级目标为 **2.0.0**（非 1.4.x）；请先读本节        |
 
 ---
 
@@ -70,12 +70,8 @@
 
 ### [Unreleased]
 
-见上方 **[Unreleased](#unreleased)** 中 M1 破坏性变更。
-
-#### 🔧 变更（重构分支）
-
-- Desktop 与 Web 共用 `app` + `@pixuli/ui`
-- 工程整理见 REF-514（#152）
+见上方 **[Unreleased](#unreleased)**。Desktop 与 Web / Mobile 共用 `app` +
+`app/src/ui`。
 
 ---
 
@@ -202,15 +198,8 @@
 
 ### [Unreleased]
 
-见上方 **[Unreleased](#unreleased)** 中 M1 破坏性变更。
-
-#### 🔧 变更（重构分支）
-
-- PWA 与网格/列表图床为主 UX；三端单工程 `app`
-
-> **说明：** 下方旧版 Web `[Unreleased]`
-> 草稿（如曾写「新增幻灯片」）描述 M1 之前工作，在下次发版前以本节
-> **破坏性变更** 为准。
+见上方 **[Unreleased](#unreleased)**。Web 为浏览器轻入口，不做 PWA；三端共用
+`app`。
 
 ---
 
@@ -218,12 +207,8 @@
 
 ### [Unreleased]
 
-见上方 **[Unreleased](#unreleased)** 中 M1 破坏性变更。
-
-#### ⚠️ 破坏性变更（摘要）
-
-- 归档 RN 的浏览模式 Tab 与幻灯片播放器已移除
-- 主线：**Capacitor Android** + 与 Web/Desktop 同一套 UI（REF-509～516）
+见上方 **[Unreleased](#unreleased)**。主线为 **Capacitor Android**，与 Web /
+Desktop 同一套 UI。工作区默认为应用沙箱，可选本机文件夹。
 
 ---
 
@@ -256,7 +241,7 @@
 
 ---
 
-[Unreleased]: https://github.com/trueLoving/Pixuli/compare/v1.3.0-desktop...HEAD
+[Unreleased]: https://github.com/trueLoving/Pixuli/compare/v2.0.0-alpha.0...HEAD
 
 <!-- Desktop -->
 

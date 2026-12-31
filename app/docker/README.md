@@ -1,69 +1,54 @@
-# Docker Configuration for Pixuli Web
+# Pixuli Web 的 Docker 配置
 
-This directory contains all Docker-related configuration files for the Pixuli
-Web application.
+本目录存放 Pixuli Web 的 Docker 相关文件。
 
-## Files
+## 文件
 
-- `Dockerfile` - Docker image build configuration
-- `nginx.conf` - Nginx web server configuration
-- `.dockerignore` - Files to exclude from Docker build context
+- `Dockerfile` — 镜像构建
+- `nginx.conf` — Nginx 配置
+- `.dockerignore` — 构建上下文排除项
 
-## Building Docker Image
+## 构建镜像
 
-### Prerequisites
+### 前置
 
-1. Build the web application first:
+1. 先构建 Web 应用：
 
    ```bash
-   # From project root
+   # 仓库根目录
    pnpm build:web
    ```
 
-2. Ensure the `app/dist` directory exists with the built application.
+2. 确认 `app/dist` 已有构建产物。
 
-### Build Command
+### 构建命令
 
-From the project root directory:
+在仓库根目录：
 
 ```bash
 docker build -f app/docker/Dockerfile -t pixuli-web .
 ```
 
-### Run Container
+### 运行容器
 
 ```bash
-# Run the container
 docker run -d -p 8080:80 --name pixuli-web pixuli-web:latest
-
-# Access the application
-# Open http://localhost:8080 in your browser
 ```
 
-## Configuration
+浏览器打开 http://localhost:8080 。
 
-### Nginx Configuration
+## 配置
 
-The `nginx.conf` file includes:
+### Nginx
 
-- Gzip compression
-- Security headers
-- Static asset caching
-- SPA routing support
-- Health check endpoint
+`nginx.conf` 包含 Gzip、安全头、静态资源缓存、SPA 路由和健康检查。
 
 ### Docker Ignore
 
-The `.dockerignore` file excludes:
+`.dockerignore` 会排除 `node_modules`、开发文件、构建产物（`dist`
+除外）、Git与测试文件、编辑器配置。
 
-- Node modules
-- Development files
-- Build artifacts (except dist)
-- Git files
-- Test files
-- Editor configurations
+## 说明
 
-## Notes
-
-- The Dockerfile assumes the application is already built locally
-- Environment variables should be configured during the build process
+- Dockerfile 假定应用已在本地构建完成
+- 环境变量应在构建过程中配置

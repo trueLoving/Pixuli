@@ -1,7 +1,8 @@
 # Pixuli App 源码（`app/src`）
 
 三端（Web / Desktop / Mobile）共用应用壳与业务 feature。分层约定见仓库
-[AGENTS.md](../../AGENTS.md)。
+[AGENTS.md](../../AGENTS.md)。插件宿主见
+[docs/plugins-runtime.md](../../docs/plugins-runtime.md)。
 
 ## 分层
 
@@ -9,17 +10,19 @@
 L1  features/* + stores/     业务与全局状态
 L2  ui/                      薄 primitives / brand（@/ui）
 L3  layouts/ + platforms/ + boot/ + router/   壳层与路由
+    plugins/                 Runtime 宿主与 UI 槽位（core 无 React）
 ```
 
-| 路径                 | 职责                                                                             |
-| -------------------- | -------------------------------------------------------------------------------- |
-| `features/library`   | 资源库 SSOT：`LibraryRoute`、`useLibraryRoute`、`LibraryWorkbench`、`imageStore` |
-| `features/settings`  | 设置、源管理 hooks、配置 Modal、`sourceStore`                                    |
-| `features/workspace` | 本地工作区、folderTree、`workspaceStore`                                         |
-| `stores/`            | **跨 feature** 壳层全局 Zustand                                                  |
-| `router/`            | `/library` 主路由、`LibraryRoute` lazy 加载、legacy redirect                     |
-| `i18n/`              | 文案 SSOT；壳层标语见 `brand.json` + `brandCopy.ts`                              |
-| `ui/`                | 禁止放复合业务 UI                                                                |
+| 路径                 | 职责                                                                        |
+| -------------------- | --------------------------------------------------------------------------- |
+| `features/library`   | 资源库：`LibraryRoute`、`useLibraryRoute`、`LibraryWorkbench`、`assetStore` |
+| `features/settings`  | 设置 Activity、源管理、连接向导、插件管理、`sourceStore`                    |
+| `features/workspace` | 本地工作区、管理工作区、同步台、`workspaceStore`                            |
+| `plugins/`           | Runtime、`uiRegistry`、外部 Loader、`PluginApi.app`                         |
+| `stores/`            | **跨 feature** 壳层全局 Zustand                                             |
+| `router/`            | `/library` 主路由、`LibraryRoute` lazy 加载、legacy redirect                |
+| `i18n/`              | 文案 SSOT；壳层标语见 `brand.json` + `brandCopy.ts`                         |
+| `ui/`                | 禁止放复合业务 UI                                                           |
 
 ## 路由
 
@@ -31,17 +34,19 @@ L3  layouts/ + platforms/ + boot/ + router/   壳层与路由
 | 位置               | 何时使用                    | 示例                                                                     |
 | ------------------ | --------------------------- | ------------------------------------------------------------------------ |
 | `stores/`          | 壳层全局 UI 状态            | `uiStore`                                                                |
-| `features/<name>/` | 单 feature 私有持久化或服务 | `settings/sourceStore`、`library/imageStore`、`workspace/workspaceStore` |
+| `features/<name>/` | 单 feature 私有持久化或服务 | `settings/sourceStore`、`library/assetStore`、`workspace/workspaceStore` |
 
 新增 store 前先问：是否被 2 个以上 feature 或 `App.tsx` 壳层直接依赖？是 →
 `stores/`；否 → 留在 owning feature。
 
 跨 feature 互调经端口契约，避免直接 import 对方 store：
 
-- `workspaceImageBridge`（`library` ↔ `workspace`）
+- `workspaceAssetBridge`（`library` ↔ `workspace`）
 - `sourceSelectionPort`（`settings` ↔ `library` 源选中与仓库配置）
-- `utilityToolPort`（`library` / `inspector` / 侧栏 → `tools` overlay）
-- `copyLink` / `copyImageLink`（资源库复制公网链接）
+- `copyLink`（资源库复制公网链接）
+
+Kind 处理 / 编辑与 Feature Activity 经插件 `contribute*`
+挂到壳层，不在 App 里按 pluginId 写死。
 
 ## 导入约定
 
@@ -56,7 +61,7 @@ L3  layouts/ + platforms/ + boot/ + router/   壳层与路由
 
 - 域 JSON：`i18n/locales/{zh-CN,en-US}/*.json`
 - 启动前可读：`brand.json` → `i18n/brandCopy.ts`（preloading / Electron）
-- 工具文案：`tools.compress.*` / `tools.convert.*`（非 `*Page`）
+- 插件词条由各包 `locales/` 在 onload 注册为 `plugin.<pluginId>.*`
 
 ## 常用命令
 

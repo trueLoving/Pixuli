@@ -20,8 +20,8 @@
 | 场景包            | 后置：`SceneProfile`（命名启停组合）**挂工作区会话**（[product.md](./product.md) §4.1 页签）；Runtime 按活动会话过滤贡献；建立在单插件生命周期稳定之后                               |
 
 落地顺序建议：~~builtin 默认开关~~ → ~~Feature API 骨架~~ → ~~LAN Feature 迁入~~
-→ ~~操作日志 Feature 迁入~~ →
-SceneProfile（可先数据模型）→ 多工作区页签挂载（实现后置）。
+→ ~~操作日志 Feature 迁入~~ → ~~图床 Feature 迁入~~ → ~~多工作区页签~~ →
+SceneProfile 按活动会话过滤贡献（实现后置）。
 
 ### 0.1 分层与启停（摘要）
 
@@ -60,12 +60,12 @@ API 一览**。协调代码：`app/src/plugins/workspacePlugins.ts`；层级：`
 
 #### 插件工作区数据
 
-| 项       | 约定                                                                                                                            |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 路径     | `.pixuli/plugins/<id>/data.json`（`.pixuli/` **永不同步**）                                                                     |
-| 读写     | `app.loadPluginData` / `app.savePluginData`                                                                                     |
-| 推荐封装 | `createWorkspacePluginSettings({ app, pluginId, defaults, parse })`：同步 `get`/`set`，异步落盘，切库自动重载；无工作区只改内存 |
-| 已接入   | LAN：导入目标夹 / 冲突策略；操作日志：按工作区记录（无工作区回退 localStorage）                                                 |
+| 项       | 约定                                                                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 路径     | `.pixuli/plugins/<id>/data.json`（`.pixuli/` **永不同步**）                                                                                              |
+| 读写     | `app.loadPluginData` / `app.savePluginData`                                                                                                              |
+| 推荐封装 | `createWorkspacePluginSettings({ app, pluginId, defaults, parse })`：同步 `get`/`set`，异步落盘，切库自动重载；无工作区只改内存                          |
+| 已接入   | 操作日志：按工作区记录（无工作区回退 localStorage）；阅读进度 / 书签、笔记书签。LAN 导入目标夹 / 策略已迁到工作区 `settings.json`（`lanShare.import.*`） |
 
 ---
 
@@ -294,7 +294,7 @@ pluginId）后，Runtime 在 onload 前注册 schema，unload
 
 ---
 
-## 1. 现状（Builtin + Desktop / Mobile external Loader PoC）
+## 1. 现状（Builtin + Desktop / Mobile 离线安装）
 
 | 类      | 能力 registry                 | 启动                          |
 | ------- | ----------------------------- | ----------------------------- |
@@ -307,17 +307,18 @@ pluginId）后，Runtime 在 onload 前注册 schema，unload
   `PluginRuntime.registerBuiltin` + `startSync()` 加载。
 - **三端策略（D2.9）**：Builtin 三端共用；**用户安装插件仅 Desktop + Mobile**；
   **Web 永不开放** sideload / 远程脚本。
-- Desktop（PoC）：扫描 `userData/plugins/*/manifest.json`；入口经 IPC `readText`
+- Desktop：扫描 `userData/plugins/*/manifest.json`；入口经 IPC `readText`
   后 Blob ESM `import`（与 Mobile 一致；`pixuli-plugin:` 仍可用于其它资源）。见
   `externalLoader.ts`、`loadDesktopExternalPlugins.ts`。
-- Mobile（PoC）：扫描 Capacitor
+- Mobile：扫描 Capacitor
   `Directory.Data/plugins/<id>/manifest.json`，读入口源码后 Blob ESM
   `import`；与 Desktop 共用 `discover` / `registerExternal`
   契约（`loadMobileExternalPlugins.ts`）。
 - 启动统一入口：`loadExternalPlugins`（Desktop ∥ Mobile；Web 皆跳过）。
 - Web：仅 `registerBuiltin`；启动路径**不扫描** external。
-- 支持 `load` / `unload` / `setEnabled`；状态默认持久化到
-  `localStorage`（`pixuli.plugin-runtime.v1`；含 external）。
+- 支持 `load` / `unload` / `setEnabled`。核心启用记录与第三方安装记录在
+  `localStorage`（`pixuli.plugin-runtime.v1`）；官方可选与第三方是否加载，以当前工作区
+  `.pixuli/plugins.json` 为准。
 - origin：`builtin` | `external`。
 - 设置 → 插件：三端均可启用/关闭已注册插件；**Web 仅 builtin**。Desktop /
   Mobile 支持离线安装 / 卸载：
@@ -378,11 +379,11 @@ pluginId）后，Runtime 在 onload 前注册 schema，unload
 | 层             | 状态                                                                                                          |
 | -------------- | ------------------------------------------------------------------------------------------------------------- |
 | 统一插件模型   | Manifest + `onload` / `onunload` + enable — **已有**                                                          |
-| Plugin Loader  | Builtin — **已有**；Desktop + Mobile 目录 + `registerExternal` — **PoC**                                      |
-| Core API       | `{ storage, kinds, ui, events, host, app }` — **已有**（详见上文 API 一览）                                   |
+| Plugin Loader  | Builtin — **已有**；Desktop + Mobile 目录、安装 UI、`registerExternal` — **已有**                             |
+| Core API       | `{ storage, kinds, ui, events, host, app, settings }` — **已有**（详见上文 API 一览）                         |
 | UI 槽位        | preview / thumbnail / kind.action / connection / settings / command / overlay / activity / locales — **已有** |
-| 启用状态       | Memory + localStorage — **已有**；工作区作用域 optional/third-party — **已有**                                |
-| 三端策略       | Builtin 三端共用；external = Desktop + Mobile（PoC）；**Web 禁止**                                            |
+| 启用状态       | 核心 / 安装记录在 localStorage；官方可选与第三方启停以工作区 `.pixuli/plugins.json` 为准 — **已有**           |
+| 三端策略       | Builtin 三端共用；external = Desktop + Mobile；**Web 禁止**                                                   |
 | 安全（最小集） | 单插件 onload 失败隔离 — **已有**；签名 / allowlist — 未做                                                    |
 
 「暂不开放」：商店 UI、签名；**Web 用户安装为永久非目标**。
@@ -396,9 +397,10 @@ pluginId）后，Runtime 在 onload 前注册 schema，unload
 3. ~~app 经 Runtime 启动 GitHub / Gitee / PDF~~
 4. ~~UI 槽位：Kind 预览 + Storage 连接~~
 5. ~~PluginApi.ui + 官方包 UI 进 onload~~
-6. ~~Desktop 动态加载 PoC（无安装 UI）~~
-7. ~~Mobile external Loader（应用私有目录，对齐 Desktop 契约）~~
-8. ~~Core API：`app` / `events` / `host` / Feature UI 槽~~；持续补文档与示例
+6. ~~Desktop 动态加载 + 安装 UI~~
+7. ~~Mobile external Loader（应用私有目录，对齐 Desktop 契约；设置内可装卸）~~
+8. ~~Core API：`app` / `events` / `host` / `settings` / Feature
+   UI 槽~~；持续补文档与示例
 9. ~~插件管理 UI（启用/禁用；Desktop/Mobile 离线目录安装与卸载）~~；**后置**：商店 UI、签名 /
    allowlist；SceneProfile
 10. **永久非目标**：Web 用户安装 / 任意远程脚本
@@ -416,6 +418,20 @@ pluginId）后，Runtime 在 onload 前注册 schema，unload
 - 外部插件开发示例（Desk+Mobile 同一份产物）：
   [`examples/plugin-example-kind/`](../examples/plugin-example-kind/)（安装目录为
   `plugin/`）。其它演示代码见 [`examples/`](../examples/)。
+
+### 4.1 已落地的 Feature / 第三方
+
+| 包                              | id                      | 层               | 端               | 用户面           |
+| ------------------------------- | ----------------------- | ---------------- | ---------------- | ---------------- |
+| `@pixuli/feature-operation-log` | `feature.operation-log` | 核心             | 三端             | 活动栏操作日志   |
+| `@pixuli/feature-lan-share`     | `feature.lan-share`     | 官方可选，默认关 | Desktop / Mobile | 活动栏局域网共享 |
+| `@pixuli/feature-image-host`    | `feature.image-host`    | 官方可选，默认关 | 三端             | 活动栏图床       |
+| `@pixuli/ext-reader`            | `ext.reader`            | 第三方           | Desktop / Mobile | 活动栏阅读       |
+| `@pixuli/ext-notes`             | `ext.notes`             | 第三方           | Desktop / Mobile | 活动栏笔记       |
+| `@pixuli/ext-graph`             | `ext.graph`             | 第三方           | Desktop / Mobile | 活动栏图谱       |
+
+行为摘要见 [architecture.md](./architecture.md)
+§7.1–§7.6；各第三方包另有README。
 
 ---
 

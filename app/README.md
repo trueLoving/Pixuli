@@ -4,7 +4,7 @@
 Android）** 共用 `src/`（含 `src/ui`）。
 
 工程约定与常用脚本见本文件下文及仓库根 `package.json`（`pnpm dev:*` / `build:*`
-/ `ci`）。
+/ `ci`）。产品用法见 [docs/guide.md](../docs/guide.md)。
 
 ---
 
@@ -27,13 +27,14 @@ pnpm build:desktop
 pnpm build:android    # 已签名 release APK；debug 用 pnpm build:android:debug
 ```
 
-### Android 安装包（用户）
+### 安装包（用户）
 
-- 从 [GitHub Releases](https://github.com/trueLoving/Pixuli/releases) 下载
-  **`v{版本}-android`** Release 中的 APK（维护者通过
-  [release-android.yml](../../.github/workflows/release-android.yml)
-  手动发版）。
-- 使用说明：[docs/guide.md](../../docs/guide.md)。
+- 从 [GitHub Releases](https://github.com/trueLoving/Pixuli/releases)
+  下载。当前 2.0 预发布是统一 tag
+  [`v2.0.0-alpha.0`](https://github.com/trueLoving/Pixuli/releases/tag/v2.0.0-alpha.0)
+  下的 Web zip、Desktop 安装包与 Android APK。
+- 分端工作流仍可打 `v{版本}-desktop` / `v{版本}-android`。
+- 使用说明：[docs/guide.md](../docs/guide.md)。
 - Expo RN 已退役；当前 Mobile 交付路径仅为 Capacitor Android。
 
 ---
@@ -44,13 +45,14 @@ pnpm build:android    # 已签名 release APK；debug 用 pnpm build:android:deb
 
 | 路径               | 说明                                               |
 | ------------------ | -------------------------------------------------- |
-| `src/`             | 应用源码（features、layouts、router）              |
+| `src/`             | 应用源码（features、layouts、plugins、router）     |
+| `src/plugins/`     | Plugin Runtime 宿主、UI 槽位、外部插件 Loader      |
 | `src/platforms/`   | 平台检测、各端适配器、Web 浏览器壳层               |
 | `electron/`        | Desktop 主进程 / preload                           |
 | `android/`         | Capacitor Android 工程                             |
 | `brand/`           | 三端品牌图 SSOT（`pnpm -F pixuli-app sync:brand`） |
 | `public/`          | 静态资源（部分由 sync:brand 生成）                 |
-| `tooling/scripts/` | Android 联调、品牌资源同步                         |
+| `tooling/scripts/` | Android 联调、品牌资源同步、插件打包               |
 | `tooling/vite/`    | Vite 分轨与插件组装                                |
 
 ### 本地产物（勿提交）
@@ -74,4 +76,4 @@ pnpm build:android    # 已签名 release APK；debug 用 pnpm build:android:deb
 pnpm test    # 在 app 或仓库根 vitest workspace
 ```
 
-更多贡献说明见 [CONTRIBUTING.md](../../CONTRIBUTING.md)。
+更多贡献说明见 [CONTRIBUTING.md](../CONTRIBUTING.md)。
