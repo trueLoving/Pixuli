@@ -16,6 +16,7 @@ export interface ReaderPluginData {
   lastOpenedPath: string | null;
   progress: Record<string, ReaderProgress>;
   bookmarks: ReaderBookmark[];
+  invertPages: boolean;
 }
 
 export const DEFAULT_READER_DATA: ReaderPluginData = {
@@ -23,6 +24,7 @@ export const DEFAULT_READER_DATA: ReaderPluginData = {
   lastOpenedPath: null,
   progress: {},
   bookmarks: [],
+  invertPages: false,
 };
 
 function asRecord(raw: unknown): Record<string, unknown> {
@@ -72,6 +74,7 @@ export function parseReaderPluginData(raw: unknown): Partial<ReaderPluginData> {
     version: READER_DATA_VERSION,
     progress: parseProgress(record.progress),
     bookmarks: parseBookmarks(record.bookmarks),
+    invertPages: record.invertPages === true,
   };
   if (typeof record.lastOpenedPath === 'string' && record.lastOpenedPath) {
     parsed.lastOpenedPath = record.lastOpenedPath;

@@ -33,17 +33,34 @@ export function loadPdfjs(): Promise<PdfjsModule> {
 
 export type PdfReadFile = (path: string) => Promise<Uint8Array>;
 
+export type OpenPdfOptions = {
+  onProgress?: (loaded: number, total: number) => void;
+};
+
 export async function openPdfFromVault(
   path: string,
   readFile: PdfReadFile,
+  options: OpenPdfOptions = {},
 ): Promise<PDFDocumentProxy> {
   const pdfjs = await loadPdfjs();
   const bytes = await readFile(path);
   const data = new Uint8Array(bytes).buffer;
-  return pdfjs.getDocument({
+  const task = pdfjs.getDocument({
     data,
     isEvalSupported: false,
-  }).promise;
+  });
+  if (options.onProgress) {
+    task.onProgress = ({
+      loaded,
+      total,
+    }: {
+      loaded: number;
+      total: number;
+    }) => {
+      options.onProgress?.(loaded, total);
+    };
+  }
+  return task.promise;
 }
 
 /** @internal 测试用：重置懒加载缓存 */
