@@ -5,13 +5,13 @@
 
 ## 产品底线（不可破坏）
 
-| 项       | 约定                                                                            |
-| -------- | ------------------------------------------------------------------------------- |
-| 三端     | Web · Desktop · Capacitor Android，共用 `app`                                   |
-| 存储     | GitHub / Gitee 经 `StorageProvider`；无官方 Server                              |
-| UI       | 共用 `app`（含 `src/ui`）                                                       |
-| 分层     | features/stores · 薄 ui · layouts/platforms/boot；**core/provider 禁止依赖 ui** |
-| 库内操作 | 仅本机；同步与复制链接分离；处理结果写回库且不自动 push                         |
+| 项       | 约定                                                                                |
+| -------- | ----------------------------------------------------------------------------------- |
+| 三端     | Web · Desktop · Capacitor Android，共用 `app`                                       |
+| 存储     | GitHub / Gitee 经 `StorageProvider`；无官方 Server                                  |
+| UI       | 共用 `app`（含 `src/ui`）                                                           |
+| 分层     | features/stores · 薄 ui · layouts/platforms/boot；**core/provider 禁止依赖 ui**     |
+| 库内操作 | 仅本机；Library 不放外链与 AI 占位；同步与复制链接分离；处理结果写回库且不自动 push |
 
 进度：[PLANS.md](PLANS.md) ·
 Issues。决策：[DECISIONS.md](DECISIONS.md)。产品/架构：[docs/product.md](docs/product.md)

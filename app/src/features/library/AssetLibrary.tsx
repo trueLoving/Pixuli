@@ -99,12 +99,9 @@ interface AssetLibraryProps {
   selectedIds: string[];
   onSelectedIdsChange: (ids: string[], items?: AssetItem[]) => void;
   onDeleteAsset?: (id: string, name: string) => Promise<void>;
-  onCopyLink?: (asset: AssetItem) => void;
   onMoveAsset?: (asset: AssetItem) => void;
   onOpenFile?: (asset: AssetItem) => void;
   onEditFile?: (asset: AssetItem) => void;
-  onShareFile?: (asset: AssetItem) => void;
-  hasRemoteConnection?: boolean;
   multiSelectMode?: boolean;
   onMultiSelectModeChange?: (active: boolean) => void;
   showSelectionActionBar?: boolean;
@@ -130,12 +127,9 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
   selectedIds,
   onSelectedIdsChange,
   onDeleteAsset,
-  onCopyLink,
   onMoveAsset,
   onOpenFile,
   onEditFile,
-  onShareFile,
-  hasRemoteConnection,
   multiSelectMode = false,
   onMultiSelectModeChange,
   showSelectionActionBar = false,
@@ -639,16 +633,6 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
         category: SHORTCUT_CATEGORIES.IMAGE_BROWSER,
       },
       {
-        key: COMMON_SHORTCUTS.S,
-        description: t('keyboard.shortcuts.shareSelected'),
-        action: () => {
-          if (!areLibraryShortcutsActive()) return;
-          if (!selectedFile || !onShareFile) return;
-          onShareFile(selectedFile);
-        },
-        category: SHORTCUT_CATEGORIES.IMAGE_BROWSER,
-      },
-      {
         key: COMMON_SHORTCUTS.M,
         description: t('keyboard.shortcuts.enterMultiSelect'),
         action: () => {
@@ -668,7 +652,6 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
     libraryShortcutsActive,
     navigate,
     onEditFile,
-    onShareFile,
     selectedFile,
     t,
   ]);
@@ -980,10 +963,8 @@ export const AssetLibrary: React.FC<AssetLibraryProps> = ({
           menu={contextMenu}
           t={t}
           onClose={() => setContextMenu(null)}
-          onCopyLink={onCopyLink}
           onMoveAsset={onMoveAsset}
           onDeleteAsset={onDeleteAsset}
-          hasRemoteConnection={hasRemoteConnection}
         />
       ) : null}
 

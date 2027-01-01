@@ -45,8 +45,7 @@
       "selectLeft": "选择左侧资源",
       "selectRight": "选择右侧资源",
       "openSelected": "打开选中的资源",
-      "editSelected": "编辑选中的文件",
-      "shareSelected": "复制选中文件的分享链接"
+      "editSelected": "编辑选中的文件"
     }
   }
 }

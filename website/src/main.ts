@@ -1,6 +1,19 @@
 const LANG_KEY = 'pixuli-site-lang';
 const THEME_KEY = 'pixuli-site-theme';
 
+const COPY = {
+  zh: {
+    title: 'Pixuli — 本地优先的资源工作区',
+    description:
+      '文件放在本机工作区；需要对齐时再同步远程仓；要用时再打开图床、笔记或阅读。没有官方服务器。',
+  },
+  en: {
+    title: 'Pixuli — A local-first workspace for your files',
+    description:
+      'Keep files in a local workspace, sync a remote repository when needed, then open image hosting, notes, or reading. No Pixuli server.',
+  },
+} as const;
+
 function currentLang(): 'zh' | 'en' {
   return document.documentElement.dataset.lang === 'en' ? 'en' : 'zh';
 }
@@ -8,10 +21,11 @@ function currentLang(): 'zh' | 'en' {
 function applyLang(lang: 'zh' | 'en'): void {
   document.documentElement.dataset.lang = lang;
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
-  document.title =
-    lang === 'en'
-      ? 'Pixuli — A local-first workspace for your files'
-      : 'Pixuli — 本地优先的资源工作区';
+  document.title = COPY[lang].title;
+  const description = document.querySelector('meta[name="description"]');
+  if (description) description.setAttribute('content', COPY[lang].description);
+  const og = document.querySelector('meta[property="og:description"]');
+  if (og) og.setAttribute('content', COPY[lang].description);
   localStorage.setItem(LANG_KEY, lang);
 }
 

@@ -28,7 +28,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { getCopyablePublicUrl } from '@/features/library/copyLink';
 import { useUIStore } from '@/stores/uiStore';
 import type { AssetEditData, AssetItem } from '@pixuli/core/types';
 import { formatFileSize } from '@pixuli/core/utils';
@@ -56,16 +55,11 @@ interface AssetInspectorProps {
   onDeleteAsset?: (id: string, name: string) => Promise<void>;
   onDeleteMultipleAssets?: (ids: string[], names: string[]) => Promise<void>;
   onUpdateAsset?: (data: AssetEditData) => Promise<void>;
-  onCopyUrl?: (url: string, type: 'url' | 'githubUrl') => Promise<void>;
   onShareAsset?: (asset: AssetItem) => Promise<void>;
   onSync?: () => void;
   onKindAction?: (actionId: string) => void;
   onBatchEdit?: () => void;
   onBatchDownload?: () => void;
-  onCopyLinks?: () => void;
-  /** 单文件复制链接（走 Workbench 统一三态反馈） */
-  onCopyActiveLink?: () => void;
-  hasRemoteConnection?: boolean;
   /** 批摘要列表点击 → 单文件 */
   onSelectAsset?: (id: string) => void;
   enableFolderMove?: boolean;
@@ -93,15 +87,11 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
   onDeleteAsset,
   onDeleteMultipleAssets,
   onUpdateAsset,
-  onCopyUrl,
   onShareAsset,
   onSync,
   onKindAction,
   onBatchEdit,
   onBatchDownload,
-  onCopyLinks,
-  onCopyActiveLink,
-  hasRemoteConnection,
   onSelectAsset,
   enableFolderMove = false,
   folderOptions = [],
@@ -285,32 +275,6 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
     }
   }, [activeAsset?.localPath, t]);
 
-  const handleCopy = useCallback(async () => {
-    if (!activeAsset) return;
-    if (onCopyActiveLink) {
-      onCopyActiveLink();
-      return;
-    }
-    const url = getCopyablePublicUrl(activeAsset);
-    if (!url) {
-      showError(t('image.copyLink.needSync'));
-      return;
-    }
-    try {
-      if (onCopyUrl) {
-        await onCopyUrl(url, 'url');
-      } else {
-        const { copyTextToClipboard } = await import('@/utils/clipboard');
-        await copyTextToClipboard(url);
-      }
-      showSuccess(
-        `${t('image.grid.imageUrlCopied')}${t('image.grid.copiedToClipboard')}`,
-      );
-    } catch {
-      showError(t('image.grid.copyFailed'));
-    }
-  }, [activeAsset, onCopyActiveLink, onCopyUrl, t]);
-
   const handleDelete = useCallback(async () => {
     if (!activeAsset || !onDeleteAsset) return;
     if (
@@ -395,9 +359,6 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
                 }
               }
             : undefined,
-          onCopy: () => {
-            void handleCopy();
-          },
           onShare: onShareAsset
             ? () => {
                 void handleShare();
@@ -412,11 +373,6 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
           canEdit: Boolean(onUpdateAsset),
           canShare: Boolean(onShareAsset),
           canDelete: Boolean(onDeleteAsset),
-          canCopy: Boolean(activeAsset && getCopyablePublicUrl(activeAsset)),
-          copyDisabledTitle:
-            hasRemoteConnection === false
-              ? t('image.copyLink.needConnection')
-              : t('image.copyLink.needSync'),
           kindActionInLibrary,
         },
       ),
@@ -424,10 +380,8 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
       activeAsset,
       closePreview,
       kindActionInLibrary,
-      handleCopy,
       handleDelete,
       handleShare,
-      hasRemoteConnection,
       onDeleteAsset,
       onKindAction,
       onShareAsset,
@@ -446,21 +400,18 @@ export const AssetInspector: React.FC<AssetInspectorProps> = ({
           onBatchEdit,
           onBatchDownload,
           onSync,
-          onCopyLinks,
           onKindAction,
           onBatchDelete: () => {
             void handleBatchDelete();
           },
         },
-        { hasRemoteConnection, kindActionInLibrary },
+        { kindActionInLibrary },
       ),
     [
       kindActionInLibrary,
       handleBatchDelete,
-      hasRemoteConnection,
       onBatchDownload,
       onBatchEdit,
-      onCopyLinks,
       onKindAction,
       onSync,
       selectedAssets,

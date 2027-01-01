@@ -45,8 +45,7 @@
       "selectLeft": "Select left resource",
       "selectRight": "Select right resource",
       "openSelected": "Open selected resource",
-      "editSelected": "Edit selected file",
-      "shareSelected": "Copy share link for selected file"
+      "editSelected": "Edit selected file"
     }
   }
 }
