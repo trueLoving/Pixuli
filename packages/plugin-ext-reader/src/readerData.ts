@@ -1,5 +1,7 @@
 export const READER_DATA_VERSION = 1 as const;
 
+export type ReaderReadingMode = 'scroll' | 'page';
+
 export type ReaderProgress = {
   page: number;
   updatedAt: string;
@@ -17,6 +19,7 @@ export interface ReaderPluginData {
   progress: Record<string, ReaderProgress>;
   bookmarks: ReaderBookmark[];
   invertPages: boolean;
+  readingMode: ReaderReadingMode;
 }
 
 export const DEFAULT_READER_DATA: ReaderPluginData = {
@@ -25,7 +28,12 @@ export const DEFAULT_READER_DATA: ReaderPluginData = {
   progress: {},
   bookmarks: [],
   invertPages: false,
+  readingMode: 'scroll',
 };
+
+export function parseReadingMode(raw: unknown): ReaderReadingMode {
+  return raw === 'page' ? 'page' : 'scroll';
+}
 
 function asRecord(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
@@ -75,6 +83,7 @@ export function parseReaderPluginData(raw: unknown): Partial<ReaderPluginData> {
     progress: parseProgress(record.progress),
     bookmarks: parseBookmarks(record.bookmarks),
     invertPages: record.invertPages === true,
+    readingMode: parseReadingMode(record.readingMode),
   };
   if (typeof record.lastOpenedPath === 'string' && record.lastOpenedPath) {
     parsed.lastOpenedPath = record.lastOpenedPath;

@@ -91,6 +91,7 @@ describe('PdfReaderPane', () => {
         initialPage={1}
         bookmarkedPages={[]}
         invertPages={false}
+        readingMode="scroll"
         t={t}
         locale={key => key}
         onBack={() => {}}
@@ -98,6 +99,7 @@ describe('PdfReaderPane', () => {
         onToggleBookmark={() => {}}
         onJumpBookmark={() => {}}
         onToggleInvert={() => {}}
+        onReadingModeChange={() => {}}
       />,
     );
   }
@@ -133,6 +135,7 @@ describe('PdfReaderPane', () => {
     expect(screen.getByText('zoomIn')).toBeInTheDocument();
     expect(screen.getByText('immersive')).toBeInTheDocument();
     expect(screen.getByText('nightPages')).toBeInTheDocument();
+    expect(screen.getByText('pageMode')).toBeInTheDocument();
   });
 
   it('sizes mixed pages from each page viewport', async () => {
@@ -156,6 +159,7 @@ describe('PdfReaderPane', () => {
         initialPage={1}
         bookmarkedPages={[]}
         invertPages={false}
+        readingMode="scroll"
         t={t}
         locale={key => key}
         onBack={() => {}}
@@ -163,6 +167,7 @@ describe('PdfReaderPane', () => {
         onToggleBookmark={() => {}}
         onJumpBookmark={() => {}}
         onToggleInvert={onToggleInvert}
+        onReadingModeChange={() => {}}
       />,
     );
     fireEvent.click(await screen.findByLabelText('nightPages'));
@@ -174,6 +179,7 @@ describe('PdfReaderPane', () => {
         initialPage={1}
         bookmarkedPages={[]}
         invertPages
+        readingMode="scroll"
         t={t}
         locale={key => key}
         onBack={() => {}}
@@ -181,9 +187,63 @@ describe('PdfReaderPane', () => {
         onToggleBookmark={() => {}}
         onJumpBookmark={() => {}}
         onToggleInvert={onToggleInvert}
+        onReadingModeChange={() => {}}
       />,
     );
     expect(document.querySelector('.reader-pane--invert')).toBeTruthy();
     expect(screen.getByLabelText('dayPages')).toBeInTheDocument();
+  });
+
+  it('switches to page reading and turns one page at a time', async () => {
+    const onReadingModeChange = vi.fn();
+    const { rerender } = render(
+      <PdfReaderPane
+        path="docs/a.pdf"
+        title="a.pdf"
+        initialPage={1}
+        bookmarkedPages={[]}
+        invertPages={false}
+        readingMode="scroll"
+        t={t}
+        locale={key => key}
+        onBack={() => {}}
+        onPageChange={() => {}}
+        onToggleBookmark={() => {}}
+        onJumpBookmark={() => {}}
+        onToggleInvert={() => {}}
+        onReadingModeChange={onReadingModeChange}
+      />,
+    );
+    fireEvent.click(await screen.findByLabelText('pageMode'));
+    expect(onReadingModeChange).toHaveBeenCalledWith('page');
+    rerender(
+      <PdfReaderPane
+        path="docs/a.pdf"
+        title="a.pdf"
+        initialPage={1}
+        bookmarkedPages={[]}
+        invertPages={false}
+        readingMode="page"
+        t={t}
+        locale={key => key}
+        onBack={() => {}}
+        onPageChange={() => {}}
+        onToggleBookmark={() => {}}
+        onJumpBookmark={() => {}}
+        onToggleInvert={() => {}}
+        onReadingModeChange={onReadingModeChange}
+      />,
+    );
+    await waitFor(() => {
+      expect(document.querySelector('.reader-scroller--page')).toBeTruthy();
+      expect(document.querySelectorAll('.reader-page')).toHaveLength(1);
+    });
+    fireEvent.click(screen.getByLabelText('nextPage'));
+    await waitFor(() => {
+      expect(screen.getByText('2 / 3')).toBeInTheDocument();
+      expect(
+        document.querySelector('.reader-page')?.getAttribute('data-page'),
+      ).toBe('2');
+    });
   });
 });

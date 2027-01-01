@@ -214,6 +214,43 @@
   touch-action: pan-x pan-y;
 }
 
+.reader-scroller--page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.reader-page-stage {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.reader-scroller--page .reader-page {
+  margin: 0;
+}
+
+.reader-pane--page-zoomed .reader-scroller--page {
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}
+
+.reader-pane--page-zoomed .reader-page-stage {
+  width: auto;
+  height: auto;
+  min-width: 100%;
+  min-height: 100%;
+  overflow: visible;
+}
+
 .reader-page {
   margin: 0 auto 0.85rem;
   width: fit-content;

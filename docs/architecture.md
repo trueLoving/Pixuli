@@ -207,7 +207,7 @@ Obsidian 式体系仍由 [#126](https://github.com/trueLoving/Pixuli/issues/126)
 
 - 包：`@pixuli/ext-reader`（`ext.reader`；仅 Desktop /
   Mobile；第三方，安装后默认关）
-- 活动栏「阅读」列出当前工作区 PDF；连续滚动、目录、全文搜索、书签与进度在包内
+- 活动栏「阅读」列出当前工作区 PDF；连续滚动或单页翻页、目录、全文搜索、书签与进度在包内
 - 正文带文字层，可选择复制；搜索高亮命中；打开失败可重试；支持夜间反色
 - PDF 解析自维护 `pdfjs-dist`，不依赖
   `@pixuli/kind-pdf`；库内预览仍由核心文件插件负责
