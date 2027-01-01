@@ -25,10 +25,20 @@ describe('reader plugin data', () => {
     });
     expect(parsed.bookmarks).toEqual([{ path: 'a.pdf', page: 2, title: 'A' }]);
     expect(parsed.invertPages).toBe(false);
+    expect(parsed.readingMode).toBe('scroll');
   });
 
   it('keeps night reading preference when present', () => {
     expect(parseReaderPluginData({ invertPages: true }).invertPages).toBe(true);
+  });
+
+  it('keeps page reading mode when present', () => {
+    expect(parseReaderPluginData({ readingMode: 'page' }).readingMode).toBe(
+      'page',
+    );
+    expect(parseReaderPluginData({ readingMode: 'flip' }).readingMode).toBe(
+      'scroll',
+    );
   });
 
   it('toggles bookmarks for a path and page', () => {

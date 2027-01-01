@@ -157,3 +157,21 @@ export function Moon(props: ReaderIconProps) {
     </ReaderIcon>
   );
 }
+
+export function Rows3(props: ReaderIconProps) {
+  return (
+    <ReaderIcon {...props}>
+      <rect width="18" height="4" x="3" y="4" rx="1" />
+      <rect width="18" height="4" x="3" y="10" rx="1" />
+      <rect width="18" height="4" x="3" y="16" rx="1" />
+    </ReaderIcon>
+  );
+}
+
+export function RectangleVertical(props: ReaderIconProps) {
+  return (
+    <ReaderIcon {...props}>
+      <rect width="12" height="20" x="6" y="2" rx="2" />
+    </ReaderIcon>
+  );
+}

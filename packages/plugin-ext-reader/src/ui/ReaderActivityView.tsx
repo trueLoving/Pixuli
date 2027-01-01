@@ -19,6 +19,7 @@ import {
   parseReaderPluginData,
   toggleBookmark,
   type ReaderPluginData,
+  type ReaderReadingMode,
 } from '../readerData';
 import { PdfReaderPane } from './PdfReaderPane';
 import './ReaderActivity.css';
@@ -178,12 +179,16 @@ export function ReaderActivityView({ t }: { t: (key: string) => string }) {
           initialPage={openedPage}
           bookmarkedPages={bookmarks}
           invertPages={data.invertPages}
+          readingMode={data.readingMode}
           t={t}
           locale={readerLocale}
           onBack={() => setOpenedPath(null)}
           onToggleInvert={() => {
             const latest = store.get();
             store.set({ invertPages: !latest.invertPages });
+          }}
+          onReadingModeChange={(readingMode: ReaderReadingMode) => {
+            store.set({ readingMode });
           }}
           onPageChange={page => persistPage(openedPath, page)}
           onToggleBookmark={page => {

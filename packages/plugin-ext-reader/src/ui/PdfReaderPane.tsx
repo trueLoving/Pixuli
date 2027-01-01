@@ -13,11 +13,15 @@ import { flattenPdfOutline, type ReaderOutlineItem } from '../outline';
 import { openPdfFromVault } from '../pdfEngine';
 import { requireReaderPluginApp } from '../pluginApp';
 import {
+  clampReaderFitScale,
   clampReaderScale,
   isReaderTap,
   parsePageDraft,
   pinchDistance,
+  readerSwipeDirection,
+  readerTapZone,
 } from '../readerGestures';
+import type { ReaderReadingMode } from '../readerData';
 import { searchPdfText, type ReaderSearchHit } from '../search';
 import {
   Bookmark,
@@ -30,6 +34,8 @@ import {
   Maximize,
   Moon,
   MoreHorizontal,
+  RectangleVertical,
+  Rows3,
   Search,
   ZoomIn,
   ZoomOut,
@@ -45,6 +51,7 @@ export type PdfReaderPaneProps = {
   initialPage: number;
   bookmarkedPages: number[];
   invertPages: boolean;
+  readingMode: ReaderReadingMode;
   t: (key: string) => string;
   locale: (key: string) => string;
   onBack: () => void;
@@ -52,6 +59,7 @@ export type PdfReaderPaneProps = {
   onToggleBookmark: (page: number) => void;
   onJumpBookmark: (page: number) => void;
   onToggleInvert: () => void;
+  onReadingModeChange: (mode: ReaderReadingMode) => void;
 };
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -71,6 +79,7 @@ export function PdfReaderPane({
   initialPage,
   bookmarkedPages,
   invertPages,
+  readingMode,
   t,
   locale,
   onBack,
@@ -78,7 +87,9 @@ export function PdfReaderPane({
   onToggleBookmark,
   onJumpBookmark,
   onToggleInvert,
+  onReadingModeChange,
 }: PdfReaderPaneProps) {
+  const pageMode = readingMode === 'page';
   const narrow = useReaderNarrow();
   const scrollerRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -89,6 +100,7 @@ export function PdfReaderPane({
   const pageRef = useRef(initialPage);
   const hitsRef = useRef<ReaderSearchHit[]>([]);
   const currentHitRef = useRef(-1);
+  const readingModeRef = useRef(readingMode);
   initialPageRef.current = initialPage;
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
@@ -186,17 +198,37 @@ export function PdfReaderPane({
 
   const measureFitScale = useCallback(() => {
     const scroller = scrollerRef.current;
-    if (!scroller || pageSize.width <= 0) return 1;
-    const width = Math.max(scroller.clientWidth - 24, 160);
-    return clampReaderScale(width / pageSize.width);
-  }, [pageSize.width]);
+    const box = pageMode ? (pageMetrics[page] ?? pageSize) : pageSize;
+    if (!scroller || box.width <= 0) return 1;
+    const style = window.getComputedStyle(scroller);
+    const padX =
+      (Number.parseFloat(style.paddingLeft) || 0) +
+      (Number.parseFloat(style.paddingRight) || 0);
+    const padY =
+      (Number.parseFloat(style.paddingTop) || 0) +
+      (Number.parseFloat(style.paddingBottom) || 0);
+    const width = Math.max(scroller.clientWidth - padX, 1);
+    if (!pageMode) return clampReaderScale(width / box.width);
+    const height = Math.max(scroller.clientHeight - padY, 1);
+    const byHeight = box.height > 0 ? height / box.height : width / box.width;
+    return clampReaderFitScale(Math.min(width / box.width, byHeight));
+  }, [page, pageMetrics, pageMode, pageSize]);
 
   useEffect(() => {
     if (!fitWidth || status !== 'ready') return;
     const apply = () => setScale(measureFitScale());
     apply();
     window.addEventListener('resize', apply);
-    return () => window.removeEventListener('resize', apply);
+    const scroller = scrollerRef.current;
+    const observer =
+      scroller && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(apply)
+        : null;
+    if (scroller && observer) observer.observe(scroller);
+    return () => {
+      window.removeEventListener('resize', apply);
+      observer?.disconnect();
+    };
   }, [fitWidth, measureFitScale, status]);
 
   const jumpTo = useCallback(
@@ -205,12 +237,16 @@ export function PdfReaderPane({
       setPage(safe);
       setPageDraft(String(safe));
       onPageChange(safe);
+      if (pageMode) {
+        scrollerRef.current?.scrollTo?.({ left: 0, top: 0 });
+        return;
+      }
       const node = pageRefs.current.get(safe);
       if (node && typeof node.scrollIntoView === 'function') {
         node.scrollIntoView({ block: 'start' });
       }
     },
-    [numPages, onPageChange],
+    [numPages, onPageChange, pageMode],
   );
 
   const goHit = useCallback(
@@ -232,10 +268,17 @@ export function PdfReaderPane({
     [jumpTo],
   );
 
-  const zoomBy = useCallback((delta: number) => {
-    setFitWidth(false);
-    setScale(value => clampReaderScale(value + delta));
-  }, []);
+  const zoomBy = useCallback(
+    (delta: number) => {
+      setFitWidth(false);
+      setScale(value =>
+        pageMode
+          ? clampReaderFitScale(value + delta)
+          : clampReaderScale(value + delta),
+      );
+    },
+    [pageMode],
+  );
 
   const commitPageDraft = useCallback(() => {
     const parsed = parsePageDraft(pageDraft, numPages || 1);
@@ -257,8 +300,16 @@ export function PdfReaderPane({
   }, [jumpTo, status]);
 
   useEffect(() => {
+    if (readingModeRef.current === readingMode) return;
+    readingModeRef.current = readingMode;
+    setFitWidth(true);
+    if (status !== 'ready' || !didRestoreRef.current) return;
+    jumpTo(pageRef.current);
+  }, [jumpTo, readingMode, status]);
+
+  useEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller || status !== 'ready') return;
+    if (!scroller || status !== 'ready' || pageMode) return;
 
     const observer = new IntersectionObserver(
       entries => {
@@ -293,7 +344,7 @@ export function PdfReaderPane({
 
     for (const node of pageRefs.current.values()) observer.observe(node);
     return () => observer.disconnect();
-  }, [doc, onPageChange, status]);
+  }, [doc, onPageChange, pageMode, status]);
 
   useEffect(() => {
     if (!doc || !query.trim()) {
@@ -363,8 +414,9 @@ export function PdfReaderPane({
       if (!a || !b || startDist <= 0) return;
       event.preventDefault();
       setFitWidth(false);
+      const nextScale = startScale * (pinchDistance(a, b) / startDist);
       setScale(
-        clampReaderScale(startScale * (pinchDistance(a, b) / startDist)),
+        pageMode ? clampReaderFitScale(nextScale) : clampReaderScale(nextScale),
       );
     };
 
@@ -382,7 +434,7 @@ export function PdfReaderPane({
       scroller.removeEventListener('touchend', onTouchEnd);
       scroller.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [status]);
+  }, [pageMode, status]);
 
   useEffect(() => {
     if (status !== 'ready') return;
@@ -419,12 +471,25 @@ export function PdfReaderPane({
         goHit(event.shiftKey ? -1 : 1);
         return;
       }
-      if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+      if (pageMode && event.key === ' ') {
+        event.preventDefault();
+        jumpTo(pageRef.current + (event.shiftKey ? -1 : 1));
+        return;
+      }
+      if (
+        event.key === 'ArrowLeft' ||
+        event.key === 'PageUp' ||
+        (pageMode && event.key === 'ArrowUp')
+      ) {
         event.preventDefault();
         jumpTo(pageRef.current - 1);
         return;
       }
-      if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+      if (
+        event.key === 'ArrowRight' ||
+        event.key === 'PageDown' ||
+        (pageMode && event.key === 'ArrowDown')
+      ) {
         event.preventDefault();
         jumpTo(pageRef.current + 1);
         return;
@@ -447,7 +512,7 @@ export function PdfReaderPane({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goHit, immersive, jumpTo, moreOpen, panel, status, zoomBy]);
+  }, [goHit, immersive, jumpTo, moreOpen, pageMode, panel, status, zoomBy]);
 
   const tapRef = useRef<{
     x: number;
@@ -474,12 +539,37 @@ export function PdfReaderPane({
     }
   };
 
+  const scrollerCanPan = () => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return false;
+    return (
+      scroller.scrollWidth > scroller.clientWidth + 4 ||
+      scroller.scrollHeight > scroller.clientHeight + 4
+    );
+  };
+
   const onScrollerPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const tap = tapRef.current;
     tapRef.current = null;
     if (!tap) return;
     const selected = window.getSelection()?.toString() ?? '';
     if (selected) return;
+    if (panel || moreOpen) return;
+
+    if (pageMode) {
+      const swipe = readerSwipeDirection({
+        startX: tap.x,
+        startY: tap.y,
+        endX: event.clientX,
+        endY: event.clientY,
+        elapsedMs: Date.now() - tap.at,
+      });
+      if (swipe && !scrollerCanPan()) {
+        jumpTo(pageRef.current + (swipe === 'next' ? 1 : -1));
+        return;
+      }
+    }
+
     if (
       !isReaderTap({
         startX: tap.x,
@@ -492,10 +582,52 @@ export function PdfReaderPane({
     ) {
       return;
     }
-    if (panel || moreOpen) return;
+
+    if (pageMode && narrow) {
+      const scroller = scrollerRef.current;
+      const rect = scroller?.getBoundingClientRect();
+      const zone = readerTapZone(
+        event.clientX,
+        rect?.left ?? 0,
+        rect?.width ?? 0,
+      );
+      if (zone === 'prev') {
+        jumpTo(pageRef.current - 1);
+        return;
+      }
+      if (zone === 'next') {
+        jumpTo(pageRef.current + 1);
+        return;
+      }
+    }
+
     if (!narrow) return;
     setImmersive(value => !value);
   };
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || status !== 'ready' || !pageMode) return;
+
+    let lockedUntil = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (panel || moreOpen) return;
+      if (scrollerCanPan()) return;
+      if (Math.abs(event.deltaY) < 8 && Math.abs(event.deltaX) < 8) return;
+      event.preventDefault();
+      const now = Date.now();
+      if (now < lockedUntil) return;
+      lockedUntil = now + 220;
+      const delta =
+        Math.abs(event.deltaX) > Math.abs(event.deltaY)
+          ? event.deltaX
+          : event.deltaY;
+      jumpTo(pageRef.current + (delta > 0 ? 1 : -1));
+    };
+
+    scroller.addEventListener('wheel', onWheel, { passive: false });
+    return () => scroller.removeEventListener('wheel', onWheel);
+  }, [jumpTo, moreOpen, pageMode, panel, status]);
 
   const pageLabel = useMemo(
     () =>
@@ -780,6 +912,8 @@ export function PdfReaderPane({
         narrow ? 'reader-pane--narrow' : '',
         immersive ? 'reader-pane--immersive' : '',
         invertPages ? 'reader-pane--invert' : '',
+        pageMode ? 'reader-pane--page' : '',
+        pageMode && !fitWidth ? 'reader-pane--page-zoomed' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -855,7 +989,22 @@ export function PdfReaderPane({
                 className="reader-text-btn"
                 onClick={() => setFitWidth(true)}
               >
-                {t(locale('fitWidth'))}
+                {t(locale(pageMode ? 'fitPage' : 'fitWidth'))}
+              </button>
+              <button
+                type="button"
+                className="reader-icon-btn"
+                aria-pressed={pageMode}
+                aria-label={t(locale(pageMode ? 'scrollMode' : 'pageMode'))}
+                onClick={() =>
+                  onReadingModeChange(pageMode ? 'scroll' : 'page')
+                }
+              >
+                {pageMode ? (
+                  <Rows3 size={16} aria-hidden />
+                ) : (
+                  <RectangleVertical size={16} aria-hidden />
+                )}
               </button>
               <button
                 type="button"
@@ -921,42 +1070,73 @@ export function PdfReaderPane({
       <div className="reader-body">
         <div
           ref={scrollerRef}
-          className="reader-scroller"
+          className={
+            pageMode
+              ? 'reader-scroller reader-scroller--page'
+              : 'reader-scroller'
+          }
           onPointerDown={onScrollerPointerDown}
           onPointerMove={onScrollerPointerMove}
           onPointerUp={onScrollerPointerUp}
         >
-          {Array.from({ length: numPages }, (_, index) => {
-            const pageNumber = index + 1;
-            const shouldRender =
-              visiblePages.has(pageNumber) || Math.abs(pageNumber - page) <= 1;
-            const box = pageMetrics[pageNumber] ?? pageSize;
-            return (
-              <div
-                key={pageNumber}
-                className="reader-page"
-                data-page={pageNumber}
-                ref={node => {
-                  if (node) pageRefs.current.set(pageNumber, node);
-                  else pageRefs.current.delete(pageNumber);
-                }}
-              >
+          {pageMode ? (
+            <div className="reader-page-stage">
+              <div className="reader-page" data-page={page}>
                 <PdfLazyPage
                   doc={doc}
-                  pageNumber={pageNumber}
+                  pageNumber={page}
                   scale={scale}
-                  active={shouldRender}
+                  active
                   query={query}
                   currentOccurrence={
-                    activeHit?.page === pageNumber ? activeHit.occurrence : null
+                    activeHit?.page === page ? activeHit.occurrence : null
                   }
-                  placeholderWidth={Math.ceil(box.width * scale)}
-                  placeholderHeight={Math.ceil(box.height * scale)}
+                  placeholderWidth={Math.ceil(
+                    (pageMetrics[page] ?? pageSize).width * scale,
+                  )}
+                  placeholderHeight={Math.ceil(
+                    (pageMetrics[page] ?? pageSize).height * scale,
+                  )}
                   onMetrics={rememberPageSize}
                 />
               </div>
-            );
-          })}
+            </div>
+          ) : (
+            Array.from({ length: numPages }, (_, index) => {
+              const pageNumber = index + 1;
+              const shouldRender =
+                visiblePages.has(pageNumber) ||
+                Math.abs(pageNumber - page) <= 1;
+              const box = pageMetrics[pageNumber] ?? pageSize;
+              return (
+                <div
+                  key={pageNumber}
+                  className="reader-page"
+                  data-page={pageNumber}
+                  ref={node => {
+                    if (node) pageRefs.current.set(pageNumber, node);
+                    else pageRefs.current.delete(pageNumber);
+                  }}
+                >
+                  <PdfLazyPage
+                    doc={doc}
+                    pageNumber={pageNumber}
+                    scale={scale}
+                    active={shouldRender}
+                    query={query}
+                    currentOccurrence={
+                      activeHit?.page === pageNumber
+                        ? activeHit.occurrence
+                        : null
+                    }
+                    placeholderWidth={Math.ceil(box.width * scale)}
+                    placeholderHeight={Math.ceil(box.height * scale)}
+                    onMetrics={rememberPageSize}
+                  />
+                </div>
+              );
+            })
+          )}
         </div>
 
         {narrow && panel ? (
@@ -1011,7 +1191,17 @@ export function PdfReaderPane({
                     setMoreOpen(false);
                   }}
                 >
-                  {t(locale('fitWidth'))}
+                  {t(locale(pageMode ? 'fitPage' : 'fitWidth'))}
+                </button>
+                <button
+                  type="button"
+                  className="reader-more-item"
+                  onClick={() => {
+                    onReadingModeChange(pageMode ? 'scroll' : 'page');
+                    setMoreOpen(false);
+                  }}
+                >
+                  {t(locale(pageMode ? 'scrollMode' : 'pageMode'))}
                 </button>
                 <button
                   type="button"

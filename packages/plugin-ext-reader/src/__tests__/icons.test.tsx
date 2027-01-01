@@ -15,6 +15,8 @@ import {
   Maximize,
   Moon,
   MoreHorizontal,
+  RectangleVertical,
+  Rows3,
   Search,
   ZoomIn,
   ZoomOut,
@@ -39,6 +41,8 @@ describe('reader icons', () => {
       Maximize,
       Moon,
       MoreHorizontal,
+      RectangleVertical,
+      Rows3,
       Search,
       ZoomIn,
       ZoomOut,
@@ -49,7 +53,7 @@ describe('reader icons', () => {
       expect(svg).toBeTruthy();
       expect(svg?.getAttribute('width')).toBe('16');
       expect(svg?.getAttribute('xmlns')).toBe('http://www.w3.org/2000/svg');
-      expect(svg?.querySelector('path, circle, line')).toBeTruthy();
+      expect(svg?.querySelector('path, circle, line, rect')).toBeTruthy();
       unmount();
     }
   });
@@ -71,5 +75,10 @@ describe('reader icons', () => {
     expect(css).toMatch(/\.reader-page \.textLayer/);
     expect(css).toMatch(/\.reader-pane--invert \.reader-page-canvas/);
     expect(css).toMatch(/\.reader-page-skeleton/);
+    expect(css).toMatch(/\.reader-scroller--page/);
+    expect(css).toMatch(/\.reader-page-stage/);
+    expect(css).toMatch(
+      /\.reader-scroller--page\s*\{[^}]*overflow:\s*hidden;/s,
+    );
   });
 });
