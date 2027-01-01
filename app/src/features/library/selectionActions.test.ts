@@ -115,40 +115,14 @@ describe('buildBatchSelectionActions process', () => {
   });
 });
 
-describe('buildBatchSelectionActions copy-link guidance', () => {
+describe('buildBatchSelectionActions copy-link', () => {
   const t = (key: string) => key;
 
-  it('keeps copy clickable when local-only so toast can offer sync', () => {
-    const onCopyLinks = vi.fn();
-    const actions = buildBatchSelectionActions(
-      [asset],
-      t,
-      {
-        onCopyLinks,
-        onBatchDelete: vi.fn(),
-      },
-      { hasRemoteConnection: true },
-    );
-    const copy = actions.grid.find(action => action.id === 'copy-links');
-    expect(copy?.disabled).toBeFalsy();
-    expect(copy?.title).toBe('image.copyLink.needSync');
-    copy?.onClick();
-    expect(onCopyLinks).toHaveBeenCalled();
-  });
-
-  it('titles needConnection when no remote', () => {
-    const actions = buildBatchSelectionActions(
-      [asset],
-      t,
-      {
-        onCopyLinks: vi.fn(),
-        onBatchDelete: vi.fn(),
-      },
-      { hasRemoteConnection: false },
-    );
-    const copy = actions.grid.find(action => action.id === 'copy-links');
-    expect(copy?.title).toBe('image.copyLink.needConnection');
-    expect(copy?.disabled).toBeFalsy();
+  it('does not offer copy-link in the library', () => {
+    const actions = buildBatchSelectionActions([asset], t, {
+      onBatchDelete: vi.fn(),
+    });
+    expect(actions.grid.some(action => action.id === 'copy-links')).toBe(false);
   });
 });
 
@@ -160,7 +134,6 @@ describe('buildSingleSelectionActions kind actions', () => {
       asset,
       t,
       {
-        onCopy: vi.fn(),
         onDelete: vi.fn(),
       },
       {
@@ -181,7 +154,6 @@ describe('buildSingleSelectionActions kind actions', () => {
       asset,
       t,
       {
-        onCopy: vi.fn(),
         onKindAction,
         onDelete: vi.fn(),
       },
@@ -205,7 +177,6 @@ describe('buildSingleSelectionActions kind actions', () => {
       pdf,
       t,
       {
-        onCopy: vi.fn(),
         onKindAction: vi.fn(),
         onDelete: vi.fn(),
       },
@@ -221,25 +192,32 @@ describe('buildSingleSelectionActions kind actions', () => {
     ).toBe(false);
   });
 
-  it('keeps copy clickable when no public url', () => {
-    const onCopy = vi.fn();
+  it('does not offer copy-link in the library', () => {
     const actions = buildSingleSelectionActions(
       asset,
       t,
-      { onCopy, onDelete: vi.fn() },
+      { onDelete: vi.fn() },
       {
         canEdit: false,
         canShare: false,
         canDelete: true,
-        canCopy: false,
-        copyDisabledTitle: 'image.copyLink.needSync',
       },
     );
-    const copy = actions.grid.find(action => action.id === 'copy');
-    expect(copy?.disabled).toBeFalsy();
-    expect(copy?.title).toBe('image.copyLink.needSync');
-    copy?.onClick();
-    expect(onCopy).toHaveBeenCalled();
+    expect(actions.grid.some(action => action.id === 'copy')).toBe(false);
+  });
+
+  it('does not offer the AI placeholder in the library', () => {
+    const actions = buildSingleSelectionActions(
+      asset,
+      t,
+      { onDelete: vi.fn() },
+      {
+        canEdit: false,
+        canShare: false,
+        canDelete: true,
+      },
+    );
+    expect(actions.grid.some(action => action.id === 'ai')).toBe(false);
   });
 
   it('puts preview first when onPreview is provided', () => {
@@ -247,7 +225,7 @@ describe('buildSingleSelectionActions kind actions', () => {
     const actions = buildSingleSelectionActions(
       asset,
       t,
-      { onPreview, onCopy: vi.fn(), onDelete: vi.fn() },
+      { onPreview, onDelete: vi.fn() },
       {
         canEdit: false,
         canShare: false,
@@ -265,7 +243,6 @@ describe('buildSingleSelectionActions kind actions', () => {
       markdown,
       t,
       {
-        onCopy: vi.fn(),
         onKindAction,
         onDelete: vi.fn(),
       },
@@ -299,7 +276,6 @@ describe('buildSingleSelectionActions kind actions', () => {
         markdown,
         t,
         {
-          onCopy: vi.fn(),
           onKindAction: vi.fn(),
           onDelete: vi.fn(),
         },

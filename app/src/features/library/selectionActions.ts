@@ -1,6 +1,4 @@
 import type { CompactAction } from '@/features/inspector/inspectorTypes';
-import { getCopyablePublicUrl } from '@/features/library/copyLink';
-import { getAssetKind } from '@/features/library/utils/assetKind';
 import {
   listKindActionsForAsset,
   listKindActionsForAssets,
@@ -15,8 +13,6 @@ import {
   FolderInput,
   Link,
   RefreshCw,
-  Share2,
-  Sparkles,
   SquarePen,
   Trash2,
   Wand2,
@@ -29,7 +25,6 @@ export interface BatchSelectionActionHandlers {
   onBatchMove?: () => void;
   onBatchDownload?: () => void;
   onSync?: () => void;
-  onCopyLinks?: () => void;
   /** 打开插件贡献的类型操作（action id） */
   onKindAction?: (actionId: string) => void;
   onBatchDelete: () => void;
@@ -38,7 +33,6 @@ export interface BatchSelectionActionHandlers {
 export interface SingleSelectionActionHandlers {
   onPreview?: () => void;
   onEdit?: () => void;
-  onCopy: () => void;
   onShare?: () => void;
   /** 打开插件贡献的类型操作（action id） */
   onKindAction?: (actionId: string) => void;
@@ -54,7 +48,6 @@ export function buildBatchSelectionActions(
   t: (key: string) => string,
   handlers: BatchSelectionActionHandlers,
   options?: {
-    hasRemoteConnection?: boolean;
     kindActionInLibrary?: boolean;
   },
 ): { grid: CompactAction[]; danger: CompactAction | null } {
@@ -105,24 +98,6 @@ export function buildBatchSelectionActions(
     onClick: () => handlers.onSync?.(),
   });
 
-  if (handlers.onCopyLinks) {
-    const canCopyAny = selectedAssets.some(
-      item => getCopyablePublicUrl(item) !== null,
-    );
-    const copyTitle = canCopyAny
-      ? t('image.actions.copyUrl')
-      : options?.hasRemoteConnection === false
-        ? t('image.copyLink.needConnection')
-        : t('image.copyLink.needSync');
-    grid.push({
-      id: 'copy-links',
-      label: t('image.inspector.actionCopy'),
-      title: copyTitle,
-      icon: Share2,
-      onClick: handlers.onCopyLinks,
-    });
-  }
-
   if (kindActionInLibrary && handlers.onKindAction) {
     for (const action of listKindActionsForAssets(selectedAssets)) {
       grid.push({
@@ -157,15 +132,11 @@ export function buildSingleSelectionActions(
     canEdit: boolean;
     canShare: boolean;
     canDelete: boolean;
-    canCopy?: boolean;
-    /** 复制禁用时的原因文案（title） */
-    copyDisabledTitle?: string;
     /** 本地工作区：渲染插件贡献的类型操作（数量 / 文案 / 图标由插件决定） */
     kindActionInLibrary?: boolean;
   },
 ): { grid: CompactAction[]; danger: CompactAction | null } {
   const grid: CompactAction[] = [];
-  const kind = getAssetKind(asset);
   const kindActionInLibrary = options.kindActionInLibrary === true;
 
   if (handlers.onPreview) {
@@ -202,17 +173,6 @@ export function buildSingleSelectionActions(
     }
   }
 
-  const hasPublicUrl = options.canCopy !== false;
-  grid.push({
-    id: 'copy',
-    label: t('image.inspector.actionCopy'),
-    title: hasPublicUrl
-      ? t('image.actions.copyUrl')
-      : (options.copyDisabledTitle ?? t('image.copyLink.needSync')),
-    icon: Share2,
-    onClick: handlers.onCopy,
-  });
-
   if (options.canShare && handlers.onShare) {
     grid.push({
       id: 'share',
@@ -222,18 +182,6 @@ export function buildSingleSelectionActions(
       onClick: handlers.onShare,
     });
   }
-
-  grid.push({
-    id: 'ai',
-    label: t('image.inspector.actionAi'),
-    title:
-      kind !== 'image'
-        ? t('image.inspector.toolImageOnly')
-        : t('image.inspector.aiNotConnected'),
-    icon: Sparkles,
-    disabled: true,
-    onClick: () => undefined,
-  });
 
   const danger: CompactAction | null = options.canDelete
     ? {

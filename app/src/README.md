@@ -43,7 +43,7 @@ L3  layouts/ + platforms/ + boot/ + router/   壳层与路由
 
 - `workspaceAssetBridge`（`library` ↔ `workspace`）
 - `sourceSelectionPort`（`settings` ↔ `library` 源选中与仓库配置）
-- `copyLink`（资源库复制公网链接）
+- `copyLink`（库内同步角标；复制公网链接不在 Library）
 
 Kind 处理 / 编辑与 Feature Activity 经插件 `contribute*`
 挂到壳层，不在 App 里按 pluginId 写死。

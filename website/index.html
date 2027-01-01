@@ -6,14 +6,14 @@
     <title>Pixuli — 本地优先的资源工作区</title>
     <meta
       name="description"
-      content="Pixuli 把图片、PDF 和视频放在本机工作区。需要对齐 GitHub 或 Gitee 时再同步，需要给人看时再复制链接。没有官方服务器。"
+      content="文件放在本机工作区；需要对齐时再同步远程仓；要用时再打开图床、笔记或阅读。没有官方服务器。"
     />
     <meta name="theme-color" content="#7c6cf0" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta property="og:title" content="Pixuli — 本地优先的资源工作区" />
     <meta
       property="og:description"
-      content="本机整理文件，同步到 GitHub 或 Gitee，再复制链接。"
+      content="本机工作区 → 按需同步远程仓 → 按需打开场景。"
     />
     <meta property="og:image" content="/icon.png" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -30,10 +30,21 @@
           }
           document.documentElement.dataset.lang = lang;
           document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
-          document.title =
+          var title =
             lang === 'en'
               ? 'Pixuli — A local-first workspace for your files'
               : 'Pixuli — 本地优先的资源工作区';
+          var description =
+            lang === 'en'
+              ? 'Keep files in a local workspace, sync a remote repository when needed, then open image hosting, notes, or reading. No Pixuli server.'
+              : '文件放在本机工作区；需要对齐时再同步远程仓；要用时再打开图床、笔记或阅读。没有官方服务器。';
+          document.title = title;
+          var desc = document.querySelector('meta[name="description"]');
+          if (desc) desc.setAttribute('content', description);
+          var ogTitle = document.querySelector('meta[property="og:title"]');
+          if (ogTitle) ogTitle.setAttribute('content', title);
+          var og = document.querySelector('meta[property="og:description"]');
+          if (og) og.setAttribute('content', description);
 
           var stored = localStorage.getItem('pixuli-site-theme');
           var mode =
@@ -69,7 +80,7 @@
         </a>
         <a href="#scenes">
           <span class="zh">场景</span>
-          <span class="en">Uses</span>
+          <span class="en">Scenes</span>
         </a>
         <a href="#library">
           <span class="zh">工作区</span>
@@ -110,21 +121,23 @@
             <span class="en">File workspace</span>
           </p>
           <h1>
-            <span class="zh">文件留在本机。<br />链接等你需要时再出现。</span>
+            <span class="zh"
+              >文件放在本机工作区。<br />对齐和场景等你需要时再打开。</span
+            >
             <span class="en"
-              >Files stay on your machine.<br />Links appear when you ask.</span
+              >Files stay in a local workspace.<br />Sync and scenes wait until
+              you ask.</span
             >
           </h1>
           <p class="lead">
             <span class="zh">
-              Pixuli 用来整理图片、PDF
-              和视频。浏览、搜索和预览都读本机工作区。要对齐 GitHub 或
-              Gitee，再点同步。要贴进文章或网站，再复制链接。
+              本机工作区 → 按需同步远程仓 →
+              按需打开场景。浏览、搜索和预览都读本机文件夹。图床、跨设备笔记和阅读建立在同一份库文件上。
             </span>
             <span class="en">
-              Pixuli keeps images, PDFs, and video in one folder. Browsing,
-              search, and preview read that folder. Sync to GitHub or Gitee when
-              the remote should match. Copy a link when a page needs it.
+              Local workspace → sync a remote when needed → open a scene when
+              needed. Browsing, search, and preview read the local folder. Image
+              hosting, notes across devices, and reading use that same library.
             </span>
           </p>
           <div class="hero-actions">
@@ -134,10 +147,10 @@
             </a>
             <a
               class="button button-quiet"
-              href="https://github.com/trueLoving/Pixuli/releases"
+              href="https://github.com/trueLoving/Pixuli/releases/tag/v2.0.0-alpha.0"
             >
-              <span class="zh">下载桌面版</span>
-              <span class="en">Download desktop</span>
+              <span class="zh">下载 2.0 预发布</span>
+              <span class="en">Download 2.0 preview</span>
             </a>
           </div>
           <p class="aside">
@@ -160,16 +173,16 @@
                 <span class="en">Library</span>
               </p>
               <p class="folder is-current">
-                <span class="zh">全部</span><span class="en">All</span>
+                <span class="zh">博客</span><span class="en">blog</span>
                 <em>12</em>
               </p>
               <p class="folder">
-                <span class="zh">图片</span><span class="en">Images</span>
+                <span class="zh">文档</span><span class="en">docs</span>
                 <em>8</em>
               </p>
-              <p class="folder">PDF <em>3</em></p>
+              <p class="folder">notes <em>3</em></p>
               <p class="folder">
-                <span class="zh">笔记</span><span class="en">Notes</span>
+                <span class="zh">草稿</span><span class="en">drafts</span>
                 <em>1</em>
               </p>
             </div>
@@ -205,8 +218,8 @@
                 <span class="en">Synced</span>
               </p>
               <p class="copy-link">
-                <span class="zh">复制链接</span>
-                <span class="en">Copy link</span>
+                <span class="zh">本机文件</span>
+                <span class="en">Local file</span>
               </p>
             </aside>
           </div>
@@ -221,12 +234,13 @@
           </h2>
           <p>
             <span class="zh">
-              远程不是另一套网盘，只是你自己的 GitHub 或 Gitee 仓库。Pixuli
-              不提供一键发布。
+              远程是你自己的仓库。GitHub 可直接连接；Gitee
+              需先在设置里启用。Pixuli 不提供一键发布。
             </span>
             <span class="en">
-              The remote is your own GitHub or Gitee repository, not another
-              drive. Pixuli does not publish files for you.
+              The remote is your own repository. GitHub connects directly; Gitee
+              is enabled in Settings first. Pixuli does not publish files for
+              you.
             </span>
           </p>
         </div>
@@ -286,111 +300,69 @@
       <section class="scenes" id="scenes">
         <div class="section-head">
           <h2>
-            <span class="zh">这些时候用它</span>
-            <span class="en">When to use it</span>
+            <span class="zh">按需打开场景</span>
+            <span class="en">Open a scene when you need it</span>
           </h2>
           <p>
             <span class="zh">
-              最常见的是三件事：给网站备图、在本机转换格式、换一台设备接着用。同一套工作区也能只做归档，或把一个文件的链接交给别人。
+              当前三个场景都读同一份本机工作区。图床随包装、默认关闭；笔记和阅读在
+              Desktop 与 Android 安装后启用。网页版可走主路径，也可启用图床。
             </span>
             <span class="en">
-              Three jobs come up most: images for a site, converting a file on
-              this machine, and continuing on another device. The same
-              workspace can also stay private, or hand someone a link to one
-              file.
+              These three scenes read the same local workspace. Image hosting
+              ships with the app and stays off until you enable it. Notes and
+              reading install on Desktop and Android. The web app covers the
+              main path and can enable image hosting.
             </span>
           </p>
         </div>
         <dl>
           <div>
             <dt>
-              <span class="zh">站点配图</span>
-              <span class="en">Images for a site</span>
+              <span class="zh">图床</span>
+              <span class="en">Image hosting</span>
             </dt>
             <dd>
               <span class="zh">
-                文章或网页需要一张图时，先放在本机。同步到公开的 GitHub 或 Gitee
-                仓库，再把链接贴进去。
+                启用后列出当前库图片，批量复制已同步的公网链接或
+                Markdown。不会自动推送。配图建议用公开仓库。
               </span>
               <span class="en">
-                Keep the picture locally, sync it to a public GitHub or Gitee
-                repository, then paste the link into the page.
+                After you enable it, list images in the library and copy synced
+                public links or Markdown. Nothing is pushed automatically. A
+                public repository is the safer choice for site images.
               </span>
             </dd>
           </div>
           <div>
             <dt>
-              <span class="zh">本机转换</span>
-              <span class="en">Convert locally</span>
+              <span class="zh">跨设备笔记</span>
+              <span class="en">Notes across devices</span>
             </dt>
             <dd>
               <span class="zh">
-                把图片压小，或换成页面要的格式。结果写在本机，不会因此出现在远端。
+                安装笔记插件后，在本机工作区写
+                Markdown。换一台设备时，同步同一工作区即可继续写。
               </span>
               <span class="en">
-                Shrink an image or change its format. The result stays in the
-                local folder and is not pushed.
+                Install the notes plugin and write Markdown in the local
+                workspace. On another device, sync the same workspace and keep
+                writing.
               </span>
             </dd>
           </div>
           <div>
             <dt>
-              <span class="zh">换一台设备</span>
-              <span class="en">Another device</span>
+              <span class="zh">阅读器</span>
+              <span class="en">Reader</span>
             </dt>
             <dd>
               <span class="zh">
-                在电脑上整理好的文件夹，同步之后可以在手机上继续看。这是给你自己的其他设备，不是给访客。
+                安装阅读插件后，深读库里的 PDF。资源库仍负责添加文件和轻量预览。
               </span>
               <span class="en">
-                A folder you organized on a computer can be opened on your phone
-                after a sync. That copy is for your devices, not for visitors.
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>
-              <span class="zh">只留在本机</span>
-              <span class="en">This machine only</span>
-            </dt>
-            <dd>
-              <span class="zh">
-                扫描件、合同和草稿可以只放在工作区里。不点同步，文件就不会离开这台设备。
-              </span>
-              <span class="en">
-                Scans, contracts, and drafts can live in the workspace. Until
-                you sync, they do not leave the device.
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>
-              <span class="zh">把链接发给别人</span>
-              <span class="en">Send a link</span>
-            </dt>
-            <dd>
-              <span class="zh">
-                不限图片。PDF 或附件同步到公开仓库后，复制链接即可。仓库若是私有的，对方往往打不开。
-              </span>
-              <span class="en">
-                Not only images. After a PDF or attachment is synced to a public
-                repository, copy its link. A private repository usually will not
-                open for someone else.
-              </span>
-            </dd>
-          </div>
-          <div>
-            <dt>
-              <span class="zh">手机先收下</span>
-              <span class="en">Collect on a phone</span>
-            </dt>
-            <dd>
-              <span class="zh">
-                在 Android 上把照片或文件放进工作区，同步后回到电脑再分类、压缩。
-              </span>
-              <span class="en">
-                Add a photo or file on Android, sync, then sort and compress it
-                on a computer.
+                Install the reader plugin to read PDFs in the library closely.
+                The library still handles adding files and light preview.
               </span>
             </dd>
           </div>
@@ -412,11 +384,13 @@
             </dt>
             <dd>
               <span class="zh">
-                文件夹、搜索、列表和详情在同一页。角标只区分「仅本地」和「已同步」。
+                按文件夹浏览。可预览图片、视频、PDF、Markdown
+                和文本。角标区分「仅本地」「已同步」；命中忽略规则时显示「不同步」。
               </span>
               <span class="en">
-                Folders, search, the list, and the inspector share one page. A
-                badge says local-only or synced.
+                Browse by folder. Preview images, video, PDF, Markdown, and
+                text. Badges say local-only, synced, or skipped by an ignore
+                rule.
               </span>
             </dd>
           </div>
@@ -427,11 +401,11 @@
             </dt>
             <dd>
               <span class="zh"
-                >活动栏显示还有多少文件待推送。同步进行时仍可继续浏览。</span
+                >活动栏显示还有多少文件待推送。同步进行时仍可继续浏览。多个库在「管理工作区」里切换。</span
               >
               <span class="en"
                 >The activity bar shows how many files are waiting to push. You
-                can keep browsing.</span
+                can keep browsing. Switch libraries in Workspaces.</span
               >
             </dd>
           </div>
@@ -442,12 +416,13 @@
             </dt>
             <dd>
               <span class="zh">
-                没有连接、文件仍在本地，或仓库是私有的，都会直接说明，而不是给一个打不开的地址。
+                资源库不管外链。需要批量复制图片链接时，启用图床。没有连接、文件仍在本地，或仓库是私有的，图床会直接说明。
               </span>
               <span class="en">
-                If there is no connection, the file is still local, or the
-                repository is private, Pixuli says so instead of handing out a
-                dead link.
+                The library does not handle public links. Enable image hosting
+                to copy image links. Image hosting says so if there is no
+                connection, the file is still local, or the repository is
+                private.
               </span>
             </dd>
           </div>
@@ -458,26 +433,28 @@
             </dt>
             <dd>
               <span class="zh"
-                >在设置里添加 GitHub 或 Gitee，使用个人访问令牌。</span
+                >在设置里用个人访问令牌添加 GitHub。要用 Gitee
+                时，先在当前工作区启用该插件。</span
               >
               <span class="en"
-                >Add GitHub or Gitee in Settings with a personal access
-                token.</span
+                >Add GitHub in Settings with a personal access token. Enable
+                Gitee in the current workspace before connecting it.</span
               >
             </dd>
           </div>
           <div>
             <dt>
-              <span class="zh">工具</span>
-              <span class="en">Tools</span>
+              <span class="zh">处理</span>
+              <span class="en">Process</span>
             </dt>
             <dd>
               <span class="zh"
-                >压缩和格式转换的结果写回本机，不会顺便推到远端。</span
+                >选中图片后可裁剪或转换格式、质量和长边。结果写回本机，不会顺便推到远端。</span
               >
               <span class="en"
-                >Compress and convert write back to the local folder. They do
-                not push.</span
+                >Select an image to crop it, or convert format, quality, and
+                long edge. The result stays in the local folder and is not
+                pushed.</span
               >
             </dd>
           </div>
@@ -510,9 +487,14 @@
           <li>
             <span>Web</span>
             <p>
-              <span class="zh">在浏览器里打开，也可以安装到桌面。</span>
+              <span class="zh"
+                >在浏览器里打开即用。可走主路径，也可启用图床。第三方插件在桌面和
+                Android 安装。</span
+              >
               <span class="en"
-                >Use it in the browser, or install it on the desktop.</span
+                >Open it in the browser. Use the main path, and enable image
+                hosting if you want it. Third-party plugins install on desktop
+                and Android.</span
               >
             </p>
           </li>
@@ -520,20 +502,25 @@
             <span>Desktop</span>
             <p>
               <span class="zh"
-                >macOS 与 Windows。选择本机文件夹作为工作区。</span
+                >macOS 与
+                Windows。选择本机文件夹作为工作区，并可安装笔记和阅读。</span
               >
               <span class="en"
-                >macOS and Windows. Pick a local folder as the workspace.</span
+                >macOS and Windows. Pick a local folder as the workspace, and
+                install notes and reading.</span
               >
             </p>
           </li>
           <li>
             <span>Android</span>
             <p>
-              <span class="zh">手机上继续浏览同一个库，安装包在发布页。</span>
+              <span class="zh"
+                >同步同一工作区后继续看库、写笔记或阅读。安装包在 2.0
+                预发布页。</span
+              >
               <span class="en"
-                >Browse the same library on a phone. The package is on the
-                releases page.</span
+                >After syncing the same workspace, keep browsing, writing, or
+                reading. The package is on the 2.0 preview release.</span
               >
             </p>
           </li>
@@ -543,17 +530,19 @@
       <section class="start" id="start">
         <div>
           <h2>
-            <span class="zh">从网页版看一眼，或装到自己的电脑上</span>
-            <span class="en">Try it in the browser, or install it</span>
+            <span class="zh">从网页版看一眼，或安装 2.0 预发布</span>
+            <span class="en"
+              >Try it in the browser, or install the 2.0 preview</span
+            >
           </h2>
           <p>
             <span class="zh">
-              网页版无需安装。桌面版和 Android 安装包按版本放在 GitHub
-              Releases。
+              网页版在浏览器里打开。桌面版和 Android 安装包在 GitHub 预发布
+              v2.0.0-alpha.0。
             </span>
             <span class="en">
-              The web app needs no install. Desktop and Android builds are on
-              GitHub Releases.
+              The web app opens in the browser. Desktop and Android builds are
+              on the GitHub preview v2.0.0-alpha.0.
             </span>
           </p>
         </div>
@@ -564,10 +553,10 @@
           </a>
           <a
             class="button button-quiet"
-            href="https://github.com/trueLoving/Pixuli/releases"
+            href="https://github.com/trueLoving/Pixuli/releases/tag/v2.0.0-alpha.0"
           >
-            <span class="zh">GitHub Releases</span>
-            <span class="en">GitHub Releases</span>
+            <span class="zh">v2.0.0-alpha.0</span>
+            <span class="en">v2.0.0-alpha.0</span>
           </a>
         </div>
       </section>
@@ -577,7 +566,9 @@
       <p>Pixuli · MIT</p>
       <nav aria-label="Pixuli">
         <a href="https://github.com/trueLoving/Pixuli">GitHub</a>
-        <a href="https://github.com/trueLoving/Pixuli/blob/develop/docs/guide.md">
+        <a
+          href="https://github.com/trueLoving/Pixuli/blob/develop/docs/guide.md"
+        >
           <span class="zh">使用说明</span>
           <span class="en">Guide</span>
         </a>

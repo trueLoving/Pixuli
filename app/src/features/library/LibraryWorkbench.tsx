@@ -18,7 +18,6 @@ import { AssetLibrary } from './AssetLibrary';
 import { AssetLibraryBatchEditModal } from './AssetLibraryBatchEditModal';
 import { AssetLibraryBatchMoveModal } from './AssetLibraryBatchMoveModal';
 import { downloadAssetsAsZip } from '@/features/library/assetDownloadService';
-import { copyAssetPublicLinks } from '@/features/library/copyAssetLink';
 import { requestWorkspaceSync } from '@/features/workspace/syncFeedback';
 import { buildBatchSelectionActions } from '@/features/library/selectionActions';
 import { shouldResetOnFolderChange } from '@/features/library/utils/folderScopeReset';
@@ -30,7 +29,6 @@ import {
 } from '@/plugins/kindActionResolve';
 import {
   showError,
-  showErrorWithAction,
   showLoading,
   showSuccess,
   updateLoadingToError,
@@ -38,7 +36,6 @@ import {
 } from '@/ui/feedback/toast';
 import { useMobileViewport, useWideViewport } from '@/hooks/useMobileViewport';
 import { isWorkspaceAvailable } from '@/platforms/workspacePlatform';
-import { useAssetCopyUrl } from '@/features/library/useAssetCopyUrl';
 import {
   useNativeAssetPickers,
   useNativeShareAsset,
@@ -48,8 +45,6 @@ import { registerWorkspaceSessionSwitchListener } from '@/features/library/works
 import { LibraryNoConfigState } from './LibraryNoConfigState';
 import { useUIStore } from '@/stores/uiStore';
 import { useWorkspaceStore } from '@/features/workspace/workspaceStore';
-import { useSourceStore } from '@/features/settings/sourceStore';
-import { isStoredSourcePrivate } from '@pixuli/core/sources';
 import './LibraryWorkbench.css';
 
 export interface LibraryWorkbenchProps {
@@ -96,18 +91,7 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
   const workspaceLoading = useWorkspaceStore(state => state.loading);
   const localActive = isWorkspaceAvailable() && workspaceMode === 'local';
   const localFolders = useWorkspaceStore(state => state.localFolders);
-  const sources = useSourceStore(state => state.sources);
-  const selectedSourceId = useSourceStore(state => state.selectedSourceId);
-  const getSourceById = useSourceStore(state => state.getSourceById);
-  const hasRemoteConnection = sources.length > 0;
-  const repoPrivate = useMemo(() => {
-    const source = selectedSourceId
-      ? getSourceById(selectedSourceId)
-      : sources[0];
-    return source ? isStoredSourcePrivate(source) : false;
-  }, [getSourceById, selectedSourceId, sources]);
   const uploadLoading = localActive ? workspaceLoading : assetLoading;
-  const onCopyUrl = useAssetCopyUrl();
   const nativePickers = useNativeAssetPickers();
   const onShareAsset = useNativeShareAsset();
   const isMobile = useMobileViewport();
@@ -476,64 +460,6 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
     [kindActionSession, loadAssets, t],
   );
 
-  const notifyCopyLinkResult = useCallback(
-    (result: Awaited<ReturnType<typeof copyAssetPublicLinks>>) => {
-      if (!result.ok) {
-        if (result.offerConnection) {
-          showErrorWithAction(
-            t(result.reasonKey),
-            t('image.copyLink.goConnection'),
-            () => useUIStore.getState().openSettingsModalForAddSource(),
-          );
-          return;
-        }
-        if (result.offerSync) {
-          showErrorWithAction(
-            t(result.reasonKey),
-            t('image.copyLink.goSync'),
-            () => requestSync(),
-          );
-          return;
-        }
-        showError(t(result.reasonKey));
-        return;
-      }
-      const base =
-        result.count === 1
-          ? `${t('image.grid.imageUrlCopied')}${t('image.grid.copiedToClipboard')}`
-          : t('image.copyLink.copiedMany').replace(
-              '{count}',
-              String(result.count),
-            );
-      showSuccess(
-        result.privateRepo
-          ? `${base} ${t('image.copyLink.privateRepoNote')}`
-          : base,
-      );
-    },
-    [requestSync, t],
-  );
-
-  const copyLinkOptions = useMemo(
-    () => ({ hasRemoteConnection, repoPrivate }),
-    [hasRemoteConnection, repoPrivate],
-  );
-
-  const handleCopyLinks = useCallback(async () => {
-    notifyCopyLinkResult(
-      await copyAssetPublicLinks(selectedAssets, copyLinkOptions),
-    );
-  }, [copyLinkOptions, notifyCopyLinkResult, selectedAssets]);
-
-  const handleCopyLinkForAsset = useCallback(
-    async (asset: AssetItem) => {
-      notifyCopyLinkResult(
-        await copyAssetPublicLinks([asset], copyLinkOptions),
-      );
-    },
-    [copyLinkOptions, notifyCopyLinkResult],
-  );
-
   const batchSelectionActions = useMemo(
     () =>
       buildBatchSelectionActions(
@@ -553,23 +479,17 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
               : undefined,
           onBatchDownload: handleBatchDownload,
           onSync: () => requestSync(),
-          onCopyLinks:
-            selectedAssets.length > 0
-              ? () => void handleCopyLinks()
-              : undefined,
           onKindAction: handleKindAction,
           onBatchDelete: () => {
             void handleBatchDelete();
           },
         },
-        { hasRemoteConnection, kindActionInLibrary: localActive },
+        { kindActionInLibrary: localActive },
       ),
     [
       handleBatchDelete,
       handleBatchDownload,
       handleKindAction,
-      handleCopyLinks,
-      hasRemoteConnection,
       localActive,
       requestSync,
       selectedAssets,
@@ -625,7 +545,6 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
       onDeleteAsset={onDeleteAsset}
       onDeleteMultipleAssets={onDeleteMultipleAssets}
       onUpdateAsset={onUpdateAsset}
-      onCopyUrl={onCopyUrl}
       onShareAsset={onShareAsset}
       onSync={() => requestSync()}
       onKindAction={handleKindAction}
@@ -633,13 +552,6 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
         selectedAssets.length > 0 ? () => setBatchEditOpen(true) : undefined
       }
       onBatchDownload={handleBatchDownload}
-      onCopyLinks={handleCopyLinks}
-      onCopyActiveLink={
-        selectedAsset
-          ? () => void handleCopyLinkForAsset(selectedAsset)
-          : undefined
-      }
-      hasRemoteConnection={hasRemoteConnection}
       onSelectAsset={handleSelectAsset}
       enableFolderMove={localActive}
       folderOptions={localFolders}
@@ -676,7 +588,6 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
           selectedIds={selectedIds}
           onSelectedIdsChange={handleSelectedIdsChange}
           onDeleteAsset={onDeleteAsset}
-          onCopyLink={asset => void handleCopyLinkForAsset(asset)}
           onMoveAsset={
             localActive
               ? asset => {
@@ -694,11 +605,6 @@ export const LibraryWorkbench: React.FC<LibraryWorkbenchProps> = ({
             handleSelectedIdsChange([asset.id], [asset]);
             setEditRequest({ id: asset.id, nonce: Date.now() });
           }}
-          onShareFile={asset => {
-            handleSelectedIdsChange([asset.id], [asset]);
-            void handleCopyLinkForAsset(asset);
-          }}
-          hasRemoteConnection={hasRemoteConnection}
           multiSelectMode={multiSelectMode}
           onMultiSelectModeChange={handleMultiSelectModeChange}
           showSelectionActionBar={showMobileSelectionBar}

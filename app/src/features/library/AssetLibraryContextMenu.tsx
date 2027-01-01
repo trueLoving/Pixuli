@@ -1,35 +1,17 @@
 import type { AssetItem } from '@pixuli/core/types';
 import React from 'react';
-import { getCopyablePublicUrl } from './copyLink';
 
 export interface AssetLibraryContextMenuProps {
   menu: { x: number; y: number; file: AssetItem };
   t: (key: string) => string;
   onClose: () => void;
-  onCopyLink?: (asset: AssetItem) => void;
   onMoveAsset?: (asset: AssetItem) => void;
   onDeleteAsset?: (id: string, name: string) => Promise<void>;
-  hasRemoteConnection?: boolean;
 }
 
 export const AssetLibraryContextMenu: React.FC<
   AssetLibraryContextMenuProps
-> = ({
-  menu,
-  t,
-  onClose,
-  onCopyLink,
-  onMoveAsset,
-  onDeleteAsset,
-  hasRemoteConnection,
-}) => {
-  const copyTitle =
-    getCopyablePublicUrl(menu.file) !== null
-      ? t('image.actions.copyUrl')
-      : hasRemoteConnection === false
-        ? t('image.copyLink.needConnection')
-        : t('image.copyLink.needSync');
-
+> = ({ menu, t, onClose, onMoveAsset, onDeleteAsset }) => {
   return (
     <>
       <button
@@ -46,18 +28,6 @@ export const AssetLibraryContextMenu: React.FC<
         }}
         role="menu"
       >
-        <button
-          type="button"
-          role="menuitem"
-          title={copyTitle}
-          onClick={() => {
-            // 无公网链时仍触发回调，由上层 toast「去连接 / 去同步」
-            onCopyLink?.(menu.file);
-            onClose();
-          }}
-        >
-          {t('image.actions.copyUrl')}
-        </button>
         {onMoveAsset ? (
           <button
             type="button"
