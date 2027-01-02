@@ -124,6 +124,23 @@ describe('createWorkspacePluginSettings', () => {
     expect(settings.get()).toEqual({ folder: null, mode: 'b' });
   });
 
+  it('notifies subscribers after set so views can refresh immediately', async () => {
+    const { app } = fakeApp('/ws1');
+    const settings = createWorkspacePluginSettings({
+      app,
+      pluginId: 'p',
+      defaults: DEFAULTS,
+      parse,
+    });
+    await settings.whenReady();
+    const seen: Array<Settings['mode']> = [];
+    settings.subscribe(() => seen.push(settings.get().mode));
+    settings.set({ mode: 'b' });
+    expect(settings.get().mode).toBe('b');
+    expect(seen).toEqual(['b']);
+    settings.dispose();
+  });
+
   it('notifies subscribers after a workspace switch loads', async () => {
     const env = fakeApp('/ws1');
     env.files.set('/ws2', new Map([['p', { folder: 'x' }]]));

@@ -24,7 +24,10 @@ vi.mock('../src/NotesCrepeEditor', () => ({
     ),
 }));
 
-function setup(platform: 'desktop' | 'mobile' = 'desktop') {
+function setup(
+  platform: 'desktop' | 'mobile' = 'desktop',
+  lastOpenedPath: string | null = null,
+) {
   const files = new Map<string, string>([
     ['a/b/first.md', 'first content'],
     ['a/b/second.md', 'needle text'],
@@ -34,7 +37,7 @@ function setup(platform: 'desktop' | 'mobile' = 'desktop') {
   let data: Record<string, unknown> = {
     version: 1,
     bookmarks: [],
-    lastOpenedPath: null,
+    lastOpenedPath,
   };
   let workspace = '/workspace-a';
   const listeners = new Set<() => void>();
@@ -277,6 +280,13 @@ describe('NotesView usability', () => {
     expect(headerMore).not.toBeNull();
     fireEvent.click(headerMore!);
     expect(view.getByRole('dialog').textContent).toContain('third.md');
+  });
+
+  it('does not reopen the last opened note on enter', async () => {
+    const env = setup('desktop', 'a/b/first.md');
+    const view = env.mount();
+    await waitFor(() => folder(view.container, 'a'));
+    expect(view.queryByTestId('editor')).toBeNull();
   });
 
   it('keeps individual note actions on desktop', async () => {

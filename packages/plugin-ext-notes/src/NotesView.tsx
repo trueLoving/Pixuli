@@ -27,7 +27,6 @@ import {
   loadNotesPluginData,
   remapBookmarkPaths,
   saveNotesBookmarks,
-  saveNotesPluginData,
   toggleBookmarkPath,
 } from './bookmarks';
 import {
@@ -842,15 +841,6 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     return path && nextMd.includes(path) ? path : null;
   }
 
-  async function persistLastOpened(path: string | null) {
-    if (!api.app.getWorkspaceSnapshot?.()?.workspaceRootPath) return;
-    try {
-      await saveNotesPluginData(api.app, { lastOpenedPath: path });
-    } catch {
-      // 无工作区时忽略
-    }
-  }
-
   function captureSaveSnapshot(): NoteSaveSnapshot | null {
     const path = selectedRef.current;
     const vault = noteVaultRef.current;
@@ -909,25 +899,12 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     setExpanded(prev => expandNoteParents(prev, rootStateRef.current, path));
     setEditorKey(key => key + 1);
     if (narrow) setPane('edit');
-    void persistLastOpened(path);
   }
 
-  async function bootstrap(nextRoot = root, lastOpenedPath?: string | null) {
-    const path = await refreshTree(nextRoot);
-    const restore =
-      path ??
-      (lastOpenedPath && isNotePath(nextRoot, lastOpenedPath)
-        ? lastOpenedPath
-        : null);
-    if (restore) {
-      try {
-        await openNote(restore);
-        return;
-      } catch {
-        // 上次打开的文件已不在
-      }
-    }
+  async function bootstrap(nextRoot = root) {
+    await refreshTree(nextRoot);
     setSelected(null);
+    selectedRef.current = null;
     setDraft('');
     setBaseline('');
     setTitle('');
@@ -985,7 +962,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         restoreExpanded(nextRoot);
         setBookmarks(data.bookmarks);
         setBookmarksReady(true);
-        await bootstrap(nextRoot, data.lastOpenedPath);
+        await bootstrap(nextRoot);
       } catch {
         if (!cancelled) setMessage(t(textKey('unavailable')));
       }
@@ -1071,7 +1048,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
           restoreExpanded(nextRoot);
           setBookmarks(data.bookmarks);
           setBookmarksReady(true);
-          await bootstrap(nextRoot, data.lastOpenedPath);
+          await bootstrap(nextRoot);
         } catch {
           if (!cancelled) setMessage(t(textKey('unavailable')));
         }
@@ -1195,7 +1172,6 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         }
         if (livePath !== snapshot.path) {
           invalidateNoteSearchCache(searchCacheRef.current, snapshot.path);
-          if (stillCurrent) void persistLastOpened(livePath);
           if (stillCurrent && bookmarks.includes(snapshot.path)) {
             const remapped = remapBookmarkPaths(
               bookmarks,
@@ -1488,7 +1464,7 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
     setSearchStatus(null);
     setSearchHighlight('');
     restoreExpanded(next);
-    await bootstrap(next, null);
+    await bootstrap(next);
     if (narrow) setPane('tree');
   }
   reloadForRootRef.current = reloadForRoot;
@@ -1823,7 +1799,6 @@ export function NotesView({ t, api }: NotesViewProps): ReactElement {
         setConflict(null);
         setComparison(null);
         setSaveState({ status: 'idle' });
-        void persistLastOpened(null);
         if (narrow) setPane('tree');
       }
       await api.app.loadAssets();

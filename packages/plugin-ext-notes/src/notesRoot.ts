@@ -1,9 +1,5 @@
 import type { PluginApi, PluginAppApi } from '@pixuli/core/plugin-runtime';
-import {
-  loadNotesPluginData,
-  saveNotesPluginData,
-  serializeNotesPluginData,
-} from './bookmarks';
+import { loadNotesPluginData, serializeNotesPluginData } from './bookmarks';
 import {
   DEFAULT_ROOT,
   PLUGIN_ID,
@@ -115,7 +111,6 @@ export async function applyNotesRoot(
     await api.app.getVault().createFolder(next);
   }
   await api.settings.set(ROOT_SETTING_KEY, next);
-  await saveNotesPluginData(api.app, { lastOpenedPath: null });
   await clearLegacyDataRoot(api.app);
   clearLegacyStoredRoot();
   notifyNotesRoot(next);

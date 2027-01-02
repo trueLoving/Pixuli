@@ -12,6 +12,7 @@ export interface NotesPluginData {
    * 仅供一次性迁移读取，迁移后会从 data.json 移除。
    */
   root?: string;
+  /** 旧字段：曾用于重进时恢复上次打开的笔记；现仅兼容读取。 */
   lastOpenedPath: string | null;
 }
 

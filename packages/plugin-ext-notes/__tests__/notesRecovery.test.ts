@@ -108,6 +108,39 @@ async function setup(content = 'original') {
     createElement(NotesView, { api, t: key => key.split('.').pop()! }),
   );
   await waitFor(() =>
+    expect(
+      view.container.querySelector('.ext-notes-tree-row--dir'),
+    ).not.toBeNull(),
+  );
+  const notesFolder = Array.from(
+    view.container.querySelectorAll<HTMLButtonElement>(
+      '.ext-notes-tree-row--dir',
+    ),
+  ).find(
+    button =>
+      button.querySelector('.ext-notes-tree-label')?.textContent === 'notes',
+  );
+  if (!notesFolder) throw new Error('notes folder not found');
+  if (notesFolder.getAttribute('aria-expanded') !== 'true') {
+    fireEvent.click(notesFolder);
+  }
+  await waitFor(() =>
+    expect(
+      Array.from(
+        view.container.querySelectorAll<HTMLButtonElement>(
+          '.ext-notes-tree-main',
+        ),
+      ).some(button => button.textContent === 'a.md'),
+    ).toBe(true),
+  );
+  fireEvent.click(
+    Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>(
+        '.ext-notes-tree-main',
+      ),
+    ).find(button => button.textContent === 'a.md')!,
+  );
+  await waitFor(() =>
     expect((view.getByTestId('editor') as HTMLTextAreaElement).value).toBe(
       content,
     ),

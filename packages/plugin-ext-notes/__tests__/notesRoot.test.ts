@@ -127,9 +127,6 @@ describe('notes root plugin setting', () => {
     unsub();
     expect(api.app.created).toEqual(['diary']);
     expect(api.settings.get(ROOT_SETTING_KEY)).toBe('diary');
-    expect(await loadNotesPluginData(api.app)).toMatchObject({
-      lastOpenedPath: null,
-    });
     expect(seen).toEqual(['diary']);
   });
 
