@@ -9,7 +9,7 @@ export interface WorkspacePluginSettings<T extends object> {
   set(patch: Partial<T>): void;
   /** 当前工作区数据加载完成 */
   whenReady(): Promise<void>;
-  /** 工作区切换并加载完成后回调 */
+  /** 设置写入，或工作区切换并加载完成后回调 */
   subscribe(listener: () => void): () => void;
   dispose(): void;
 }
@@ -80,6 +80,7 @@ export function createWorkspacePluginSettings<T extends object>(
     set(patch) {
       value = { ...value, ...patch };
       pending = { ...pending, ...patch };
+      notify();
       const targetRoot = root;
       if (!targetRoot) return;
       void ready.then(() => {

@@ -233,8 +233,8 @@ Obsidian 式体系仍由 [#126](https://github.com/trueLoving/Pixuli/issues/126)
 - 包：`@pixuli/ext-notes`（`ext.notes`；仅 Desktop /
   Mobile；第三方，安装后默认关）
 - 活动栏「笔记」在当前工作区管理 Markdown：选根目录、建文件、编辑、搜索、书签与沉浸阅读
-- 笔记根写入工作区 `.pixuli/settings.json` 的
-  `ext.notes.root`；书签与上次打开位置写入 `.pixuli/plugins/ext.notes/data.json`
+- 笔记根写入工作区 `.pixuli/settings.json` 的 `ext.notes.root`；书签写入
+  `.pixuli/plugins/ext.notes/data.json`
 - Markdown 编辑使用插件自带 Crepe，不依赖其它插件包；库内预览 / 轻量编辑仍由
   `kind-markdown` 负责
 - 正文写回工作区文件，可随库同步；改文件只写本机，不自动 push
